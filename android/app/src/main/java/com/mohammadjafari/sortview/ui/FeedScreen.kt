@@ -398,3 +398,364 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                                     if (player.isPlaying) player.pause() else player.play()
                                     val second = withTimeoutOrNull(260) {
                                         awaitFirstDown(requireUnconsumed = false)
+                                    }
+                                    if (second != null) {
+                                        val up2 = waitForUpOrCancellation()
+                                        if (up2 != null) {
+                                            if (player.isPlaying) player.pause() else player.play()
+                                            val w = size.width.toFloat()
+                                            val x = up2.position.x
+                                            if (x < w / 3f) {
+                                                seekBy(-FEED_SEEK_STEP_S)
+                                                seekHint = "-${FEED_SEEK_STEP_S}s"
+                                            } else if (x > w * 2f / 3f) {
+                                                seekBy(FEED_SEEK_STEP_S)
+                                                seekHint = "+${FEED_SEEK_STEP_S}s"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Horizontal swipe = send to the configured target
+                        // (OFF by default; a drag toward a disabled side
+                        // never accumulates offset, so nothing fires).
+                        .pointerInput(leftCat?.path, rightCat?.path, zoomed) {
+                            val leftOn = leftCat != null
+                            val rightOn = rightCat != null
+                            if ((!leftOn && !rightOn) || zoomed) return@pointerInput
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    swiping = true
+                                    swipeX = 0f
+                                },
+                                onDragEnd = {
+                                    swiping = false
+                                    val threshold = size.width * 0.35f
+                                    val cat = when {
+                                        swipeX <= -threshold && leftOn -> leftCat
+                                        swipeX >= threshold && rightOn -> rightCat
+                                        else -> null
+                                    }
+                                    if (cat != null) sendCurrent(cat.path, cat.name)
+                                    swipeX = 0f
+                                },
+                                onDragCancel = {
+                                    swiping = false
+                                    swipeX = 0f
+                                },
+                            ) { change, dragAmount ->
+                                val next = swipeX + dragAmount
+                                val blocked = (next < 0f && !leftOn) || (next > 0f && !rightOn)
+                                if (blocked) {
+                                    swipeX = 0f
+                                } else {
+                                    swipeX = next
+                                    change.consume()
+                                }
+                            }
+                        },
+                    userScrollEnabled = !zoomed,
+                    beyondViewportPageCount = 1,
+                    key = { idx -> feedFiles.getOrNull(idx)?.path ?: "idx-$idx" },
+                ) { idx ->
+                    val f = feedFiles.getOrNull(idx)
+                    if (f != null) {
+                        val isCurrent = pagerState.currentPage == idx
+                        when {
+                            f.group == MediaGroup.IMAGE ->
+                                FeedImagePage(f, onZoomChange = { zoomed = it })
+                            f.group == MediaGroup.VIDEO ->
+                                FeedVideoSurface(player, isCurrent, f, vm, st.thumbGeneration)
+                            f.ext.lowercase() in AUDIO_EXTS ->
+                                FeedAudioCard(f)
+                            else ->
+                                FeedPoster(f, vm, st.thumbGeneration)
+                        }
+                    }
+                }
+            }
+
+            // --- top bar: back, folder + counter, busy, settings ---
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.action_cancel),
+                        tint = Color.White,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = currentFile?.let { File(it.path).parent ?: "" } ?: "",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${feedFiles.size}",
+                        color = Color.White.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                if (st.busy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp).padding(end = 6.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                }
+                IconButton(onClick = { showSettings = true }) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = stringResource(R.string.feed_settings_title),
+                        tint = Color.White,
+                    )
+                }
+            }
+
+            // --- paused indicator (media only, on decoder failure hidden) ---
+            if (pausedNow && currentIsMedia && !playerFailed && feedFiles.isNotEmpty()) {
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.85f),
+                    modifier = Modifier.align(Alignment.Center).size(72.dp),
+                )
+            }
+
+            // --- player failure overlay ---
+            if (playerFailed && currentIsMedia && currentFile != null) {
+                Text(
+                    text = stringResource(
+                        if (currentFile.group == MediaGroup.AUDIO) {
+                            R.string.err_audio_playback_failed
+                        } else {
+                            R.string.err_video_playback_failed
+                        },
+                    ),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 170.dp),
+                )
+            }
+
+            // --- seek hint (+10s / -10s) ---
+            seekHint?.let { hint ->
+                Text(
+                    text = hint,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+
+            // --- swipe veil: the target category it will send to ---
+            if (swiping && swipeX != 0f) {
+                val w = boxWidthPx.coerceAtLeast(1).toFloat()
+                val progress = (abs(swipeX) / (w * 0.35f)).coerceIn(0f, 1f)
+                val cat = if (swipeX < 0) leftCat else rightCat
+                if (cat != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f * progress)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = (if (swipeX < 0) "← " else "→ ") + cat.name,
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                }
+            }
+
+            // --- right rail: send (+ undo) ---
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                RailButton(
+                    onClick = { showSendSheet = true },
+                    icon = {
+                        Icon(
+                            Icons.Filled.Send,
+                            contentDescription = stringResource(R.string.feed_send_title),
+                            tint = Color.White,
+                        )
+                    },
+                    label = stringResource(R.string.feed_send_title),
+                )
+                if (st.canUndo) {
+                    RailButton(
+                        onClick = { vm.undoLastMove() },
+                        icon = {
+                            Icon(
+                                painter = remember { undoPainter(Color.White) },
+                                contentDescription = stringResource(R.string.btn_undo_move),
+                            )
+                        },
+                        label = stringResource(R.string.btn_undo_move),
+                    )
+                }
+            }
+
+            // --- bottom: seek slider + quick dock ---
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                FeedSeekbar(player = player, visible = currentIsMedia && !playerFailed)
+                QuickDock(cats = quickCats, onSend = { cat -> sendCurrent(cat.path, cat.name) })
+            }
+
+            // --- snackbar: "Sent to X" + Undo ---
+            SnackbarHost(
+                hostState = snackbar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 150.dp),
+            )
+        }
+    }
+
+    // --- send sheet: every category, searchable past 8 ---
+    if (showSendSheet) {
+        ModalBottomSheet(onDismissRequest = { showSendSheet = false }) {
+            var query by remember { mutableStateOf("") }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(stringResource(R.string.feed_send_title), style = MaterialTheme.typography.titleMedium)
+                if (st.categories.size > 8) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text(stringResource(R.string.feed_search)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                if (st.categories.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.feed_no_categories),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    val cats = if (query.isBlank()) {
+                        st.categories
+                    } else {
+                        st.categories.filter {
+                            it.name.contains(query, ignoreCase = true) ||
+                                it.path.contains(query, ignoreCase = true)
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        cats.forEach { cat ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showSendSheet = false
+                                        sendCurrent(cat.path, cat.name)
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = cat.name,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = cat.path,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+
+    // --- feed settings: quick dock pins + swipe targets ---
+    if (showSettings) {
+        AlertDialog(
+            onDismissRequest = { showSettings = false },
+            title = { Text(stringResource(R.string.feed_settings_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.feed_quick_dock), style = MaterialTheme.typography.labelLarge)
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        st.categories.forEach { cat ->
+                            FilterChip(
+                                selected = cat.path in prefs.quickCategories,
+                                onClick = { vm.toggleQuickCategory(cat.path) },
+                                label = { Text(cat.name, maxLines = 1) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    SwipeTargetRow(
+                        label = stringResource(R.string.feed_swipe_left),
+                        current = prefs.swipeLeftPath,
+                        categories = st.categories,
+                        onSelect = { vm.setSwipeLeftCategory(it) },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SwipeTargetRow(
+                        label = stringResource(R.string.feed_swipe_right),
+                        current = prefs.swipeRightPath,
+                        categories = st.categories,
+                        onSelect = { vm.setSwipeRightCategory(it) },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSettings = false }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
+    }
+}
