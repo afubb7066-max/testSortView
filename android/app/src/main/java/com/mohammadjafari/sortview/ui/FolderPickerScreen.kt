@@ -22,9 +22,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -41,6 +43,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -89,6 +93,13 @@ fun FolderPickerScreen(vm: SortViewModel) {
     var recursive by rememberSaveable { mutableStateOf(st.includeSubfolders) }
     var subdirs by remember { mutableStateOf<List<File>>(emptyList()) }
     var readable by remember { mutableStateOf(true) }
+    // v1.2.0: "+ new folder" — create a folder right inside the browsed
+    // directory (works for both SOURCE and CATEGORY picks; a new category
+    // no longer needs a file manager detour).
+    var showNewFolder by remember { mutableStateOf(false) }
+    var newFolderName by rememberSaveable { mutableStateOf("") }
+    var createError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     // Hardware back closes the picker instead of leaving the app (v1.0.2).
     BackHandler { vm.dismissFolderPicker() }
@@ -280,6 +291,17 @@ fun FolderPickerScreen(vm: SortViewModel) {
             }
 
             Spacer(Modifier.height(8.dp))
+            // v1.2.0: create a folder in the currently browsed directory.
+            TextButton(onClick = {
+                createError = null
+                showNewFolder = true
+            }) {
+                Icon(Icons.Filled.Create, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(4.dp))
+                Text(stringResource(R.string.picker_new_folder))
+            }
+
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                 TextButton(onClick = { vm.dismissFolderPicker() }) {
                     Text(stringResource(R.string.action_cancel))
@@ -292,6 +314,77 @@ fun FolderPickerScreen(vm: SortViewModel) {
                 }
             }
         }
+    }
+
+    // --- v1.2.0: "+ new folder" dialog ---
+    if (showNewFolder) {
+        AlertDialog(
+            onDismissRequest = { showNewFolder = false },
+            title = { Text(stringResource(R.string.picker_new_folder)) },
+            text = {
+                Column {
+                    Text(
+                        text = pathText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = newFolderName,
+                        onValueChange = { newFolderName = it },
+                        label = { Text(stringResource(R.string.picker_new_folder_name)) },
+                        singleLine = true,
+                    )
+                    createError?.let { err ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = err,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val name = newFolderName.trim()
+                        val parent = pathText
+                        if (name.isEmpty()) return@TextButton
+                        scope.launch {
+                            val target = File(parent, name)
+                            val created = withContext(Dispatchers.IO) {
+                                try {
+                                    target.mkdirs()
+                                    target.isDirectory
+                                } catch (e: Exception) {
+                                    false
+                                }
+                            }
+                            if (created) {
+                                pathText = target.path
+                                newFolderName = ""
+                                createError = null
+                                showNewFolder = false
+                            } else {
+                                createError = context.getString(R.string.err_folder_create)
+                                    .replace("{e}", "")
+                            }
+                        }
+                    },
+                    enabled = newFolderName.isNotBlank(),
+                ) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewFolder = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
     }
 }
 
