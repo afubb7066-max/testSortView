@@ -87,11 +87,50 @@
     <string name="feed_swipe_right">Swipe right sends to:</string>
     <string name="feed_swipe_off">Off</string>
     <string name="feed_send_title">Send to category</string>
-    <string name="feed_no_categories">No categories yet — add them on the grid screen first.</string>
+    <string name="feed_no_categories">No categories yet — add one below.</string>
     <string name="feed_moved_to">Sent to {name}</string>
     <string name="feed_all_done_title">All files sorted</string>
-    <string name="feed_back_to_grid">Back to the grid</string>
+    <string name="feed_back_to_setup">Back to the setup screen</string>
     <string name="feed_search">Search</string>
+
+    <!-- v1.2.0: feed fixes + Instagram-style polish -->
+    <string name="feed_already_in_category">The file is already in {name}</string>
+    <string name="feed_mute">Mute</string>
+    <string name="feed_unmute">Unmute</string>
+    <string name="feed_open_with">Open with…</string>
+    <string name="feed_sound">Sound</string>
+    <string name="feed_autoplay">Autoplay</string>
+    <string name="feed_loop">Loop</string>
+    <string name="feed_type_filter">Show in the feed</string>
+    <string name="feed_type_filter_hint">All chips on = everything shows. Un-tick a type to hide it.</string>
+    <string name="feed_filter_image">Images</string>
+    <string name="feed_filter_video">Videos</string>
+    <string name="feed_filter_audio">Audio</string>
+    <string name="feed_filter_other">Other files</string>
+    <string name="feed_new_category_name">New category name</string>
+    <string name="feed_create_category">+ New category</string>
+    <string name="msg_send_cancelled">Send cancelled — the file stayed in place</string>
+
+    <!-- v1.2.0: HomeSetupScreen — the clean management home -->
+    <string name="back_to_setup">Back to the setup screen</string>
+    <string name="setup_source_folder">Source folder</string>
+    <string name="setup_no_folder">No folder selected yet</string>
+    <string name="setup_pick_folder">Pick folder</string>
+    <string name="setup_files_n">{n} file(s) in the feed</string>
+    <string name="setup_start_feed">Start sorting (Reels)</string>
+    <string name="setup_no_categories">No categories yet — add the first one.</string>
+    <string name="setup_feed_hint">Pin up to 6 quick shortcuts, then optionally bind swipe-left / swipe-right targets (swipe is OFF until both are chosen here or in the feed settings).</string>
+    <string name="setup_display">Display &amp; language</string>
+    <string name="setup_language">App language</string>
+    <string name="setup_open_grid">Grid mode (multi-select)</string>
+    <string name="lang_system">System</string>
+    <string name="lang_fa">Persian</string>
+    <string name="lang_en">English</string>
+
+    <!-- v1.2.0: folder picker "+ new folder" -->
+    <string name="picker_new_folder">+ New folder</string>
+    <string name="picker_new_folder_name">Folder name</string>
+    <string name="err_folder_create">Could not create the folder — the storage may be read-only.</string>
 
     <!-- selection (Android-specific) -->
     <string name="sel_count">Selected: {n}</string>
@@ -217,4 +256,5 @@
     <string name="about_title">About SortView</string>
     <string name="about_version">Version: {v}</string>
     <string name="about_body">Android port of SortView — the desktop file sorting gallery (Python/PyQt6, v1.10.3).\n© Mohammad Jafari — GPL-3.0-or-later.</string>
+    <string name="about_repo">Upstream desktop project: github.com/mohammadjafari-dev/SortView</string>
 </resources>
