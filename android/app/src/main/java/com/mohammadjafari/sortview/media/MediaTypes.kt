@@ -38,6 +38,18 @@ val CODE_EXTS = setOf("py", "js", "ts", "html", "css", "json", "xml", "yaml", "y
 val EXE_EXTS = setOf("exe", "msi", "bat", "cmd", "ps1", "sh")
 
 /**
+ * v1.3.1: every extension the app assigns a group to — the union of all
+ * per-group sets. The folder scanner treats a name carrying one of these
+ * as a FILE without a stat() call: on Android 11+ each stat goes over
+ * FUSE and dominates a big walk. A directory named like a media file is
+ * vanishingly rare and fails gracefully downstream (the transfer engine
+ * reports "source missing" instead of corrupting anything).
+ */
+val KNOWN_FILE_EXTS: Set<String> =
+    IMAGE_EXTS + ANIM_EXTS + VIDEO_EXTS + AUDIO_EXTS +
+        DOC_EXTS + ARCHIVE_EXTS + SUBTITLE_EXTS + CODE_EXTS + EXE_EXTS
+
+/**
  * The open-outside-the-app guard list — exact port of the desktop
  * EXECUTABLE_OPEN_EXTS (main.py L3967-3971). Deliberately broader than
  * EXE_EXTS: a ".py"/".js" belongs to the CODE group for display, yet

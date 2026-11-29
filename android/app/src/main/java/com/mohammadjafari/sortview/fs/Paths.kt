@@ -58,6 +58,23 @@ object Paths {
     }
 
     /**
+     * v1.3.1: true when [file] belongs to [root] — a direct child, or at
+     * any depth when [recursive]. Pure parent-chain walking (no stat), so
+     * it is safe to call on the UI thread and JVM-testable. The root
+     * itself is NOT inside the root; siblings and unrelated trees fail.
+     */
+    fun isInsideFolder(root: File, file: File, recursive: Boolean): Boolean {
+        if (samePath(root, file)) return false
+        val parent = file.parentFile ?: return false
+        if (!recursive) return samePath(parent, root)
+        var dir: File = parent
+        while (true) {
+            if (samePath(dir, root)) return true
+            dir = dir.parentFile ?: return false
+        }
+    }
+
+    /**
      * Port of safe_filename_stem (main.py L1335): keep letters/digits and
      * " _-." (Unicode aware, like Python's str.isalnum); else a timestamp.
      */
