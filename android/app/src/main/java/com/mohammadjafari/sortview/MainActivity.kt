@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,6 +30,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,28 +45,32 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mohammadjafari.sortview.data.AppConfigStore
+import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.ui.FeedScreen
 import com.mohammadjafari.sortview.ui.FolderPickerScreen
+import com.mohammadjafari.sortview.ui.HomeSetupScreen
 import com.mohammadjafari.sortview.ui.SortScreen
 import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.theme.SortThemes
 import com.mohammadjafari.sortview.ui.theme.SortViewTheme
 import java.util.Locale
 
 /**
- * SortView Android port — Phase 1 core (folder scan, image grid, category
- * shortcuts 0-9, safe transfers, undo). The desktop behavioral reference
- * lives in the upstream repository; ROADMAP.md maps every ported function.
+ * SortView Android port — v1.2.0 phone-first shell. The management grid
+ * (SortScreen) is no longer the landing surface: the app opens on the
+ * [HomeSetupScreen] (source folder, categories, feed settings) and hands
+ * over to the Reels feed immediately.
  */
 class MainActivity : ComponentActivity() {
 
     /**
-     * config.json "language" wins over the device language, otherwise the
-     * system language applies (desktop app_i18n.load_saved_language parity).
+     * Language resolution for stringResource: the android_prefs.json
+     * in-app override first (v1.2.0 fa/en/system switch — survives
+     * desktop config.json round-trips because it lives in a separate
+     * file), then the config.json "language" the DESKTOP wrote, then the
+     * system language (desktop app_i18n.load_saved_language parity).
      */
     override fun attachBaseContext(newBase: Context) {
-        val lang = AppConfigStore.peekLanguage(newBase)
+        val lang = AndroidPrefs.peekLanguage(newBase)
         val base = if (lang.isEmpty()) newBase else {
             val cfg = Configuration(newBase.resources.configuration)
             cfg.setLocale(Locale(lang))
@@ -83,8 +89,8 @@ class MainActivity : ComponentActivity() {
             // Phase 4: the palette comes from config.json ("theme", desktop
             // default "dark") through the ViewModel state; unknown values
             // fall back to dark exactly like the desktop apply_theme
-            // (main.py L2452-2453). The user picks one of the six desktop
-            // themes in the header menu (SortScreen).
+            // (main.py L2452-2453). Six desktop themes, picked in the
+            // setup screen (and still in the grid header).
             val vm: SortViewModel = viewModel()
             val st by vm.state.collectAsState()
             SortViewTheme(themeKey = st.theme) {
@@ -107,6 +113,11 @@ fun hasStorageAccess(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     }
+
+/** Root navigation surfaces (v1.2.0). */
+private const val SURFACE_SETUP = 0
+private const val SURFACE_FEED = 1
+private const val SURFACE_GRID = 2
 
 @Composable
 fun RootApp(vm: SortViewModel = viewModel()) {
@@ -142,29 +153,60 @@ fun RootApp(vm: SortViewModel = viewModel()) {
 
     if (granted) {
         val st by vm.state.collectAsState()
-        // v1.1.0: two-surface navigation — the management grid (SortScreen)
-        // and the full-screen Reels feed (FeedScreen). The feed opens
-        // automatically right after a NEW source folder is picked (the
-        // phone-first flow: pick folder -> sort in the feed); the feed's
-        // back button / hardware back returns to the grid. rememberSaveable
-        // keeps the active surface across rotation and process death.
-        var feedMode by rememberSaveable { mutableStateOf(false) }
-        var lastFolder by rememberSaveable { mutableStateOf("") }
-        LaunchedEffect(st.candidateFolder) {
-            if (lastFolder.isNotEmpty() &&
-                st.candidateFolder.isNotEmpty() &&
-                st.candidateFolder != lastFolder
-            ) {
-                feedMode = true
-            }
-            lastFolder = st.candidateFolder
+
+        // v1.2.0 navigation: SETUP (HomeSetupScreen) is the home surface;
+        // FEED is the day-to-day Reels sorter; GRID (SortScreen) stays
+        // reachable as the multi-select management fallback.
+        //
+        // Initial surface: straight into the feed when a user-selected
+        // source folder is already configured (a fresh install lands on
+        // SETUP because no folder exists yet). rememberSaveable keeps the
+        // active surface across rotation and process death.
+        val folderReady = st.folderUserSelected && st.candidateFolder.isNotEmpty()
+        var surface by rememberSaveable {
+            mutableIntStateOf(if (folderReady) SURFACE_FEED else SURFACE_SETUP)
         }
+
+        // v1.2.0 fix of the v1.1.0 first-pick bug: the ViewModel bumps
+        // folderSelectionEvent on EVERY confirmed source-folder pick — the
+        // old "candidateFolder != lastFolder" comparison could never fire
+        // on the first pick (the restored config already carried that
+        // folder), so the fresh-install pick never opened the feed.
+        var lastSelectionSeen by rememberSaveable { mutableIntStateOf(st.folderSelectionEvent) }
+        LaunchedEffect(st.folderSelectionEvent) {
+            if (st.folderSelectionEvent != lastSelectionSeen) {
+                lastSelectionSeen = st.folderSelectionEvent
+                if (st.candidateFolder.isNotEmpty()) surface = SURFACE_FEED
+            }
+        }
+
+        // v1.2.0: the in-app language switch recreates the Activity so
+        // attachBaseContext re-reads the android_prefs.json override.
+        val langPref = vm.feedPrefs.collectAsState().value.language
+        var appliedLanguage by rememberSaveable { mutableStateOf(langPref) }
+        LaunchedEffect(langPref) {
+            if (langPref != appliedLanguage) {
+                appliedLanguage = langPref
+                (context as? Activity)?.recreate()
+            }
+        }
+
         if (st.showFolderPicker) {
             FolderPickerScreen(vm)
-        } else if (feedMode) {
-            FeedScreen(vm, onBack = { feedMode = false })
         } else {
-            SortScreen(vm, onOpenFeed = { feedMode = true })
+            when (surface) {
+                SURFACE_FEED -> FeedScreen(vm, onBack = { surface = SURFACE_SETUP })
+                SURFACE_GRID -> SortScreen(
+                    vm,
+                    onOpenFeed = { surface = SURFACE_FEED },
+                    onBackToSetup = { surface = SURFACE_SETUP },
+                )
+                else -> HomeSetupScreen(
+                    vm,
+                    onOpenFeed = { surface = SURFACE_FEED },
+                    onOpenGrid = { surface = SURFACE_GRID },
+                )
+            }
         }
     } else {
         PermissionGate { granted = hasStorageAccess(context) }
