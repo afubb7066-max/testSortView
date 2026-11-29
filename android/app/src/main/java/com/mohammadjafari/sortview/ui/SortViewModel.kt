@@ -2,6 +2,7 @@ package com.mohammadjafari.sortview.ui
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -12,6 +13,7 @@ import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.data.FeedPrefs
+import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.data.SortConfig
 import com.mohammadjafari.sortview.data.UndoCoordinator
 import com.mohammadjafari.sortview.data.normalizeCategories
@@ -39,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
@@ -127,6 +130,14 @@ data class SortUiState(
     // and the very first pick left the user on the setup screen (v1.1.0
     // device-test bug #1).
     val folderSelectionEvent: Int = 0,
+    // v1.3.0: depth of the feed sent-files stack — drives the rail Undo
+    // button (badge + visibility). The v1.2.0 rail Undo keyed on canUndo
+    // and targeted the file ON SCREEN, which after the auto-advance is
+    // never the sent file, so the button never restored anything.
+    val feedUndoDepth: Int = 0,
+    // v1.3.0: total files sent from the feed this session (top-bar counter
+    // "14 / 120 • sent: 3"). Cumulative: an Undo does not rewind it.
+    val feedSentTotal: Int = 0,
 )
 
 /**
@@ -175,6 +186,13 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     // the v1.1.0 race (undo pressed while the send was still sleeping)
     // either found "nothing to undo" or restored the WRONG file.
     private val pendingSends = java.util.concurrent.ConcurrentHashMap<String, Job>()
+
+    // v1.3.0: paths actually sent from the feed, newest last. The rail
+    // Undo button restores THE MOST RECENTLY SENT FILE via [undoFeedLast]
+    // — no longer the file that happens to be on screen (which after the
+    // pager auto-advance is never the sent one: the v1.2.0 "Undo never
+    // works" device bug).
+    private val feedUndoStack = FeedUndoStack()
 
     init {
         viewModelScope.launch {
@@ -899,6 +917,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun removeCategory(idx: Int) {
         val st = _state.value
         if (idx !in st.categories.indices) return
+        val removed = st.categories[idx]
         _state.update {
             it.copy(
                 categories = it.categories.filterIndexed { i, _ -> i != idx },
@@ -906,6 +925,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         saveConfig()
+        // v1.3.0: also forget the avatar file, the quick-dock pin and the
+        // swipe targets that pointed at the removed category.
+        cleanupCategoryPrefs(removed.path)
     }
 
     /** v1.2.0: public reorder entry for the HomeSetupScreen category rows. */
@@ -1383,7 +1405,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Feed-mode single-file send (v1.1.0). The FeedScreen releases the
      * shared player BEFORE calling this — the 200 ms settle matches
-     * [moveSelectedToCategory] (player stop/release is asynchronous; a
+     * oveSelectedToCategory] (player stop/release is asynchronous; a
      * locked file would fail the move) — then the standard [doEnqueue]
      * runs: FGS start, same-folder skip, and the undo batch + expect with
      * the v1.0.3 ordering (batch opens before the first enqueue).
@@ -1402,6 +1424,15 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
             kotlinx.coroutines.delay(SEND_SETTLE_MS)
             pendingSends.remove(path)
             doEnqueue(listOf(path), dst)
+            // v1.3.0: record the send for the rail Undo (the stack behind
+            // [undoFeedLast]) and for the session counter + the send-sheet
+            // "most used" sort. Push AFTER doEnqueue so a cancelled settle
+            // never pollutes the stack.
+            feedUndoStack.push(path)
+            bumpCategoryUsage(dst)
+            _state.update {
+                it.copy(feedUndoDepth = feedUndoStack.size, feedSentTotal = it.feedSentTotal + 1)
+            }
         }
         pendingSends[path] = job
     }
@@ -1420,7 +1451,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * v1.2.0: undo EXACTLY the send of [path] from the feed.
+     * v1.3.0: undo EXACTLY the send of [path] from the feed.
      *
      *  - a still-pending send (200 ms settle) is cancelled — nothing was
      *    moved, the file just reappears;
@@ -1428,8 +1459,15 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
      *    is popped ([UndoCoordinator.popRoundContaining]) — never a
      *    different, older round. The engine queue is awaited first so the
      *    just-started send has reported back and sealed its round.
+     *
+     * v1.3.0: ALSO removes [path] from the feed sent-files stack — the
+     * Snackbar Undo and the rail Undo share it, so restoring a file one
+     * way must make the other way forget it (no double restore).
      */
     fun undoFeedSend(path: String) {
+        if (feedUndoStack.remove(path)) {
+            _state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
+        }
         if (cancelPendingSend(path)) {
             _state.update { it.copy(status = statusOf(R.string.msg_send_cancelled)) }
             return
@@ -1448,11 +1486,22 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         refreshUndoState()
         viewModelScope.launch(Dispatchers.IO) {
             val deadline = System.currentTimeMillis() + UNDO_WAIT_MS
-            while (!engine.isIdle() && System.currentTimeMillis() < deadline) {
+            // v1.3.0: wait until the queue drained AND the undo batch is
+            // closed — engine.isIdle() can read true milliseconds BEFORE
+            // the Finished event sealed the batch on the Main thread, and
+            // the pop then found nothing (the "second Undo press works"
+            // device bug).
+            while ((!engine.isIdle() || undo.hasOpenBatch) &&
+                System.currentTimeMillis() < deadline
+            ) {
                 kotlinx.coroutines.delay(50)
             }
-            val batch = undo.popRoundContaining(path)
             withContext(Dispatchers.Main.immediate) {
+                // popRoundContaining MUTATES the coordinator — it must run
+                // on the SAME (Main) thread every other coordinator touch
+                // uses. Popping it here on Dispatchers.IO raced the Main
+                // thread's batch bookkeeping (v1.2.0 concurrency bug).
+                val batch = undo.popRoundContaining(path)
                 if (batch == null) {
                     undo.setBusy(false)
                     refreshUndoState()
@@ -1465,16 +1514,46 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * v1.3.0: the rail Undo — restores the MOST RECENTLY SENT file from
+     * the feed, whatever is on screen right now (the v1.2.0 button keyed
+     * on the visible file, which after the auto-advance is never the sent
+     * one, so it could never find its undo round).
+     *
+     * Returns the restored path — or null when nothing was sent — so the
+     * FeedScreen can scroll the pager back to the file once the rescan
+     * re-adds it to the feed list.
+     */
+    fun undoFeedLast(): String? {
+        val path = feedUndoStack.pop()
+        if (path == null) {
+            _state.update { it.copy(status = statusOf(R.string.msg_nothing_to_undo)) }
+            return null
+        }
+        _state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
+        undoFeedSend(path)
+        return path
+    }
+
+    /**
      * v1.2.0: create a category right from the feed's send sheet — the
-     * name field + the source folder as the parent, so the user never has
-     * to leave the Reels surface to add a destination. The folder itself
-     * is created on the first transfer (reserveDestination mkdirs).
+     * name field + a default parent folder, so the user never has to
+     * leave the Reels surface to add a destination. The folder itself is
+     * created on the first transfer (reserveDestination mkdirs).
+     *
+     * v1.3.0 fixes (device-review bugs):
+     *  - the name is sanitized through [Paths.safeFilenameStem] — "/",
+     *    ".." and friends can no longer smuggle a path into the config;
+     *  - the default parent is a SIBLING of the source folder (its
+     *    parent), NOT a child of it: with "include subfolders" on, every
+     *    file sent to a child category was part of the source scan and
+     *    re-appeared in the feed on the next rescan / undo.
      */
     fun quickAddCategory(name: String, parentDir: String): Boolean {
-        val n = name.trim()
+        val n = Paths.safeFilenameStem(name.trim())
         if (n.isEmpty()) return false
-        val parent = parentDir.trim()
-        if (parent.isEmpty() || !File(parent).isAbsolute) return false
+        val source = parentDir.trim()
+        if (source.isEmpty() || !File(source).isAbsolute) return false
+        val parent = File(source).parentFile ?: File(source)
         val dir = File(parent, n)
         val st = _state.value
         val exists = st.categories.any {
@@ -1505,14 +1584,193 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         saveFeedPrefs(_feedPrefs.value.copy(typeFilter = groups))
 
     /**
-     * v1.2.0: in-app language override ("fa" / "en" / "" = system).
+     * v1.2.0: in-app language override ("fa" / "en" / system).
      * Lives in android_prefs.json ONLY — saveConfig keeps writing the
      * desktop-owned config.json key untouched (contract #1); the override
      * is applied by MainActivity.attachBaseContext on the next recreate.
+     *
+     * v1.3.0: the system choice is stored EXPLICITLY as "system" (not "")
+     * so AndroidPrefs.peekLanguage can short-circuit instead of falling
+     * back to the stale device language saveConfig parked in config.json.
+     *
+     * v1.3.0 race fix: the prefs file is written to disk BEFORE the new
+     * value is published. MainActivity recreates the Activity the moment
+     * the flow changes, and attachBaseContext re-reads the FILE — the old
+     * publish-then-save ordering meant the first tap stored nothing and
+     * the language only changed on the second tap.
      */
     fun setAppLanguage(lang: String) {
-        val v = if (lang == "fa" || lang == "en") lang else ""
-        saveFeedPrefs(_feedPrefs.value.copy(language = v))
+        val v = if (lang == "fa" || lang == "en") lang else "system"
+        val current = _feedPrefs.value
+        if (current.language == v) return
+        viewModelScope.launch {
+            val p = current.copy(language = v)
+            withContext(Dispatchers.IO) { androidPrefs.save(p) }
+            _feedPrefs.value = p // publish last: recreate must read fresh
+        }
+    }
+
+    /** v1.3.0: show / hide the bottom quick-shortcut bar. */
+    fun setShowQuickDock(on: Boolean) =
+        saveFeedPrefs(_feedPrefs.value.copy(showQuickDock = on))
+
+    /** v1.3.0: the one-time swipe guide has been acknowledged. */
+    fun setSwipeGuideSeen() = saveFeedPrefs(_feedPrefs.value.copy(swipeGuideSeen = true))
+
+    /**
+     * v1.3.0: bump the send counter of [categoryPath] for the send-sheet
+     * "most used" ordering. Keys are matched canonically (Paths.samePath)
+     * so a re-picked folder with a different spelling still accumulates
+     * on the same entry.
+     */
+    private fun bumpCategoryUsage(categoryPath: String) {
+        val p = _feedPrefs.value
+        val key = p.categoryUsage.keys.firstOrNull {
+            Paths.samePath(File(it), File(categoryPath))
+        } ?: categoryPath
+        saveFeedPrefs(p.copy(categoryUsage = p.categoryUsage + (key to ((p.categoryUsage[key] ?: 0) + 1))))
+    }
+
+    // ---------------- category avatars (v1.3.0) ----------------
+
+    /**
+     * v1.3.0: store a user-picked profile picture for a category. The
+     * gallery [uri] is decoded on IO, centre-cropped to a square and
+     * re-encoded at 256×256 into filesDir/category_avatars/ — an app-
+     * private copy, so the original being deleted or moved in the gallery
+     * can never blank the avatar. The path -> file mapping lives in
+     * FeedPrefs.categoryAvatars (android_prefs.json — NEVER config.json,
+     * contract #1); the previous picture file is deleted when replaced.
+     */
+    fun setCategoryAvatarImage(categoryPath: String, uri: Uri) {
+        if (categoryPath.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val out = avatarFileFor(categoryPath, app)
+            val ok = try {
+                val cr = app.contentResolver
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("not an image")
+                var sample = 1
+                var w = bounds.outWidth
+                var h = bounds.outHeight
+                while (w / 2 >= CATEGORY_AVATAR_PX && h / 2 >= CATEGORY_AVATAR_PX) {
+                    sample *= 2
+                    w /= 2
+                    h /= 2
+                }
+                val src = cr.openInputStream(uri)?.use {
+                    BitmapFactory.decodeStream(
+                        it,
+                        null,
+                        BitmapFactory.Options().apply { inSampleSize = sample },
+                    )
+                } ?: throw IOException("cannot open the picked image")
+                FileOutputStream(out).use { fos ->
+                    centerCropSquare(src, CATEGORY_AVATAR_PX)
+                        .compress(Bitmap.CompressFormat.JPEG, 88, fos)
+                }
+                val old = _feedPrefs.value.categoryAvatars[categoryPath]
+                if (old != null && old != out.absolutePath) {
+                    try {
+                        File(old).delete()
+                    } catch (_: Exception) {
+                    }
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+            if (ok) {
+                saveFeedPrefs(
+                    _feedPrefs.value.copy(
+                        categoryAvatars = _feedPrefs.value.categoryAvatars +
+                            (categoryPath to out.absolutePath),
+                    ),
+                )
+                _state.update { it.copy(status = statusOf(R.string.msg_avatar_saved)) }
+            } else {
+                _state.update { it.copy(status = statusOf(R.string.err_avatar_failed)) }
+            }
+        }
+    }
+
+    /** v1.3.0: drop a category's picture (back to the colour letter circle). */
+    fun clearCategoryAvatar(categoryPath: String) {
+        val p = _feedPrefs.value
+        val file = p.categoryAvatars[categoryPath] ?: return
+        saveFeedPrefs(p.copy(categoryAvatars = p.categoryAvatars - categoryPath))
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                File(file).delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** MD5-of-path file name inside filesDir/category_avatars/. */
+    private fun avatarFileFor(categoryPath: String, app: Application): File {
+        val md = java.security.MessageDigest
+            .getInstance("MD5")
+            .digest(categoryPath.toByteArray(Charsets.UTF_8))
+        val name = md.joinToString("") { "%02x".format(it) }
+        return File(File(app.filesDir, "category_avatars").apply { mkdirs() }, "$name.jpg")
+    }
+
+    /** Centre-crop [src] into a [targetPx]-square bitmap. */
+    private fun centerCropSquare(src: Bitmap, targetPx: Int): Bitmap {
+        val side = minOf(src.width, src.height)
+        val scaled = if (side > targetPx) {
+            val scale = targetPx.toFloat() / side
+            Bitmap.createScaledBitmap(
+                src,
+                (src.width * scale).toInt().coerceAtLeast(1),
+                (src.height * scale).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            src
+        }
+        val s = minOf(scaled.width, scaled.height)
+        return Bitmap.createBitmap(
+            scaled,
+            (scaled.width - s) / 2,
+            (scaled.height - s) / 2,
+            s,
+            s,
+        )
+    }
+
+    /**
+     * v1.3.0: clean up every android-prefs reference to a removed
+     * category — its avatar file, its quick-dock pin and its swipe
+     * targets — so nothing dangles after a removal.
+     */
+    private fun cleanupCategoryPrefs(path: String) {
+        val p = _feedPrefs.value
+        val avFile = p.categoryAvatars.entries
+            .firstOrNull { Paths.samePath(File(it.key), File(path)) }
+            ?.value
+        val np = p.copy(
+            quickCategories = p.quickCategories.filterNot {
+                Paths.samePath(File(it), File(path))
+            },
+            swipeLeftPath = p.swipeLeftPath?.takeUnless { Paths.samePath(File(it), File(path)) },
+            swipeRightPath = p.swipeRightPath?.takeUnless { Paths.samePath(File(it), File(path)) },
+            categoryAvatars = p.categoryAvatars.filterNot {
+                Paths.samePath(File(it.key), File(path))
+            },
+        )
+        saveFeedPrefs(np)
+        if (avFile != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    File(avFile).delete()
+                } catch (_: Exception) {
+                }
+            }
+        }
     }
 
     companion object {
@@ -1536,6 +1794,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
         /** How long [undoFeedSend] waits for an in-flight send to seal (ms). */
         private const val UNDO_WAIT_MS = 15_000L
+
+        /** Category avatar side in pixels (v1.3.0). */
+        private const val CATEGORY_AVATAR_PX = 256
 
         /** Desktop slider bounds (main.py L2272-2273). */
         const val THUMB_MIN = 72
