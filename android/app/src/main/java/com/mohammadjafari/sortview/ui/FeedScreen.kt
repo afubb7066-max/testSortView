@@ -10,7 +10,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.awaitAllPointersUp
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -90,6 +89,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -579,7 +579,16 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                                     }
                                     if (hold) {
                                         speed2x = true
-                                        awaitAllPointersUp()
+                                        // Wait for every finger to lift. The
+                                        // awaitAllPointersUp helper is INTERNAL
+                                        // to compose-foundation (the v1.3.0 CI
+                                        // compile caught it), so the same wait
+                                        // is rolled inline: pump pointer events
+                                        // until nothing is pressed any more.
+                                        while (true) {
+                                            val ev = awaitPointerEvent()
+                                            if (ev.changes.all { !it.pressed }) break
+                                        }
                                         speed2x = false
                                         return@awaitEachGesture
                                     }
