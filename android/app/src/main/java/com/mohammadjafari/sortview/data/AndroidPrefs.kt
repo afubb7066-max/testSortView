@@ -40,12 +40,39 @@ data class FeedPrefs(
      */
     val typeFilter: List<String> = emptyList(),
     /**
-     * v1.2.0: in-app language override — "fa" / "en", "" = follow the
-     * system. NEVER written to config.json: the desktop owns that key and
-     * would overwrite it (contract #1). The in-app switch must survive the
-     * desktop round-trips untouched.
+     * v1.2.0: in-app language override — "fa" / "en", "system" = explicitly
+     * follow the system, "" = never set (legacy v1.2.0 files: fall back to
+     * the config.json language the DESKTOP wrote). NEVER written to
+     * config.json: the desktop owns that key and would overwrite it
+     * (contract #1). The in-app switch must survive the desktop round-trips
+     * untouched.
+     *
+     * v1.3.0 FIX: v1.2.0 stored "" for "follow the system" and the peek
+     * then fell through to config.json — where saveConfig had parked the
+     * DEVICE language on first run, so "system" silently restored that
+     * stale value. "system" is now a real stored state (see
+     * [AndroidPrefs.resolvedLanguageOverride]): once the user picks it,
+     * config.json is never consulted again.
      */
     val language: String = "",
+    /**
+     * v1.3.0: profile pictures of the categories — key = category path,
+     * value = a PRIVATE copy inside filesDir/category_avatars/ (a 256×256
+     * JPEG the app re-encoded on pick, so deleting/moving the original in
+     * the gallery can never blank the avatar). The Instagram-style send
+     * sheet, quick dock, swipe hints and setup rows all read this map.
+     */
+    val categoryAvatars: Map<String, String> = emptyMap(),
+    /**
+     * v1.3.0: how many files each category received from the feed — used
+     * to sort the send sheet (pinned first, then most-used, then config
+     * order). Key = category path, value = lifetime send count.
+     */
+    val categoryUsage: Map<String, Int> = emptyMap(),
+    /** v1.3.0: show the bottom quick-shortcut bar (false = swipe+send-sheet only). */
+    val showQuickDock: Boolean = true,
+    /** v1.3.0: the one-time swipe-quick-send guide has been shown already. */
+    val swipeGuideSeen: Boolean = false,
 )
 
 class AndroidPrefs(app: Application) {
@@ -79,25 +106,49 @@ class AndroidPrefs(app: Application) {
 
     companion object {
         /**
+         * Pure decision table shared by [peekLanguage] and the JVM tests
+         * (the file peek itself needs an Android Context):
+         *
+         *  - "fa" / "en"  -> that language;
+         *  - "system"     -> "" (follow the system) and NEVER fall through
+         *                    to config.json — the v1.2.0 bug;
+         *  - anything else (missing, "", legacy junk) -> null, meaning
+         *                    "no in-app override; consult config.json".
+         */
+        internal fun resolvedLanguageOverride(stored: String?): String? =
+            when (stored?.trim()?.lowercase()) {
+                "fa" -> "fa"
+                "en" -> "en"
+                "system" -> ""
+                else -> null
+            }
+
+        /**
          * Quick language peek used by MainActivity.attachBaseContext before
          * anything else exists: the android_prefs.json override first
          * (v1.2.0 in-app switch), then the config.json language the DESKTOP
          * wrote (the desktop owns that key), then "" = follow the system.
+         *
+         * v1.3.0: an explicit "system" choice short-circuits here — the
+         * stale device language saveConfig wrote into config.json on first
+         * run must never resurrect after the user chose "follow system".
          */
         fun peekLanguage(context: Context): String {
-            val override = try {
+            val stored = try {
                 val f = File(context.filesDir, "android_prefs.json")
-                if (!f.exists()) "" else {
+                if (!f.exists()) null else {
                     val el = Json.parseToJsonElement(f.readText(Charsets.UTF_8))
-                    val lang = ((el as? kotlinx.serialization.json.JsonObject)
+                    ((el as? kotlinx.serialization.json.JsonObject)
                         ?.get("language") as? kotlinx.serialization.json.JsonPrimitive)
-                        ?.content?.trim()?.lowercase()
-                    if (lang == "fa" || lang == "en") lang else ""
+                        ?.content
                 }
             } catch (_: Exception) {
-                ""
+                null
             }
-            if (override.isNotEmpty()) return override
+            when (val resolved = resolvedLanguageOverride(stored)) {
+                "fa", "en", "" -> return resolved
+                else -> {} // null = no override — fall through to config.json
+            }
             return AppConfigStore.peekLanguage(context)
         }
     }

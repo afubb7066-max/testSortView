@@ -109,6 +109,25 @@
     <string name="feed_filter_other">فایل‌های دیگر</string>
     <string name="feed_new_category_name">نام دسته‌ی جدید</string>
     <string name="feed_create_category">+ دسته‌ی جدید</string>
+    <!-- v1.3.0: شیت ارسال اینستاگرامی + Undo ستون کناری + پخش ۲x -->
+    <string name="feed_sent_counter">منتقل‌شده: {n}</string>
+    <string name="feed_speed_2x">▶▶ ۲×</string>
+    <string name="feed_run_confirm_title">اجرای این فایل؟</string>
+    <string name="feed_run_confirm_body">«{name}» شبیه برنامه یا اسکریپت است. با یکی از برنامه‌های سیستم باز شود؟</string>
+    <string name="feed_run_confirm_yes">اجرا</string>
+    <string name="feed_show_quick_dock">نوار میان‌برهای سریع</string>
+    <string name="feed_swipe_guide_title">ارسال سریع با کشیدن</string>
+    <string name="feed_swipe_guide_body">در تنظیمات فید یک دسته برای «کشیدن به چپ» و یکی برای «کشیدن به راست» انتخاب کنید؛ بعد کافی است فایل را به آن سمت بکشید تا منتقل شود. دکمهٔ هواپیمای کاغذی همهٔ دسته‌ها را باز می‌کند و لمس طولانی روی هر میان‌بر منوی گزینه‌های آن را باز می‌کند.</string>
+    <string name="feed_swipe_guide_cta">تنظیم سوایپ</string>
+    <string name="feed_action_swipe_right">برای کشیدن به راست →</string>
+    <string name="feed_action_swipe_left">← برای کشیدن به چپ</string>
+    <string name="feed_action_pin">سنجاق به نوار میان‌بر</string>
+    <string name="feed_action_unpin">برداشتن از نوار میان‌بر</string>
+    <string name="feed_action_set_avatar">انتخاب تصویر…</string>
+    <string name="feed_action_remove_avatar">حذف تصویر</string>
+    <string name="msg_avatar_saved">تصویر دسته ذخیره شد</string>
+    <string name="err_avatar_failed">بارگیری تصویر ممکن نشد</string>
+    <string name="setup_extension_filter">فیلتر پسوند (.jpg,.mp4,…)</string>
     <string name="msg_send_cancelled">ارسال لغو شد — فایل سر جایش ماند</string>
 
     <!-- نسخه‌ی ۱.۲.۰: صفحه‌ی مدیریت (خانه‌ی تازه) -->

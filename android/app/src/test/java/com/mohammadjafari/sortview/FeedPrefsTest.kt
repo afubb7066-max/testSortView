@@ -30,6 +30,12 @@ class FeedPrefsTest {
         assertNull(p.swipeLeftPath)
         assertNull(p.swipeRightPath)
         assertTrue(p.quickCategories.isEmpty())
+        // v1.3.0 fields: no avatars yet, no usage history, the quick dock
+        // shown, the swipe guide not seen.
+        assertTrue(p.categoryAvatars.isEmpty())
+        assertTrue(p.categoryUsage.isEmpty())
+        assertTrue(p.showQuickDock)
+        assertFalse(p.swipeGuideSeen)
     }
 
     @Test
@@ -50,6 +56,27 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"soundOn\""))
         assertTrue(text.contains("\"typeFilter\""))
         assertTrue(text.contains("\"language\""))
+    }
+
+    @Test
+    fun `json round trip keeps the v1_3_0 avatar fields`() {
+        val p = FeedPrefs(
+            categoryAvatars = mapOf("/storage/emulated/0/Cats" to "/data/user/0/app/files/category_avatars/ab12.jpg"),
+            categoryUsage = mapOf("/storage/emulated/0/Cats" to 7),
+            showQuickDock = false,
+            swipeGuideSeen = true,
+            language = "system",
+        )
+        val text = json.encodeToString(FeedPrefs.serializer(), p)
+        val back = json.decodeFromString(FeedPrefs.serializer(), text)
+        assertEquals(p, back)
+        assertTrue(text.contains("\"categoryAvatars\""))
+        assertTrue(text.contains("\"categoryUsage\""))
+        assertTrue(text.contains("\"showQuickDock\""))
+        assertTrue(text.contains("\"swipeGuideSeen\""))
+        // The explicit system choice survives a round trip verbatim — the
+        // peek short-circuits on it and never consults config.json.
+        assertEquals("system", back.language)
     }
 
     @Test

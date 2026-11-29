@@ -109,6 +109,25 @@
     <string name="feed_filter_other">Other files</string>
     <string name="feed_new_category_name">New category name</string>
     <string name="feed_create_category">+ New category</string>
+    <!-- v1.3.0: Instagram-style send sheet + rail undo + hold-to-2x -->
+    <string name="feed_sent_counter">sent: {n}</string>
+    <string name="feed_speed_2x">▶▶ 2×</string>
+    <string name="feed_run_confirm_title">Run this file?</string>
+    <string name="feed_run_confirm_body">"{name}" looks like a program or script. Open it with a system app?</string>
+    <string name="feed_run_confirm_yes">Run</string>
+    <string name="feed_show_quick_dock">Quick shortcut bar</string>
+    <string name="feed_swipe_guide_title">Fast sending with swipes</string>
+    <string name="feed_swipe_guide_body">Bind a category to swipe-left and swipe-right (feed settings), then flick a file sideways to send it. The paper-plane button always opens every category, and long-pressing a shortcut or its tile opens its options.</string>
+    <string name="feed_swipe_guide_cta">Set swipes</string>
+    <string name="feed_action_swipe_right">Use for swipe right →</string>
+    <string name="feed_action_swipe_left">← Use for swipe left</string>
+    <string name="feed_action_pin">Pin to the quick bar</string>
+    <string name="feed_action_unpin">Unpin from the quick bar</string>
+    <string name="feed_action_set_avatar">Set picture…</string>
+    <string name="feed_action_remove_avatar">Remove picture</string>
+    <string name="msg_avatar_saved">Category picture saved</string>
+    <string name="err_avatar_failed">Could not load the picture</string>
+    <string name="setup_extension_filter">Extension filter (.jpg,.mp4,…)</string>
     <string name="msg_send_cancelled">Send cancelled — the file stayed in place</string>
 
     <!-- v1.2.0: HomeSetupScreen — the clean management home -->
