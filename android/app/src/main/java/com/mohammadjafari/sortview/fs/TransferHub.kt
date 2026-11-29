@@ -80,7 +80,16 @@ object TransferHub {
         engineRef?.let { return it }
         return synchronized(this) {
             engineRef?.let { return it }
-            val engine = TransferEngine(scope, context.applicationContext)
+            // v1.2.0: the engine takes resolved strings (JVM-testable
+            // constructor); the hub owns the Context dependency.
+            val app = context.applicationContext
+            val engine = TransferEngine(
+                scope,
+                msgCancelled = app.getString(com.mohammadjafari.sortview.R.string.msg_cancelled),
+                msgSourceMissing = app.getString(com.mohammadjafari.sortview.R.string.msg_source_missing),
+                msgAlreadyInDestination = app.getString(com.mohammadjafari.sortview.R.string.msg_already_in_destination),
+                msgSizeMismatch = app.getString(com.mohammadjafari.sortview.R.string.msg_copy_size_mismatch),
+            )
             engineRef = engine
             // Queue counters: synchronous StateFlow mirror, lossless.
             scope.launch {

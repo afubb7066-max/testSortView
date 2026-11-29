@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.data
 
 import android.app.Application
+import android.content.Context
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -13,6 +14,11 @@ import java.io.File
  * preferences in a SEPARATE file (filesDir/android_prefs.json): no extra
  * DataStore dependency, an atomic tmp+rename write, and unknown keys are
  * tolerated on read so future fields stay forward-compatible.
+ *
+ * v1.2.0: the file becomes the general Android-only preference store —
+ * media playback switches (sound / autoplay / loop), the feed file-type
+ * filter and the in-app language override ("" = follow the system) join
+ * the feed prefs, still outside config.json.
  */
 @Serializable
 data class FeedPrefs(
@@ -22,6 +28,24 @@ data class FeedPrefs(
     val swipeLeftPath: String? = null,
     /** Category path the horizontal swipe-RIGHT send targets; null = off. */
     val swipeRightPath: String? = null,
+    /** v1.2.0: play the sound of videos/audio (false = muted feed). */
+    val soundOn: Boolean = true,
+    /** v1.2.0: start playing media automatically when its page settles. */
+    val autoplay: Boolean = true,
+    /** v1.2.0: loop the current media forever (REPEAT_MODE_ONE parity). */
+    val loop: Boolean = true,
+    /**
+     * v1.2.0: which [MediaGroup] names the feed lists (empty = everything).
+     * Stored as a plain list so the JSON stays friendly to hand edits.
+     */
+    val typeFilter: List<String> = emptyList(),
+    /**
+     * v1.2.0: in-app language override — "fa" / "en", "" = follow the
+     * system. NEVER written to config.json: the desktop owns that key and
+     * would overwrite it (contract #1). The in-app switch must survive the
+     * desktop round-trips untouched.
+     */
+    val language: String = "",
 )
 
 class AndroidPrefs(app: Application) {
@@ -50,6 +74,31 @@ class AndroidPrefs(app: Application) {
             }
         } catch (_: Exception) {
             // Preferences are cosmetic — never let a disk error surface.
+        }
+    }
+
+    companion object {
+        /**
+         * Quick language peek used by MainActivity.attachBaseContext before
+         * anything else exists: the android_prefs.json override first
+         * (v1.2.0 in-app switch), then the config.json language the DESKTOP
+         * wrote (the desktop owns that key), then "" = follow the system.
+         */
+        fun peekLanguage(context: Context): String {
+            val override = try {
+                val f = File(context.filesDir, "android_prefs.json")
+                if (!f.exists()) "" else {
+                    val el = Json.parseToJsonElement(f.readText(Charsets.UTF_8))
+                    val lang = ((el as? kotlinx.serialization.json.JsonObject)
+                        ?.get("language") as? kotlinx.serialization.json.JsonPrimitive)
+                        ?.content?.trim()?.lowercase()
+                    if (lang == "fa" || lang == "en") lang else ""
+                }
+            } catch (_: Exception) {
+                ""
+            }
+            if (override.isNotEmpty()) return override
+            return AppConfigStore.peekLanguage(context)
         }
     }
 }

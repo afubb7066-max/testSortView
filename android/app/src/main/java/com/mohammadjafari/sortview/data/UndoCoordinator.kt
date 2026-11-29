@@ -120,6 +120,24 @@ class UndoCoordinator {
     fun popRound(): List<Pair<String, String>>? = stack.removeLastOrNull()
 
     /**
+     * Pop the newest round that moved [src] — the v1.2.0 feed undo (one
+     * file at a time): the Snackbar Undo button must restore exactly the
+     * file it advertises, never an older round that happened to be on top
+     * of the stack while the advertised send was still in flight.
+     * Returns null (and pops nothing) when no round contains the path.
+     */
+    fun popRoundContaining(src: String): List<Pair<String, String>>? {
+        for (i in stack.indices.reversed()) {
+            val round = stack[i]
+            if (round.any { it.first == src }) {
+                stack.removeAt(i)
+                return round
+            }
+        }
+        return null
+    }
+
+    /**
      * Failed undo pairs whose file is still in the category folder get
      * re-queued as a new (newest) round so older rounds never jam
      * (main.py L3855-3863).
