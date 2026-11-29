@@ -1,5 +1,8 @@
 package com.mohammadjafari.sortview.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,13 +35,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.data.Category
+import com.mohammadjafari.sortview.fs.Paths
+import java.io.File
+import kotlinx.coroutines.delay
 
 /**
  * HomeSetupScreen (v1.2.0) — the clean MANAGEMENT home the phone flow was
@@ -86,6 +96,18 @@ fun HomeSetupScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val folderReady = st.folderUserSelected && st.candidateFolder.isNotEmpty()
+
+    // v1.3.0: the gallery picker for category profile pictures — bound to
+    // whichever category row/menu requested it (no extra permission needed:
+    // PickVisualMedia is the system photo picker).
+    var pendingAvatarCat by remember { mutableStateOf<String?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val cat = pendingAvatarCat
+        pendingAvatarCat = null
+        if (uri != null && cat != null) vm.setCategoryAvatarImage(cat, uri)
+    }
 
     Column(
         modifier = Modifier
@@ -164,6 +186,23 @@ fun HomeSetupScreen(
                 }
             }
         }
+        // --- 1b. v1.3.0: the extension filter the grid already had, now on
+        // the home surface too (.jpg,.mp4,... — 350 ms debounce rescan) ---
+        if (folderReady) {
+            Spacer(Modifier.height(10.dp))
+            var filterUi by rememberSaveable { mutableStateOf(st.filterText) }
+            LaunchedEffect(filterUi) {
+                delay(350)
+                vm.applyFilter(filterUi)
+            }
+            OutlinedTextField(
+                value = filterUi,
+                onValueChange = { filterUi = it },
+                label = { Text(stringResource(R.string.setup_extension_filter)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(10.dp))
         Button(
             onClick = onOpenFeed,
@@ -199,6 +238,7 @@ fun HomeSetupScreen(
                     SetupCategoryRow(
                         idx = idx,
                         cat = cat,
+                        avatarPath = prefs.categoryAvatars[cat.path],
                         onEdit = { vm.startEditCategory(idx) },
                         onRemove = {
                             confirmHaptic(view)
@@ -206,6 +246,13 @@ fun HomeSetupScreen(
                         },
                         onMoveUp = { vm.moveCategoryPublic(idx, -1) },
                         onMoveDown = { vm.moveCategoryPublic(idx, +1) },
+                        onSetAvatar = {
+                            pendingAvatarCat = cat.path
+                            avatarPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        onClearAvatar = { vm.clearCategoryAvatar(cat.path) },
                     )
                 }
             }
@@ -235,16 +282,24 @@ fun HomeSetupScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
-        SwipeTargetRow(
+        // v1.3.0: the two swipe targets as clear cards with the category's
+        // circular avatar and name — the swipe feature is no longer buried
+        // in a dropdown; tapping a card lists every category (with avatars).
+        SwipeTargetCard(
             label = stringResource(R.string.feed_swipe_left),
+            arrow = "←",
             current = prefs.swipeLeftPath,
             categories = st.categories,
+            avatars = prefs.categoryAvatars,
             onSelect = { vm.setSwipeLeftCategory(it) },
         )
-        SwipeTargetRow(
+        Spacer(Modifier.height(8.dp))
+        SwipeTargetCard(
             label = stringResource(R.string.feed_swipe_right),
+            arrow = "→",
             current = prefs.swipeRightPath,
             categories = st.categories,
+            avatars = prefs.categoryAvatars,
             onSelect = { vm.setSwipeRightCategory(it) },
         )
 
@@ -327,18 +382,21 @@ private fun SectionHeader(title: String, trailing: (@Composable () -> Unit)? = n
 }
 
 /**
- * One category row of the management list: name + path + a three-dot menu
- * (edit / remove / reorder). Touch-friendly replacement for the grid's
- * long-press chips.
+ * One category row of the management list: avatar + name + path + a
+ * three-dot menu (edit / remove / reorder / picture). Touch-friendly
+ * replacement for the grid's long-press chips.
  */
 @Composable
 private fun SetupCategoryRow(
     idx: Int,
     cat: Category,
+    avatarPath: String?,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onSetAvatar: () -> Unit,
+    onClearAvatar: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Card(
@@ -349,6 +407,17 @@ private fun SetupCategoryRow(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // v1.3.0: the category's circular profile picture (or its
+            // colour letter circle) — tapping it sets a new picture.
+            Box(modifier = Modifier.clickable(onClick = onSetAvatar)) {
+                CategoryAvatar(
+                    categoryPath = cat.path,
+                    name = cat.name,
+                    avatarPath = avatarPath,
+                    size = 36.dp,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     // The digit badge for the first ten (desktop 0-9 parity).
@@ -374,7 +443,115 @@ private fun SetupCategoryRow(
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_remove)) }, onClick = { open = false; onRemove() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_move_up)) }, onClick = { open = false; onMoveUp() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.action_move_down)) }, onClick = { open = false; onMoveDown() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.feed_action_set_avatar)) }, onClick = { open = false; onSetAvatar() })
+                    if (avatarPath != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.feed_action_remove_avatar)) }, onClick = { open = false; onClearAvatar() })
+                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * v1.3.0: the swipe-left / swipe-right target as a tappable card showing
+ * the bound category's avatar + name (or "Off") — clearer than the bare
+ * dropdown row, and consistent with the feed's Instagram-style avatars.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeTargetCard(
+    label: String,
+    arrow: String,
+    current: String?,
+    categories: List<Category>,
+    avatars: Map<String, String>,
+    onSelect: (String?) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val cur = current?.let { c ->
+        categories.firstOrNull { Paths.samePath(File(it.path), File(c)) }
+    }
+    Card(
+        onClick = { open = true },
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = arrow, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.width(12.dp))
+            if (cur != null) {
+                CategoryAvatar(
+                    categoryPath = cur.path,
+                    name = cur.name,
+                    avatarPath = avatars[cur.path],
+                    size = 40.dp,
+                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = cur.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                Column {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.feed_swipe_off),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+        }
+    }
+    Box {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.feed_swipe_off)) },
+                onClick = {
+                    open = false
+                    onSelect(null)
+                },
+            )
+            categories.forEach { cat ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CategoryAvatar(
+                                categoryPath = cat.path,
+                                name = cat.name,
+                                avatarPath = avatars[cat.path],
+                                size = 28.dp,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = cat.name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(cat.path)
+                    },
+                )
             }
         }
     }

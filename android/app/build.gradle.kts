@@ -1,6 +1,7 @@
 import java.io.File
 import java.io.IOException
 import java.net.URI
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -17,8 +18,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.2.0"
+        versionCode = 14
+        versionName = "1.3.0"
     }
 
     // Phase 5 release signing: the release-apk.yml workflow exposes the
@@ -134,6 +135,15 @@ val vazirFonts = mapOf(
 )
 val vazirTag = "v33.003"
 
+// v1.3.0: SHA-256 of the pinned TTFs (computed from the tagged release on
+// jsDelivr). A mirror serving tampered or truncated bytes now fails the
+// build instead of shipping a broken font.
+val vazirSha256 = mapOf(
+    "vazirmatn_regular.ttf" to "b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56",
+    "vazirmatn_medium.ttf" to "b986623e4ddef10755e04be39f8ea7bcb1dc08bfe8dd0aa6af395736f256ad4a",
+    "vazirmatn_bold.ttf" to "f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723",
+)
+
 tasks.register("downloadVazirmatn") {
     description = "Fetch the Vazirmatn TTFs into res/font (OFL licence)."
     onlyIf { vazirFonts.keys.any { !File(fontDir, it).exists() } }
@@ -152,6 +162,18 @@ tasks.register("downloadVazirmatn") {
                     try {
                         val bytes = URI(url).toURL().readBytes()
                         if (bytes.size < 10_000) throw IOException("suspiciously small font payload")
+                        // v1.3.0: verify the pinned SHA-256 BEFORE writing —
+                        // a wrong/malicious mirror fails the build loudly.
+                        val actual = MessageDigest.getInstance("SHA-256")
+                            .digest(bytes)
+                            .joinToString("") { "%02x".format(it) }
+                        val expected = vazirSha256[target]
+                        if (actual != expected) {
+                            throw IOException(
+                                "SHA-256 mismatch for ${sourceName}: " +
+                                    "expected ${expected?.take(12)}…, got ${actual.take(12)}…",
+                            )
+                        }
                         out.writeBytes(bytes)
                         fetched = true
                         break
