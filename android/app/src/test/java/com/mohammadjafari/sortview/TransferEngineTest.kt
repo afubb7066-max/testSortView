@@ -34,8 +34,8 @@ import java.io.File
  * The event flow has NO replay, so every test blocks until the collector
  * has actually SUBSCRIBED (CompletableDeferred + onSubscription — onStart
  * fires BEFORE the SharedFlow subscription and loses early events) before
- * the first enqueue — otherwise events emitted before subscription would
- * be lost and the test would race the dispatcher, not the engine.
+ * the first enqueue — otherwise events emitted before subscription would be lost and
+ * the test would race the dispatcher, not the engine.
  */
 class TransferEngineTest {
 
