@@ -123,4 +123,38 @@ class UndoCoordinatorTest {
         while (undo.popRound() != null) kept++
         assertEquals(UndoCoordinator.MAX_ROUNDS, kept)
     }
+
+    @Test
+    fun `popRoundContaining pops exactly the round owning the file`() {
+        // v1.2.0 feed undo: the Snackbar Undo of one file must never pop an
+        // older round that merely happened to sit on top of the stack.
+        val undo = UndoCoordinator()
+        undo.openBatchIfClosed()
+        undo.expect(1)
+        undo.record("/old.jpg", "/cat/old.jpg")
+        undo.sealIfQueueIdle()
+        undo.openBatchIfClosed()
+        undo.expect(1)
+        undo.record("/target.mp4", "/cat/target.mp4")
+        undo.sealIfQueueIdle()
+        val round = undo.popRoundContaining("/target.mp4")
+        assertEquals("/target.mp4", round?.single()?.first)
+        // The older round survives and is the only thing left on the stack.
+        val older = undo.popRound()
+        assertEquals("/old.jpg", older?.single()?.first)
+        assertNull(undo.popRound())
+    }
+
+    @Test
+    fun `popRoundContaining returns null and pops nothing for an unknown path`() {
+        val undo = UndoCoordinator()
+        undo.openBatchIfClosed()
+        undo.expect(1)
+        undo.record("/a.jpg", "/cat/a.jpg")
+        undo.sealIfQueueIdle()
+        assertNull(undo.popRoundContaining("/nope.bin"))
+        assertTrue("the round must stay on the stack", undo.hasRounds)
+        // The general undo still finds it afterwards.
+        assertEquals("/a.jpg", undo.popRound()?.single()?.first)
+    }
 }
