@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MoreVert
@@ -133,7 +134,7 @@ import kotlin.math.roundToInt
     ExperimentalMaterial3Api::class,
 )
 @Composable
-fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}) {
+fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: () -> Unit = {}) {
     val st by vm.state.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
@@ -197,11 +198,19 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}) {
                 }
             },
     ) {
-        // --- header: folder label + refresh + change folder + feed ---
+        // --- header: back-to-setup + folder label + refresh + change folder + feed ---
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // v1.2.0: the grid is no longer the home surface — an arrow
+            // returns to HomeSetupScreen (management page).
+            IconButton(onClick = onBackToSetup) {
+                Icon(
+                    Icons.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back_to_setup),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folderLabel(st),
@@ -487,13 +496,8 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}) {
     }
 }
 
-/**
- * Short confirm pulse for file-moving actions (digit dispatch, category
- * tap, undo) — the mobile stand-in for the desktop status-line
- * feedback. Long-press selection already vibrates through
- * combinedClickable.
- */
-private fun confirmHaptic(view: android.view.View) {
+/** Short confirm pulse — shared with HomeSetupScreen (v1.2.0 internal). */
+internal fun confirmHaptic(view: android.view.View) {
     view.performHapticFeedback(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HapticFeedbackConstants.CONFIRM
@@ -504,7 +508,7 @@ private fun confirmHaptic(view: android.view.View) {
 }
 
 /** Desktop combo labels for the six THEMES keys (app_i18n.py strings). */
-private val THEME_LABEL_RES = mapOf(
+internal val THEME_LABEL_RES = mapOf(
     "light" to R.string.theme_light,
     "paper" to R.string.theme_paper,
     "graphite" to R.string.theme_graphite,
@@ -519,7 +523,7 @@ private val THEME_LABEL_RES = mapOf(
  * colour inside), opening a dropdown with the six desktop themes.
  */
 @Composable
-private fun ThemeCircleButton(vm: SortViewModel, current: String) {
+internal fun ThemeCircleButton(vm: SortViewModel, current: String) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -578,7 +582,7 @@ private fun ThemeCircleButton(vm: SortViewModel, current: String) {
  * vm.exportCategorySetTo / importCategorySetFrom own the rest.
  */
 @Composable
-private fun ToolsMenu(vm: SortViewModel) {
+internal fun ToolsMenu(vm: SortViewModel) {
     var open by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -631,9 +635,11 @@ private fun ToolsMenu(vm: SortViewModel) {
     }
 }
 
-/** save_category_set dialog (desktop L2728): a plain name field. */
+/**
+ * save_category_set dialog (desktop L2728): a plain name field.
+ */
 @Composable
-private fun SaveSetDialog(vm: SortViewModel) {
+internal fun SaveSetDialog(vm: SortViewModel) {
     var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { vm.dismissSaveCategorySet() },
@@ -661,7 +667,7 @@ private fun SaveSetDialog(vm: SortViewModel) {
 
 /** load_category_set step 1 (desktop L2738-2744): pick a saved set file. */
 @Composable
-private fun LoadSetDialog(vm: SortViewModel, st: SortUiState) {
+internal fun LoadSetDialog(vm: SortViewModel, st: SortUiState) {
     AlertDialog(
         onDismissRequest = { vm.dismissLoadCategorySet() },
         title = { Text(stringResource(R.string.set_load)) },
@@ -669,16 +675,25 @@ private fun LoadSetDialog(vm: SortViewModel, st: SortUiState) {
             Column {
                 Text(stringResource(R.string.set_choose), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                st.setFiles.forEach { fileName ->
-                    Text(
-                        text = fileName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { vm.chooseCategorySet(fileName) }
-                            .padding(horizontal = 4.dp, vertical = 10.dp),
-                    )
+                // v1.2.0: many saved sets pushed the file list past the
+                // dialog edge with no way to reach the rest — cap and scroll.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    st.setFiles.forEach { fileName ->
+                        Text(
+                            text = fileName,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { vm.chooseCategorySet(fileName) }
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                        )
+                    }
                 }
             }
         },
@@ -693,7 +708,7 @@ private fun LoadSetDialog(vm: SortViewModel, st: SortUiState) {
 
 /** load_category_set step 2 (desktop L2750-2751): replace or merge. */
 @Composable
-private fun ReplaceMergeDialog(vm: SortViewModel) {
+internal fun ReplaceMergeDialog(vm: SortViewModel) {
     AlertDialog(
         onDismissRequest = { vm.cancelReplaceMerge() },
         title = { Text(stringResource(R.string.set_load)) },
@@ -718,7 +733,7 @@ private fun ReplaceMergeDialog(vm: SortViewModel) {
 
 /** clear_thumbnail_cache confirm (desktop L3885-3913). */
 @Composable
-private fun ConfirmClearThumbsDialog(vm: SortViewModel) {
+internal fun ConfirmClearThumbsDialog(vm: SortViewModel) {
     AlertDialog(
         onDismissRequest = { vm.dismissClearThumbnailCache() },
         title = { Text(stringResource(R.string.thumbs_clear)) },
@@ -745,7 +760,7 @@ private fun ConfirmClearThumbsDialog(vm: SortViewModel) {
  * developer straight from the phone without adb.
  */
 @Composable
-private fun AboutDialog(vm: SortViewModel) {
+internal fun AboutDialog(vm: SortViewModel) {
     val context = LocalContext.current
     val version = remember {
         try {
@@ -766,6 +781,15 @@ private fun AboutDialog(vm: SortViewModel) {
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.about_body), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    // v1.2.0: the upstream desktop repository is named in
+                    // the About dialog (plain text — tapping out to a
+                    // browser from a management dialog is not wanted).
+                    text = stringResource(R.string.about_repo),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (crash.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     HorizontalDivider()
@@ -1054,7 +1078,7 @@ private fun CategoryChip(
  * /storage/emulated/0/... by hand on a phone).
  */
 @Composable
-private fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
+internal fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
     val idx = st.categoryDialogFor ?: return
     val editing = idx >= 0
     val context = LocalContext.current
