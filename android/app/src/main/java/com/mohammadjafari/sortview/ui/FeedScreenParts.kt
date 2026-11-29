@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
@@ -110,9 +111,17 @@ internal const val FEED_POSTER_PX = 1024
  * material-icons-core (Send/Settings/Close/PlayArrow) so no
  * material-icons-extended dependency (and its ~10 MB of unminified
  * weight) enters the APK for two extra glyphs.
+ *
+ * v1.3.0: an optional numeric [badge] (the pending feed-undo count) is
+ * pinned to the top-right of the icon circle.
  */
 @Composable
-internal fun RailButton(onClick: () -> Unit, icon: @Composable () -> Unit, label: String) {
+internal fun RailButton(
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    label: String,
+    badge: Int? = null,
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(64.dp),
@@ -127,6 +136,18 @@ internal fun RailButton(onClick: () -> Unit, icon: @Composable () -> Unit, label
             contentAlignment = Alignment.Center,
         ) {
             icon()
+            if (badge != null && badge > 0) {
+                Text(
+                    text = badge.toString(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -141,33 +162,55 @@ internal fun RailButton(onClick: () -> Unit, icon: @Composable () -> Unit, label
 }
 
 /**
- * The quick dock: pinned categories as translucent chips; without pins the
- * first six categories fill in (zero-config default). Horizontal scroll
- * when the chips overflow.
+ * v1.3.0: the quick dock rebuilt the Instagram way — every pinned
+ * category is a 56dp circular avatar (user picture or colour letter
+ * circle via [CategoryAvatar]) with its name underneath, replacing the
+ * v1.2.0 text chips (~32dp tall — half the Android 48dp minimum touch
+ * target, and one reason the dock read as "tiny"). Tap sends, long-press
+ * opens the category action menu (pin/unpin, swipe targets, picture).
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun QuickDock(cats: List<Category>, onSend: (Category) -> Unit) {
+internal fun QuickDock(
+    cats: List<Category>,
+    avatars: Map<String, String>,
+    onSend: (Category) -> Unit,
+    onLongPress: (Category) -> Unit = {},
+) {
+    if (cats.isEmpty()) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         cats.forEach { cat ->
-            Box(
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(Color.White.copy(alpha = 0.18f))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    .clickable { onSend(cat) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .width(76.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .combinedClickable(
+                        onClick = { onSend(cat) },
+                        onLongClick = { onLongPress(cat) },
+                    )
+                    .padding(vertical = 5.dp),
             ) {
+                CategoryAvatar(
+                    categoryPath = cat.path,
+                    name = cat.name,
+                    avatarPath = avatars[cat.path],
+                    size = 56.dp,
+                )
+                Spacer(Modifier.height(3.dp))
                 Text(
                     text = cat.name,
                     color = Color.White,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
@@ -269,22 +312,44 @@ internal fun FeedVideoSurface(
  * the gradient type card is the fallback — the exact grid-tile chain, but
  * as a CENTRED card (v1.2.0): a fillMaxSize card ran under the top bar,
  * the rail and the dock and made buttons unreadable.
+ *
+ * v1.3.0: when [onOpenPreview] is provided (PDF / text / subtitle / code
+ * pages), tapping the poster opens the INTERNAL viewer straight from the
+ * feed — no more being thrown into a system app for files the app itself
+ * can render. Safe to overlay a clickable here: non-media pages never
+ * carry the pager-level tap handler (that one early-returns when the
+ * settled file is not image/video/audio).
  */
 @Composable
-internal fun FeedPoster(file: SortFile, vm: SortViewModel, thumbGeneration: Int) {
+internal fun FeedPoster(
+    file: SortFile,
+    vm: SortViewModel,
+    thumbGeneration: Int,
+    onOpenPreview: (() -> Unit)? = null,
+) {
     val bmpState = produceState<Bitmap?>(null, file.path, thumbGeneration) {
         value = vm.loadThumbnail(file, FEED_POSTER_PX)
     }
     val bmp = bmpState.value
-    if (bmp != null) {
-        Image(
-            bitmap = bmp.asImageBitmap(),
-            contentDescription = file.name,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .then(
+                if (onOpenPreview != null) {
+                    Modifier.clickable { onOpenPreview() }
+                } else {
+                    Modifier
+                },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = file.name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
             TypeCard(file, Modifier.fillMaxWidth(0.78f).height(260.dp))
         }
     }
