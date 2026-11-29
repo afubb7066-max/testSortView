@@ -1,7 +1,5 @@
 package com.mohammadjafari.sortview.fs
 
-import android.content.Context
-import com.mohammadjafari.sortview.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -78,10 +76,18 @@ data class QueueState(val queued: Int, val active: Int, val batchEnqueued: Int)
  * The engine lives in the application-scoped [TransferHub] (guarded by the
  * com.mohammadjafari.sortview.transfer.TransferService foreground service),
  * so transfers survive the UI being closed.
+ *
+ * v1.2.0: the constructor takes the four status STRINGS instead of a
+ * Context — the engine touches nothing else Android-specific, so plain JVM
+ * unit tests (TransferEngineTest) can now drive the real queue against
+ * temp folders; TransferHub hands the resolved resources in.
  */
 class TransferEngine(
     private val scope: CoroutineScope,
-    context: Context,
+    msgCancelled: String,
+    msgSourceMissing: String,
+    msgAlreadyInDestination: String,
+    msgSizeMismatch: String,
 ) {
 
     private val _events = kotlinx.coroutines.flow.MutableSharedFlow<TransferEvent>(
@@ -93,10 +99,10 @@ class TransferEngine(
     private val _queueState = kotlinx.coroutines.flow.MutableStateFlow(QueueState(0, 0, 0))
     val queueState: kotlinx.coroutines.flow.StateFlow<QueueState> = _queueState
 
-    private val msgCancelled: String = context.getString(R.string.msg_cancelled)
-    private val msgSourceMissing: String = context.getString(R.string.msg_source_missing)
-    private val msgAlreadyInDestination: String = context.getString(R.string.msg_already_in_destination)
-    private val msgSizeMismatch: String = context.getString(R.string.msg_copy_size_mismatch)
+    private val msgCancelled: String = msgCancelled
+    private val msgSourceMissing: String = msgSourceMissing
+    private val msgAlreadyInDestination: String = msgAlreadyInDestination
+    private val msgSizeMismatch: String = msgSizeMismatch
 
     private data class Spec(val src: String, val dstDir: String, val generation: Int)
 
