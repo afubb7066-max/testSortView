@@ -139,10 +139,14 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
     val context = LocalContext.current
     val view = LocalView.current
 
-    // Hardware back: leave selection mode first; only when nothing is
-    // active does back leave the app. The preview dialog intercepts back
-    // itself via onDismissRequest (v1.0.2 UX follow-up).
+    // Hardware back: leave selection mode first; when no selection is
+    // active, return to the setup screen instead of leaving the app —
+    // v1.3.0 fix: the grid is now a SUB-surface of HomeSetupScreen, but
+    // the back button skipped past it and killed the whole activity.
+    // The preview dialog intercepts back itself via onDismissRequest
+    // (v1.0.2 UX follow-up).
     BackHandler(enabled = st.selectionMode) { vm.exitSelectionMode() }
+    BackHandler(enabled = !st.selectionMode) { onBackToSetup() }
 
     // Applied tile size: the desktop applies the slider value after its
     // 280 ms timer (L2443), so the grid and the thumbnail decode size
