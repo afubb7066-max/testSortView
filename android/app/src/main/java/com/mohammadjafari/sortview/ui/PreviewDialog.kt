@@ -514,31 +514,51 @@ private fun PdfPagerPane(file: SortFile) {
     // in-flight render and also covers the open-in-progress case.
     var renderer by remember(file.path) { mutableStateOf<PdfRenderer?>(null) }
     val pdfMutex = remember(file.path) { Mutex() }
+    // v1.2.0: the last leak in this lifecycle — if the pane left the
+    // composition while the opener coroutine was still BLOCKED before the
+    // Mutex (or before PdfRenderer(d) returned), job.cancel() only marked
+    // it cancelled: the freshly opened ParcelFileDescriptor was then
+    // discarded with the coroutine and NEVER closed. A `disposed` flag +
+    // a finally-close of the not-yet-owned descriptor close every path.
+    val disposed = remember(file.path) { java.util.concurrent.atomic.AtomicBoolean(false) }
     DisposableEffect(file.path) {
         var pfd: ParcelFileDescriptor? = null
         var opened: PdfRenderer? = null
         val job = CoroutineScope(Dispatchers.IO).launch {
+            var d: ParcelFileDescriptor? = null
             try {
-                val d = ParcelFileDescriptor.open(File(file.path), ParcelFileDescriptor.MODE_READ_ONLY)
+                d = ParcelFileDescriptor.open(File(file.path), ParcelFileDescriptor.MODE_READ_ONLY)
                 pdfMutex.withLock {
                     try {
+                        if (disposed.get()) return@withLock
                         val r = PdfRenderer(d)
                         opened = r
                         pfd = d
+                        // Ownership handed over — the finally below must not
+                        // double-close (harmless, but keep it explicit).
+                        d = null
                         renderer = r
                     } catch (_: Exception) {
                         // A failed renderer construction must not leak the
                         // descriptor it was handed (v1.0.2 fix, kept).
                         try {
-                            d.close()
+                            d?.close()
                         } catch (_: Exception) {
                         }
                     }
                 }
             } catch (_: Exception) {
+            } finally {
+                // Cancellation (dispose) before the lock / ownership
+                // transfer must not leak the descriptor we already opened.
+                try {
+                    d?.close()
+                } catch (_: Exception) {
+                }
             }
         }
         onDispose {
+            disposed.set(true)
             job.cancel()
             // Close ON the IO thread under the SAME Mutex (v1.0.3): waits
             // for any in-flight page render first, and when the blocking
