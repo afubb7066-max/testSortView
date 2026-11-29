@@ -90,6 +90,7 @@
     <string name="feed_no_categories">No categories yet — add one below.</string>
     <string name="feed_moved_to">Sent to {name}</string>
     <string name="feed_all_done_title">All files sorted</string>
+    <string name="feed_loading_folder">Loading folder\u2026</string>
     <string name="feed_back_to_setup">Back to the setup screen</string>
     <string name="feed_search">Search</string>
 
@@ -166,6 +167,8 @@
     <string name="msg_scanning_folder">Scanning folder...</string>
     <string name="msg_folder_not_exist">Folder does not exist or is not a directory</string>
     <string name="msg_ready">Ready</string>
+    <!-- v1.3.1: the self-diagnostic ready status (scan duration + count). -->
+    <string name="status_scan_ready_stats">Ready \u2014 {n} files in {s}s</string>
     <string name="msg_scan_failed">Scan failed</string>
 
     <!-- moving files -->

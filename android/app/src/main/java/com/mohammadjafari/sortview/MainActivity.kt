@@ -145,7 +145,14 @@ fun RootApp(vm: SortViewModel = viewModel()) {
     val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) granted = hasStorageAccess(context)
+            if (event == Lifecycle.Event.ON_RESUME) {
+                granted = hasStorageAccess(context)
+                // v1.3.1: silent external-change sync — the ViewModel
+                // fingerprints the scanned folder's top level and rescans
+                // (progressively, without blanking the list) only when
+                // something changed outside the app while it was away.
+                vm.refreshIfFolderChanged()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
