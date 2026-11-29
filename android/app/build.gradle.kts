@@ -1,4 +1,6 @@
 import java.io.File
+import java.io.IOException
+import java.net.URI
 
 plugins {
     id("com.android.application")
@@ -15,8 +17,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.1.0"
+        versionCode = 13
+        versionName = "1.2.0"
     }
 
     // Phase 5 release signing: the release-apk.yml workflow exposes the
@@ -36,7 +38,13 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // v1.2.0: R8 + resource shrinking cut the release APK roughly in
+            // half (the v1.1.0 build shipped ~11.4 MB with every unused
+            // library byte inside). The keep rules for
+            // kotlinx-serialization / Media3 / Coil / commons-compress+xz
+            // live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -61,7 +69,6 @@ android {
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
-
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -107,6 +114,61 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
 
-    // JVM regression tests (PathsTest) — run in CI via testDebugUnitTest.
+    // JVM regression tests (PathsTest, UndoCoordinatorTest,
+    // TransferEngineTest, FeedPrefsTest) — run in CI via testDebugUnitTest.
     testImplementation("junit:junit:4.13.2")
+}
+
+// ---------------------------------------------------------------------
+// v1.2.0: Vazirmatn font download (OFL licence). The TTF binaries are not
+// committed to the repo (push tooling here only carries text), so the
+// build fetches the pinned release from jsDelivr with a raw.githubusercontent
+// fallback and places them in res/font. Only downloads when a file is
+// missing, so local rebuilds stay offline-friendly once populated.
+// ---------------------------------------------------------------------
+val fontDir = file("src/main/res/font")
+val vazirFonts = mapOf(
+    "vazirmatn_regular.ttf" to "Vazirmatn-Regular.ttf",
+    "vazirmatn_medium.ttf" to "Vazirmatn-Medium.ttf",
+    "vazirmatn_bold.ttf" to "Vazirmatn-Bold.ttf",
+)
+val vazirTag = "v33.003"
+
+tasks.register("downloadVazirmatn") {
+    description = "Fetch the Vazirmatn TTFs into res/font (OFL licence)."
+    onlyIf { vazirFonts.keys.any { !File(fontDir, it).exists() } }
+    doLast {
+        fontDir.mkdirs()
+        vazirFonts.forEach { (target, sourceName) ->
+            val out = File(fontDir, target)
+            if (!out.exists()) {
+                val urls = listOf(
+                    "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@${vazirTag}/fonts/ttf/${sourceName}",
+                    "https://raw.githubusercontent.com/rastikerdar/vazirmatn/${vazirTag}/fonts/ttf/${sourceName}",
+                )
+                var fetched = false
+                var lastError: Exception? = null
+                for (url in urls) {
+                    try {
+                        val bytes = URI(url).toURL().readBytes()
+                        if (bytes.size < 10_000) throw IOException("suspiciously small font payload")
+                        out.writeBytes(bytes)
+                        fetched = true
+                        break
+                    } catch (e: Exception) {
+                        lastError = e
+                    }
+                }
+                if (!fetched) {
+                    throw IOException(
+                        "Could not download ${sourceName} (OFL font): ${lastError?.message}",
+                    )
+                }
+            }
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn("downloadVazirmatn")
 }

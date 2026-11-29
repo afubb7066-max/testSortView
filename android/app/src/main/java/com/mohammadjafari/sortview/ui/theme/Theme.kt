@@ -2,10 +2,15 @@ package com.mohammadjafari.sortview.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.mohammadjafari.sortview.R
 
 /**
  * Phase 4: the exact six desktop themes — the THEMES dict of
@@ -138,6 +143,43 @@ object SortThemes {
 }
 
 /**
+ * v1.2.0: Vazirmatn (OFL, upstream mohammadjafari-dev/SortView ships the
+ * same family) as the app-wide font family — Persian renders notably
+ * better than the Roboto fallback on mid-range devices. The TTFs are
+ * downloaded into res/font by the `downloadVazirmatn` Gradle task (the
+ * binaries are not committed; the pinned jsDelivr/raw URLs keep CI
+ * reproducible). Latin glyphs are included in the font, so English UI
+ * keeps one coherent look too.
+ */
+internal val VazirmatnFamily = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
+/** Material defaults with every style riding the Vazirmatn family. */
+private fun sortViewTypography(): Typography {
+    val base = Typography()
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = VazirmatnFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = VazirmatnFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = VazirmatnFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = VazirmatnFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = VazirmatnFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = VazirmatnFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = VazirmatnFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = VazirmatnFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = VazirmatnFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = VazirmatnFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = VazirmatnFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = VazirmatnFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = VazirmatnFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = VazirmatnFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = VazirmatnFamily),
+    )
+}
+
+/**
  * The app theme. Phase 4: explicit, config-driven — config.json "theme"
  * wins and unknown values render as "dark" (desktop parity). The system
  * light/dark mode no longer switches the palette by itself; the user picks
@@ -145,5 +187,9 @@ object SortThemes {
  */
 @Composable
 fun SortViewTheme(themeKey: String, content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = SortThemes.colorSchemeFor(themeKey), content = content)
+    MaterialTheme(
+        colorScheme = SortThemes.colorSchemeFor(themeKey),
+        typography = sortViewTypography(),
+        content = content,
+    )
 }
