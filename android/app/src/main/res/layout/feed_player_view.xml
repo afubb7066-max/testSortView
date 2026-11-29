@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.2.0: the feed's video page PlayerView, inflated by FeedVideoSurface.
+  The surface type is TEXTURE_VIEW (settable only from XML — the Java
+  constant is private in media3 1.5.1): a TextureView composes inside a
+  VerticalPager page without the z-order/clipping surprises a SurfaceView
+  can show mid-swipe, and it releases its surface cleanly on onRelease.
+-->
+<androidx.media3.ui.PlayerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/feed_player_view"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:surface_type="texture_view"
+    app:use_controller="false" />

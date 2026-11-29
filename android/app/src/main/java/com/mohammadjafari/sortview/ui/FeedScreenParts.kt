@@ -1,10 +1,13 @@
 package com.mohammadjafari.sortview.ui
 
 import android.graphics.Bitmap
+import android.view.LayoutInflater
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
@@ -53,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -68,8 +72,11 @@ import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.ANIM_EXTS
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
 /**
  * Stateless building blocks of the Reels-style feed (v1.1.0) — the pages
@@ -77,6 +84,21 @@ import kotlinx.coroutines.isActive
  * seek bar, the quick dock, the send-sheet row and the canvas-drawn undo
  * arrow. Split out of FeedScreen.kt to keep both files reviewable; all
  * symbols are internal to the :app module.
+ *
+ * v1.2.0 device-review fixes living in this file:
+ *  - [FeedImagePage] zoom no longer swallows one-finger drags at 1x
+ *    (`transformable(canPan = ...)`) and gains an Instagram-style
+ *    double-tap 1x <-> 2.5x zoom — the v1.1.0 build could TRAP the
+ *    VerticalPager scroll on plain images;
+ *  - [FeedVideoSurface] only attaches the shared player when its page is
+ *    BOTH settled and the player's current item, and its PlayerView
+ *    detaches the player in onRelease + renders through a TextureView —
+ *    the v1.1.0 build could go black (audio-only) mid-swipe when the
+ *    outgoing SurfaceView stole the render surface;
+ *  - [FeedAudioCard] reads the file size on Dispatchers.IO (main-thread
+ *    disk I/O is a StrictMode sin);
+ *  - the no-thumbnail fallback card is a CENTRED card (not fillMaxSize),
+ *    so it can never hide behind the rail/dock buttons.
  */
 
 /** Poster/preview resolution for the feed's non-playing pages. */
@@ -200,22 +222,41 @@ internal fun FeedSeekbar(player: Player, visible: Boolean) {
 // ---------------- pages ----------------
 
 /**
- * Current video page: owns the shared player's surface while current.
- * A non-current video page renders the thumbnail-engine poster instead —
- * two PlayerViews must never fight over one player.
+ * Current video page: owns the shared player's surface while ACTIVE —
+ * active means the page is the SETTLED page AND the player is currently
+ * loaded with exactly this file. While the finger is still dragging the
+ * pager, the outgoing page keeps its poster instead of grabbing the player
+ * (v1.2.0 fix: the v1.1.0 build switched on `currentPage`, so the incoming
+ * view attached to the player while the previous video was still playing
+ * — two surfaces fighting over one player read as "black screen, sound
+ * only"). The view also releases the player handle in onRelease and uses
+ * a TextureView: a SurfaceView torn out of a VerticalPager page can leave
+ * a stale surface behind and clip against the pager's scroll.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FeedVideoSurface(
     player: Player,
-    isCurrent: Boolean,
+    active: Boolean,
     file: SortFile,
     vm: SortViewModel,
     thumbGeneration: Int,
 ) {
-    if (isCurrent) {
+    if (active) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { useController = false } },
-            update = { view -> view.player = if (isCurrent) player else null },
+            factory = { ctx ->
+                // The XML layout is the only supported way to get a
+                // TextureView out of media3 1.5.1 (the SURFACE_TYPE_*
+                // constants are private in PlayerView).
+                LayoutInflater.from(ctx)
+                    .inflate(R.layout.feed_player_view, null, false) as PlayerView
+            },
+            update = { view -> view.player = player },
+            onRelease = { view ->
+                // Detach BEFORE the view leaves the composition: the next
+                // page's PlayerView then cannot inherit a dead surface.
+                view.player = null
+            },
             modifier = Modifier.fillMaxSize(),
         )
     } else {
@@ -225,7 +266,9 @@ internal fun FeedVideoSurface(
 
 /**
  * Thumbnail-engine poster (video frame / PDF page 1 / archive first image);
- * the gradient type card is the fallback — the exact grid-tile chain.
+ * the gradient type card is the fallback — the exact grid-tile chain, but
+ * as a CENTRED card (v1.2.0): a fillMaxSize card ran under the top bar,
+ * the rail and the dock and made buttons unreadable.
  */
 @Composable
 internal fun FeedPoster(file: SortFile, vm: SortViewModel, thumbGeneration: Int) {
@@ -241,13 +284,29 @@ internal fun FeedPoster(file: SortFile, vm: SortViewModel, thumbGeneration: Int)
             modifier = Modifier.fillMaxSize(),
         )
     } else {
-        TypeCard(file, Modifier.fillMaxSize())
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            TypeCard(file, Modifier.fillMaxWidth(0.78f).height(260.dp))
+        }
     }
 }
 
-/** Audio page: the type card stays visible while the shared player plays (preview audio-mode parity). */
+/**
+ * Audio page: the type card stays visible while the shared player plays
+ * (preview audio-mode parity). v1.2.0: the file size is read on
+ * Dispatchers.IO — File.length() on the main thread was a StrictMode
+ * disk-read violation on every audio page.
+ */
 @Composable
 internal fun FeedAudioCard(file: SortFile) {
+    val sizeBytes by produceState<Long?>(null, file.path) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                File(file.path).length()
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -264,11 +323,13 @@ internal fun FeedAudioCard(file: SortFile) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = Paths.fileSizeText(File(file.path).length()),
-                color = Color.White.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.labelMedium,
-            )
+            sizeBytes?.let { len ->
+                Text(
+                    text = Paths.fileSizeText(len),
+                    color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
         }
     }
 }
@@ -277,7 +338,15 @@ internal fun FeedAudioCard(file: SortFile) {
  * Image page with pinch zoom (GIFs animate through Coil). While zoomed in
  * the pager's vertical scroll pauses and the swipe-send detector stands
  * down — the zoom wins the gestures until the image is back at 1x.
+ *
+ * v1.2.0: `transformable` gets `canPan = { scale > 1.01f }`. Without it
+ * the transformable detector consumed EVERY one-finger drag — even at 1x,
+ * where there is nothing to pan — so plain photos TRAPPED the VerticalPager
+ * (no next/previous swipe) and the horizontal send swipe on the v1.1.0
+ * build. At 1x the drag now falls through to the pager; once zoomed, the
+ * pan wins. Double-tap toggles 1x <-> 2.5x like Instagram.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FeedImagePage(file: SortFile, onZoomChange: (Boolean) -> Unit) {
     var scale by remember(file.path) { mutableFloatStateOf(1f) }
@@ -301,16 +370,47 @@ internal fun FeedImagePage(file: SortFile, onZoomChange: (Boolean) -> Unit) {
                 translationX = offset.x
                 translationY = offset.y
             }
-            .transformable(transformable),
-        loading = { TypeCard(file, Modifier.fillMaxSize()) },
+            // Double-tap zoom toggle; no onTap — a single tap must reach the
+            // pager instantly (the 300 ms tap-delay lesson from v1.0.2).
+            .pointerInput(file.path) {
+                detectTapGestures(
+                    onDoubleTap = { pos ->
+                        if (scale > 1.01f) {
+                            scale = 1f
+                            offset = Offset.Zero
+                        } else {
+                            scale = 2.5f
+                            // Zoom towards the tapped point (Instagram feel):
+                            // shift the content so the tap lands centre-ish.
+                            offset = Offset(
+                                (size.width / 2f - pos.x) * 0.6f,
+                                (size.height / 2f - pos.y) * 0.6f,
+                            )
+                        }
+                    },
+                )
+            }
+            .transformable(
+                state = transformable,
+                // THE fix: at 1x there is nothing to pan, so one-finger
+                // drags must NOT be consumed — they scroll the pager.
+                canPan = { scale > 1.01f },
+            ),
+        loading = {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                TypeCard(file, Modifier.fillMaxWidth(0.78f).height(260.dp))
+            }
+        },
         error = {
-            Text(
-                text = stringResource(
-                    if (isGif) R.string.err_cannot_preview_gif else R.string.err_cannot_preview_image,
-                ),
-                color = Color.White,
-                modifier = Modifier.padding(16.dp),
-            )
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(
+                        if (isGif) R.string.err_cannot_preview_gif else R.string.err_cannot_preview_image,
+                    ),
+                    color = Color.White,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         },
     )
 }
@@ -396,6 +496,86 @@ internal fun undoPainter(color: Color): Painter = object : Painter() {
             close()
         }
         drawPath(head, color)
+    }
+}
+
+/**
+ * The horizontal-swipe veil contents (v1.2.0): the page rides the finger
+ * (translation + slight rotation, applied by the caller's graphicsLayer)
+ * and this sticker shows the destination category pinned to the dragged
+ * edge — clearer than the v1.1.0 full-screen colour wash, which covered
+ * the content and hid which side was active.
+ */
+internal fun swipeStickerText(direction: Int, categoryName: String): String =
+    (if (direction < 0) "← " else "→ ") + categoryName
+
+/** Progress factor (0..1) shared by the sticker and the content motion. */
+internal fun swipeProgress(swipeX: Float, widthPx: Int): Float =
+    (abs(swipeX) / (widthPx.coerceAtLeast(1) * 0.35f)).coerceIn(0f, 1f)
+
+/**
+ * Speaker glyph with a slash when muted — canvas-drawn because
+ * material-icons-core ships no Volume icons and material-icons-extended
+ * would add ~10 MB of unminified APK weight (same reasoning as the undo
+ * arrow above).
+ */
+internal fun mutePainter(muted: Boolean, color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        // Speaker body: small box + open triangle horn.
+        val body = Path().apply {
+            moveTo(4f, 9.5f)
+            lineTo(8f, 9.5f)
+            lineTo(13f, 5f)
+            lineTo(13f, 19f)
+            lineTo(8f, 14.5f)
+            lineTo(4f, 14.5f)
+            close()
+        }
+        drawPath(body, color)
+        if (!muted) {
+            // One sound wave arc to the right.
+            drawArc(
+                color = color,
+                startAngle = -55f,
+                sweepAngle = 85f,
+                useCenter = false,
+                topLeft = Offset(9f, 5.5f),
+                size = Size(10.5f, 13f),
+                style = Stroke(width = 2f, cap = StrokeCap.Round),
+            )
+        } else {
+            // The mute cross.
+            drawLine(color, Offset(15.5f, 9f), Offset(21f, 15f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+            drawLine(color, Offset(21f, 9f), Offset(15.5f, 15f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * "Open with a system app" glyph — an external-link arrow leaving an open
+ * box, canvas-drawn for the same no-icons-extended reason.
+ */
+internal fun openWithPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val stroke = Stroke(width = 2f, cap = StrokeCap.Round)
+        // Open box: bottom-left three sides, the top-right corner is left
+        // open for the arrow.
+        val box = Path().apply {
+            moveTo(11f, 4f)
+            lineTo(4f, 4f)
+            lineTo(4f, 20f)
+            lineTo(20f, 20f)
+            lineTo(20f, 13f)
+        }
+        drawPath(box, color, style = stroke)
+        // The diagonal arrow through the gap.
+        drawLine(color, Offset(10f, 14f), Offset(20f, 4f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawLine(color, Offset(14.5f, 4f), Offset(20f, 4f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawLine(color, Offset(20f, 4f), Offset(20f, 9.5f), strokeWidth = 2f, cap = StrokeCap.Round)
     }
 }
 
