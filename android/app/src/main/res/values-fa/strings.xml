@@ -87,11 +87,50 @@
     <string name="feed_swipe_right">کشیدن به راست بفرستد به:</string>
     <string name="feed_swipe_off">خاموش</string>
     <string name="feed_send_title">ارسال به دسته</string>
-    <string name="feed_no_categories">هنوز دسته‌ای نیست — اول در صفحه‌ی گرید اضافه کن.</string>
+    <string name="feed_no_categories">هنوز دسته‌ای نیست — همین پایین یکی بساز.</string>
     <string name="feed_moved_to">به {name} رفت</string>
     <string name="feed_all_done_title">همه‌ی فایل‌ها مرتب شدند</string>
-    <string name="feed_back_to_grid">بازگشت به گرید</string>
+    <string name="feed_back_to_setup">بازگشت به صفحه‌ی مدیریت</string>
     <string name="feed_search">جست‌وجو</string>
+
+    <!-- نسخه‌ی ۱.۲.۰: رفع باگ‌های فید + ظاهر اینستاگرامی -->
+    <string name="feed_already_in_category">این فایل از قبل در {name} است</string>
+    <string name="feed_mute">بی‌صدا</string>
+    <string name="feed_unmute">باصدا</string>
+    <string name="feed_open_with">باز کردن با…</string>
+    <string name="feed_sound">صدا</string>
+    <string name="feed_autoplay">پخش خودکار</string>
+    <string name="feed_loop">تکرار</string>
+    <string name="feed_type_filter">نمایش در فید</string>
+    <string name="feed_type_filter_hint">همه‌ی چیپ‌ها روشن = نمایش همه؛ یک نوع را خاموش کن تا از فید حذف شود.</string>
+    <string name="feed_filter_image">تصاویر</string>
+    <string name="feed_filter_video">ویدیوها</string>
+    <string name="feed_filter_audio">صداها</string>
+    <string name="feed_filter_other">فایل‌های دیگر</string>
+    <string name="feed_new_category_name">نام دسته‌ی جدید</string>
+    <string name="feed_create_category">+ دسته‌ی جدید</string>
+    <string name="msg_send_cancelled">ارسال لغو شد — فایل سر جایش ماند</string>
+
+    <!-- نسخه‌ی ۱.۲.۰: صفحه‌ی مدیریت (خانه‌ی تازه) -->
+    <string name="back_to_setup">بازگشت به صفحه‌ی مدیریت</string>
+    <string name="setup_source_folder">پوشه‌ی مبدأ</string>
+    <string name="setup_no_folder">هنوز پوشه‌ای انتخاب نشده است</string>
+    <string name="setup_pick_folder">انتخاب پوشه</string>
+    <string name="setup_files_n">{n} فایل در فید</string>
+    <string name="setup_start_feed">شروع مرتب‌سازی (ریلز)</string>
+    <string name="setup_no_categories">هنوز دسته‌ای نیست — اولین دسته را بساز.</string>
+    <string name="setup_feed_hint">تا ۶ میان‌بر سریع پین کن و در صورت نیاز مقصد سوایپ چپ/راست را انتخاب کن (سوایپ تا وقتی مقصدها اینجا یا در تنظیمات فید انتخاب نشوند خاموش است).</string>
+    <string name="setup_display">نمایش و زبان</string>
+    <string name="setup_language">زبان برنامه</string>
+    <string name="setup_open_grid">حالت گرید (چندانتخابی)</string>
+    <string name="lang_system">سیستم</string>
+    <string name="lang_fa">فارسی</string>
+    <string name="lang_en">English</string>
+
+    <!-- نسخه‌ی ۱.۲.۰: «پوشه‌ی جدید» در انتخاب‌گر -->
+    <string name="picker_new_folder">+ پوشه‌ی جدید</string>
+    <string name="picker_new_folder_name">نام پوشه</string>
+    <string name="err_folder_create">ساخت پوشه ممکن نشد — شاید این حافظه فقط‌خواندنی است.</string>
 
     <!-- selection (Android-specific) -->
     <string name="sel_count">انتخاب‌شده: {n}</string>
@@ -217,4 +256,5 @@
     <string name="about_title">درباره سورت‌ویو</string>
     <string name="about_version">نسخه: {v}</string>
     <string name="about_body">پورت اندروید سورت‌ویو — گالری مرتب‌سازی فایل نسخه دسکتاپ (Python/PyQt6، نسخه 1.10.3).\n© محمد جعفری — GPL-3.0-or-later.</string>
+    <string name="about_repo">پروژه‌ی اصلی دسکتاپ: github.com/mohammadjafari-dev/SortView</string>
 </resources>
