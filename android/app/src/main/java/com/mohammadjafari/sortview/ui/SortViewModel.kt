@@ -119,6 +119,14 @@ data class SortUiState(
     val thumbSize: Int = Paths.DEFAULT_THUMB,
     // Phase 4: config-backed theme (desktop THEMES keys, default "dark").
     val theme: String = "dark",
+    // v1.2.0: bumped every time the user CONFIRMS a source-folder selection
+    // (PickerTarget.SOURCE) — RootApp keys on it to open the Reels feed
+    // right after the pick. An equality check on the folder path cannot do
+    // this job: the FIRST pick of a folder installs config.json already
+    // carrying that folder, so "candidateFolder != lastFolder" never fires
+    // and the very first pick left the user on the setup screen (v1.1.0
+    // device-test bug #1).
+    val folderSelectionEvent: Int = 0,
 )
 
 /**
@@ -160,6 +168,13 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private var lastKeyShortcutAt = 0.0
     private var moveEnqueuePending = false
     private var statusAfterRescan: StatusMessage? = null
+
+    // v1.2.0: feed sends that are still inside their 200 ms settle delay.
+    // The Snackbar Undo button must be able to CANCEL such a send instead
+    // of undoing whatever sealed round happens to sit on the undo stack —
+    // the v1.1.0 race (undo pressed while the send was still sleeping)
+    // either found "nothing to undo" or restored the WRONG file.
+    private val pendingSends = java.util.concurrent.ConcurrentHashMap<String, Job>()
 
     init {
         viewModelScope.launch {
@@ -784,6 +799,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
                 includeSubfolders = recursive,
                 showFolderPicker = false,
                 pickerError = null,
+                // v1.2.0: signal "the user just picked a source folder" so
+                // RootApp opens the feed — including the very FIRST pick.
+                folderSelectionEvent = it.folderSelectionEvent + 1,
             )
         }
         rememberBrowseDir(f.path)
@@ -889,6 +907,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         }
         saveConfig()
     }
+
+    /** v1.2.0: public reorder entry for the HomeSetupScreen category rows. */
+    fun moveCategoryPublic(idx: Int, delta: Int) = moveCategory(idx, delta)
 
     private fun moveCategory(idx: Int, delta: Int) {
         val st = _state.value
@@ -1093,10 +1114,23 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
             var msg = statusOf(R.string.msg_queued_n, "n" to queued)
             if (skipped > 0) msg = msg + statusOf(R.string.msg_skipped_n, "n" to skipped)
             _state.update { it.copy(status = msg) }
-        } else if (skipped > 0) {
-            _state.update { it.copy(status = statusOf(R.string.msg_no_new_files_queued)) }
         } else {
-            _state.update { it.copy(status = statusOf(R.string.msg_no_files_queued)) }
+            // v1.2.0: nothing was enqueued — if THIS call opened a fresh
+            // undo batch, close it again (sealIfQueueIdle is a no-op when
+            // an older in-flight round still owns the open batch, done <
+            // expected there). The v1.1.0 bug: a same-folder send left an
+            // empty batch open forever, and the NEXT real send merged into
+            // it — the "Sent to X" snackbar then undid the WRONG round.
+            if (undo.sealIfQueueIdle()) refreshUndoState()
+            _state.update {
+                it.copy(
+                    status = if (skipped > 0) {
+                        statusOf(R.string.msg_no_new_files_queued)
+                    } else {
+                        statusOf(R.string.msg_no_files_queued)
+                    },
+                )
+            }
         }
     }
 
@@ -1200,6 +1234,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
             refreshUndoState()
             return
         }
+        runUndoBatch(batch)
+    }
+
+    /** Shared tail of both undo entries (v1.2.0 extraction). */
+    private fun runUndoBatch(batch: List<Pair<String, String>>) {
         undo.setBusy(true)
         refreshUndoState()
         _state.update { it.copy(status = statusOf(R.string.msg_undoing_last_move)) }
@@ -1229,6 +1268,23 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.Main.immediate) {
                 onUndoFinished(restored, failed, gone)
             }
+        }
+    }
+
+    // ---------------- digit shortcuts (main.py L4022) ----------------
+
+    /** Digit 0-9 pressed (on-screen category chips or a hardware keyboard). */
+    fun onDigit(k: Int) {
+        val now = System.nanoTime() / 1_000_000_000.0
+        if (now - lastKeyShortcutAt < KEY_DEBOUNCE_S) return
+        lastKeyShortcutAt = now
+        val st = _state.value
+        if (k in st.categories.indices) {
+            moveSelectedToCategory(k)
+        } else {
+            // The desktop shows an information dialog here; on a phone the
+            // status line is the equivalent surface.
+            _state.update { it.copy(status = statusOf(R.string.err_no_category_assigned, "k" to k)) }
         }
     }
 
@@ -1331,6 +1387,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
      * locked file would fail the move) — then the standard [doEnqueue]
      * runs: FGS start, same-folder skip, and the undo batch + expect with
      * the v1.0.3 ordering (batch opens before the first enqueue).
+     *
+     * v1.2.0: the pre-enqueue job is REGISTERED in [pendingSends] so the
+     * Snackbar Undo can cancel it instantly (Gmail-style) instead of
+     * racing the 200 ms window with [undoLastMove].
      */
     fun sendPathToCategory(path: String, categoryPath: String) {
         val f = File(path)
@@ -1338,27 +1398,121 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         val dst = categoryPath.trim()
         if (dst.isEmpty()) return
         _state.update { it.copy(status = statusOf(R.string.msg_preparing_transfer)) }
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(200)
+        val job = viewModelScope.launch {
+            kotlinx.coroutines.delay(SEND_SETTLE_MS)
+            pendingSends.remove(path)
             doEnqueue(listOf(path), dst)
+        }
+        pendingSends[path] = job
+    }
+
+    /**
+     * Cancel a feed send that is still inside its settle delay. Returns
+     * true when the send was cancelled BEFORE reaching the engine — the
+     * caller must then simply un-hide the file, no undo bookkeeping is
+     * involved at all. False means the send already reached the engine
+     * (or never existed); the caller falls back to [undoFeedSend].
+     */
+    fun cancelPendingSend(path: String): Boolean {
+        val job = pendingSends.remove(path) ?: return false
+        job.cancel()
+        return true
+    }
+
+    /**
+     * v1.2.0: undo EXACTLY the send of [path] from the feed.
+     *
+     *  - a still-pending send (200 ms settle) is cancelled — nothing was
+     *    moved, the file just reappears;
+     *  - otherwise the newest undo round that actually contains [path]
+     *    is popped ([UndoCoordinator.popRoundContaining]) — never a
+     *    different, older round. The engine queue is awaited first so the
+     *    just-started send has reported back and sealed its round.
+     */
+    fun undoFeedSend(path: String) {
+        if (cancelPendingSend(path)) {
+            _state.update { it.copy(status = statusOf(R.string.msg_send_cancelled)) }
+            return
+        }
+        if (undo.hasRounds && !undo.isActive) {
+            // Fast path: nothing in flight — the round is already sealed.
+            val batch = undo.popRoundContaining(path)
+            if (batch != null) {
+                runUndoBatch(batch)
+                return
+            }
+        }
+        // The send may still be queued/running: wait for it to report back
+        // and seal, then pop the round that contains this path.
+        undo.setBusy(true)
+        refreshUndoState()
+        viewModelScope.launch(Dispatchers.IO) {
+            val deadline = System.currentTimeMillis() + UNDO_WAIT_MS
+            while (!engine.isIdle() && System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(50)
+            }
+            val batch = undo.popRoundContaining(path)
+            withContext(Dispatchers.Main.immediate) {
+                if (batch == null) {
+                    undo.setBusy(false)
+                    refreshUndoState()
+                    _state.update { it.copy(status = statusOf(R.string.msg_nothing_to_undo)) }
+                } else {
+                    runUndoBatch(batch)
+                }
+            }
         }
     }
 
-    // ---------------- digit shortcuts (main.py L4022) ----------------
-
-    /** Digit 0-9 pressed (on-screen category chips or a hardware keyboard). */
-    fun onDigit(k: Int) {
-        val now = System.nanoTime() / 1_000_000_000.0
-        if (now - lastKeyShortcutAt < KEY_DEBOUNCE_S) return
-        lastKeyShortcutAt = now
+    /**
+     * v1.2.0: create a category right from the feed's send sheet — the
+     * name field + the source folder as the parent, so the user never has
+     * to leave the Reels surface to add a destination. The folder itself
+     * is created on the first transfer (reserveDestination mkdirs).
+     */
+    fun quickAddCategory(name: String, parentDir: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty()) return false
+        val parent = parentDir.trim()
+        if (parent.isEmpty() || !File(parent).isAbsolute) return false
+        val dir = File(parent, n)
         val st = _state.value
-        if (k in st.categories.indices) {
-            moveSelectedToCategory(k)
-        } else {
-            // The desktop shows an information dialog here; on a phone the
-            // status line is the equivalent surface.
-            _state.update { it.copy(status = statusOf(R.string.err_no_category_assigned, "k" to k)) }
+        val exists = st.categories.any {
+            Paths.samePath(File(it.path), dir) || it.name.equals(n, ignoreCase = true)
         }
+        if (exists) return false
+        _state.update {
+            it.copy(
+                categories = normalizeCategories(it.categories + Category(n, dir.path)),
+                status = statusOf(R.string.msg_category_added),
+            )
+        }
+        saveConfig()
+        return true
+    }
+
+    /** Feed sound switch (v1.2.0): false mutes videos and audio. */
+    fun setFeedSoundOn(on: Boolean) = saveFeedPrefs(_feedPrefs.value.copy(soundOn = on))
+
+    /** Feed autoplay switch (v1.2.0): false pauses newly settled pages. */
+    fun setFeedAutoplay(on: Boolean) = saveFeedPrefs(_feedPrefs.value.copy(autoplay = on))
+
+    /** Feed loop switch (v1.2.0): false plays media once and stops. */
+    fun setFeedLoop(on: Boolean) = saveFeedPrefs(_feedPrefs.value.copy(loop = on))
+
+    /** Feed file-type filter (v1.2.0): empty list = show every group. */
+    fun setFeedTypeFilter(groups: List<String>) =
+        saveFeedPrefs(_feedPrefs.value.copy(typeFilter = groups))
+
+    /**
+     * v1.2.0: in-app language override ("fa" / "en" / "" = system).
+     * Lives in android_prefs.json ONLY — saveConfig keeps writing the
+     * desktop-owned config.json key untouched (contract #1); the override
+     * is applied by MainActivity.attachBaseContext on the next recreate.
+     */
+    fun setAppLanguage(lang: String) {
+        val v = if (lang == "fa" || lang == "en") lang else ""
+        saveFeedPrefs(_feedPrefs.value.copy(language = v))
     }
 
     companion object {
@@ -1376,6 +1530,12 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
         private const val MOVE_DEBOUNCE_S = 0.30
         private const val KEY_DEBOUNCE_S = 0.25
+
+        /** Feed send settle delay (ms) — the 200 ms player-release window. */
+        const val SEND_SETTLE_MS = 200L
+
+        /** How long [undoFeedSend] waits for an in-flight send to seal (ms). */
+        private const val UNDO_WAIT_MS = 15_000L
 
         /** Desktop slider bounds (main.py L2272-2273). */
         const val THUMB_MIN = 72
