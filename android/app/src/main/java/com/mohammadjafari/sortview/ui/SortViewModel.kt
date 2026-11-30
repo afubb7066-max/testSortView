@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.ui
 
 import android.app.Application
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
@@ -21,6 +22,7 @@ import com.mohammadjafari.sortview.fs.Filters
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.fs.TransferHub
+import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.AUDIO_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.ThumbnailEngine
@@ -46,14 +48,6 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
-
-/**
- * Which surface the folder picker is open FOR: the browse folder (source)
- * or the destination path of the open category dialog (v1.0.2 — the
- * desktop Browse button parity; nobody types /storage/emulated/0/...
- * by hand on a phone).
- */
-enum class PickerTarget { SOURCE, CATEGORY }
 
 /**
  * One file row in the grid. [group] comes from the desktop grouping tables
@@ -94,9 +88,11 @@ data class SortUiState(
     val busy: Boolean = false,
     val canUndo: Boolean = false,
     // dialogs / menus
-    val showFolderPicker: Boolean = false,
-    val pickerTarget: PickerTarget = PickerTarget.SOURCE,
-    val pickerError: StatusMessage? = null,
+    // v1.4.0: the in-app FolderPickerScreen is retired — every folder pick
+    // rides the system ActivityResultContracts.OpenDocumentTree launcher
+    // (fs/TreeUriResolver.kt resolves the returned tree Uri into a real
+    // path), so the showFolderPicker / pickerTarget / pickerError state is
+    // gone.
     val categoryDialogFor: Int? = null, // -1 = add, >= 0 = edit index
     // v1.0.2: the category dialog fields live in the state (not remember{})
     // so typing survives the folder-picker detour (RootApp swaps screens)
@@ -123,7 +119,8 @@ data class SortUiState(
     // Phase 4: config-backed theme (desktop THEMES keys, default "dark").
     val theme: String = "dark",
     // v1.2.0: bumped every time the user CONFIRMS a source-folder selection
-    // (PickerTarget.SOURCE) — RootApp keys on it to open the Reels feed
+    // (applySourceTreeUri → applySourceFolderPath) — RootApp keys on it to
+    // open the Reels feed
     // right after the pick. An equality check on the folder path cannot do
     // this job: the FIRST pick of a folder installs config.json already
     // carrying that folder, so "candidateFolder != lastFolder" never fires
@@ -829,101 +826,81 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun loadThumbnail(file: SortFile, reqPx: Int): Bitmap? =
         thumbs.thumbnailFor(file.path, file.ext, reqPx)
 
-    // ---------------- folder picker (main.py L3919) ----------------
+    // ---------------- system folder picker (v1.4.0) ----------------
+
+    // The in-app FolderPickerScreen is retired: every folder pick now runs
+    // the official Android documents UI (ActivityResultContracts.
+    // OpenDocumentTree) where the user browses internal storage, SD card
+    // or USB-OTG graphically and confirms with "Use this folder". The
+    // returned tree Uri is resolved into a REAL path by TreeUriResolver
+    // (fs/TreeUriResolver.kt), so the File-based scan/transfer/undo engine
+    // keeps working unchanged — on the internal storage AND on the SD card
+    // (MANAGE_EXTERNAL_STORAGE makes plain File I/O valid on both).
 
     /**
-     * Open the picker. [target] decides what the selected folder means:
-     * SOURCE switches the browse folder, CATEGORY fills the path field of
-     * the open category dialog (v1.0.2 Browse-button parity).
+     * SOURCE pick from the system folder picker: resolve the tree Uri,
+     * keep a persistable grant (belt-and-suspenders next to
+     * MANAGE_EXTERNAL_STORAGE) and switch the browse folder.
      */
-    fun openFolderPicker(target: PickerTarget = PickerTarget.SOURCE) {
-        _state.update { it.copy(showFolderPicker = true, pickerError = null, pickerTarget = target) }
-    }
-
-    /** The Browse button inside the category dialog (v1.0.2). */
-    fun openCategoryFolderPicker() {
-        openFolderPicker(PickerTarget.CATEGORY)
-    }
-
-    fun dismissFolderPicker() {
-        _state.update { it.copy(showFolderPicker = false, pickerError = null) }
+    fun applySourceTreeUri(uri: Uri) {
+        val resolved = resolveTreeUriOrReport(uri) ?: return
+        applySourceFolderPath(resolved.path)
     }
 
     /**
-     * Start dir for the picker: candidate folder, else last browse dir
-     * (desktop L3925). v1.0.3: the CATEGORY dialog Browse starts from the
-     * dialog's own path (categoryDialogPath) — opening from the browse
-     * folder forced the user to re-navigate to the category's folder on
-     * every edit.
+     * CATEGORY pick from the system folder picker: resolve the tree Uri
+     * and hand the path back to the still-open category dialog.
      */
-    fun pickerStartPath(): String {
-        val st = _state.value
-        if (st.pickerTarget == PickerTarget.CATEGORY) {
-            st.categoryDialogPath?.takeIf { it.isNotBlank() }?.let { return it }
-        }
-        return st.candidateFolder.ifEmpty {
-            st.lastBrowseDir.ifEmpty { DEFAULT_PICKER_PATH }
-        }
+    fun applyCategoryTreeUri(uri: Uri) {
+        val resolved = resolveTreeUriOrReport(uri) ?: return
+        applyCategoryFolderPath(resolved.path)
     }
 
-    fun applyFolderSelection(path: String, recursive: Boolean) {
-        val st = _state.value
-        val trimmed = path.trim()
-        if (st.pickerTarget == PickerTarget.CATEGORY) {
-            // Destination pick for the category dialog: hand the path back
-            // to the dialog (it is still open underneath) instead of
-            // switching the browse folder (v1.0.2).
-            if (trimmed.isEmpty()) {
-                _state.update { it.copy(pickerError = statusOf(R.string.err_path_not_folder)) }
-                return
-            }
-            val f = File(trimmed)
-            if (!f.isDirectory) {
-                _state.update {
-                    it.copy(
-                        pickerError = if (f.exists()) statusOf(R.string.err_path_not_folder) else statusOf(R.string.err_invalid_folder),
-                    )
-                }
-                return
-            }
-            _state.update {
-                it.copy(
-                    categoryDialogPath = f.path,
-                    // v1.0.3: pre-fill an empty name with the picked folder
-                    // name — one less field to type on a phone (the dialog
-                    // name stays untouched when the user already typed one).
-                    categoryDialogName = st.categoryDialogName
-                        ?.takeIf { it.isNotBlank() }
-                        ?: f.name,
-                    showFolderPicker = false,
-                    pickerError = null,
-                )
-            }
-            return
+    /** Initial location hint for the system picker (best effort). */
+    fun sourceTreeUriHint(): Uri? = TreeUriResolver.initialUriHint(
+        _state.value.candidateFolder.ifEmpty { _state.value.lastBrowseDir },
+    )
+
+    /** The CATEGORY dialog Browse starts from the dialog's own path. */
+    fun categoryTreeUriHint(): Uri? = TreeUriResolver.initialUriHint(
+        _state.value.categoryDialogPath?.takeIf { it.isNotBlank() }
+            ?: _state.value.candidateFolder.ifEmpty { _state.value.lastBrowseDir },
+    )
+
+    /** Shared resolve-or-report tail of both SAF picks. */
+    private fun resolveTreeUriOrReport(uri: Uri): File? {
+        val resolved = TreeUriResolver.resolve(getApplication(), uri)
+        if (resolved == null || !resolved.isDirectory) {
+            // Non-local provider (Drive & friends) or an unresolvable
+            // volume — one clear message for both languages.
+            _state.update { it.copy(status = statusOf(R.string.err_uri_not_local)) }
+            return null
         }
-        if (trimmed.isEmpty()) {
-            _state.update { it.copy(pickerError = statusOf(R.string.err_path_not_folder)) }
-            return
+        try {
+            getApplication<Application>().contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+            // MANAGE_EXTERNAL_STORAGE covers the resolved path regardless.
         }
-        val f = File(trimmed)
+        return resolved
+    }
+
+    /** Shared SOURCE branch of the old applyFolderSelection. */
+    private fun applySourceFolderPath(path: String) {
+        val f = File(path)
         if (!f.isDirectory) {
-            // "Invalid folder" / "Selected path is not a folder." — the
-            // desktop shows both as a modal; here the message sits inside
-            // the picker next to the field.
-            _state.update {
-                it.copy(
-                    pickerError = if (f.exists()) statusOf(R.string.err_path_not_folder) else statusOf(R.string.err_invalid_folder),
-                )
-            }
+            _state.update { it.copy(status = statusOf(R.string.err_invalid_folder)) }
             return
         }
         _state.update {
             it.copy(
                 candidateFolder = f.path,
                 folderUserSelected = true,
-                includeSubfolders = recursive,
-                showFolderPicker = false,
-                pickerError = null,
+                // v1.4.0: the recursive flag moved to the HomeSetupScreen
+                // switch (setIncludeSubfolders) — a folder pick no longer
+                // resets it.
                 // v1.2.0: signal "the user just picked a source folder" so
                 // RootApp opens the feed — including the very FIRST pick.
                 folderSelectionEvent = it.folderSelectionEvent + 1,
@@ -932,6 +909,41 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         rememberBrowseDir(f.path)
         saveConfig()
         scanFolder()
+    }
+
+    /** Shared CATEGORY branch of the old applyFolderSelection. */
+    private fun applyCategoryFolderPath(path: String) {
+        val st = _state.value
+        val f = File(path)
+        if (!f.isDirectory) {
+            _state.update { it.copy(status = statusOf(R.string.err_invalid_folder)) }
+            return
+        }
+        _state.update {
+            it.copy(
+                categoryDialogPath = f.path,
+                // v1.0.3: pre-fill an empty name with the picked folder
+                // name — one less field to type on a phone (the dialog
+                // name stays untouched when the user already typed one).
+                categoryDialogName = st.categoryDialogName
+                    ?.takeIf { it.isNotBlank() }
+                    ?: f.name,
+            )
+        }
+    }
+
+    /**
+     * v1.4.0: the "include subfolders" switch lives on HomeSetupScreen now
+     * (the old checkbox belonged to the removed FolderPickerScreen).
+     * Toggling it re-scans so the grid and the feed immediately match.
+     */
+    fun setIncludeSubfolders(enabled: Boolean) {
+        if (_state.value.includeSubfolders == enabled) return
+        _state.update { it.copy(includeSubfolders = enabled) }
+        saveConfig()
+        if (_state.value.candidateFolder.isNotEmpty()) {
+            scanFolder()
+        }
     }
 
     // ---------------- categories (main.py L2632-2783) ----------------
@@ -1320,6 +1332,12 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         // the ON_RESUME fingerprint baseline fresh so the app's own sends
         // never look like "external changes".
         updateFolderFingerprint()
+        // v1.4.0: a sub-millisecond send (a pure rename) can drain the
+        // whole queue between two progress ticks — the batch must seal at
+        // the LAST report-back instead of waiting for an idle progress
+        // tick that already fired (the rail Undo otherwise sat behind the
+        // 15 s deadline for a round that was ready all along).
+        if (engine.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
     }
 
     private fun onTransferError(src: String, errmsg: String) {
@@ -1332,6 +1350,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
                 status = statusOf(R.string.msg_error_moving, "name" to File(src).name, "err" to errmsg),
             )
         }
+        // v1.4.0: a failed file has reported back too — seal the round once
+        // the queue drained (rename failures report back instantly).
+        if (engine.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
     }
 
     /** Best-effort MediaStore refresh (v1.0.2); never fatal. */
@@ -1612,6 +1633,15 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
      * way must make the other way forget it (no double restore).
      */
     fun undoFeedSend(path: String) {
+        // v1.4.0: StateFlow conflation on sub-millisecond transfers can
+        // leave a stale OPEN batch behind after the queue already drained
+        // (the idle progress tick beat the last Finished event). Reconcile
+        // the hub backlog and re-run the seal BEFORE the fast path, so a
+        // ready round never waits behind the 15 s deadline below.
+        if (engine.isIdle()) {
+            reconcileOrphanedTransfers()
+            if (undo.sealIfQueueIdle()) refreshUndoState()
+        }
         if (feedUndoStack.remove(path)) {
             _state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
         }
@@ -1856,13 +1886,21 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** MD5-of-path file name inside filesDir/category_avatars/. */
+    /**
+     * MD5-of-path file name inside filesDir/category_avatars/.
+     * v1.4.0: the name carries the write timestamp — replacing a
+     * category's picture now produces a NEW file name, so Coil's memory /
+     * disk cache can never serve the previous picture's stale decode
+     * until a restart (the old file is deleted by the
+     * `old != out.absolutePath` bookkeeping in setCategoryAvatarImage).
+     */
     private fun avatarFileFor(categoryPath: String, app: Application): File {
         val md = java.security.MessageDigest
             .getInstance("MD5")
             .digest(categoryPath.toByteArray(Charsets.UTF_8))
         val name = md.joinToString("") { "%02x".format(it) }
-        return File(File(app.filesDir, "category_avatars").apply { mkdirs() }, "$name.jpg")
+        val unique = "${name}_${System.currentTimeMillis()}"
+        return File(File(app.filesDir, "category_avatars").apply { mkdirs() }, "$unique.jpg")
     }
 
     /** Centre-crop [src] into a [targetPx]-square bitmap. */
@@ -1926,9 +1964,6 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
         /** Android example path for the "enter an absolute path" warning. */
         const val ABSOLUTE_EXAMPLE = "/storage/emulated/0/Pictures"
-
-        /** Last resort start dir for the picker (primary storage root). */
-        const val DEFAULT_PICKER_PATH = "/storage/emulated/0"
 
         /** Feed quick dock capacity (v1.1.0). */
         const val FEED_QUICK_MAX = 6
