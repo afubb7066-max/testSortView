@@ -180,6 +180,17 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private var moveEnqueuePending = false
     private var statusAfterRescan: StatusMessage? = null
 
+    // v1.3.1: fingerprint of the scanned folder's top level (sorted entry
+    // names, one readdir, no stats — Paths.topLevelFingerprint). Captured
+    // at the end of every scan and after every in-app operation that
+    // changes the folder (finished transfers, undo restores); MainActivity's
+    // ON_RESUME observer compares it against disk via [refreshIfFolderChanged],
+    // so only changes made OUTSIDE the app trigger a rescan. @Volatile:
+    // written and read from IO coroutines as well as the Main thread.
+    @Volatile private var folderFingerprint: String? = null
+    private var silentScanJob: Job? = null
+    private var fingerprintJob: Job? = null
+
     // v1.2.0: feed sends that are still inside their 200 ms settle delay.
     // The Snackbar Undo button must be able to CANCEL such a send instead
     // of undoing whatever sealed round happens to sit on the undo stack —
@@ -375,6 +386,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(thumbGeneration = it.thumbGeneration + 1) }
         scanJob = viewModelScope.launch(Dispatchers.IO) {
             if (folder.isEmpty()) {
+                folderFingerprint = null
                 _state.update {
                     it.copy(
                         files = emptyList(),
@@ -424,6 +436,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
                 val mode = if (_state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
                 val files = buffer.sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
                 _state.update { it.copy(scanning = false, files = files) }
+                // v1.3.1: capture the folder fingerprint now that the list
+                // matches disk — the ON_RESUME sync baseline.
+                folderFingerprint = Paths.topLevelFingerprint(File(folder))
                 val after = statusAfterRescan
                 statusAfterRescan = null
                 _state.update {
@@ -451,6 +466,98 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private fun File.toSortFile(): SortFile {
         val suffix = Paths.splitName(name).second
         return SortFile(path = absolutePath, name = name, group = groupForExtension(suffix.drop(1)))
+    }
+
+    // ---------------- silent external-change sync (v1.3.1) ----------------
+
+    /**
+     * Recompute the folder fingerprint off the UI thread. Called after
+     * every in-app operation that changes the scanned folder's contents
+     * (a finished transfer, an undo restore, a full scan), so the ON_RESUME
+     * check in [refreshIfFolderChanged] only fires for changes made
+     * OUTSIDE the app — a send the app itself just did must never trigger
+     * its own rescan.
+     */
+    private fun updateFolderFingerprint() {
+        fingerprintJob?.cancel()
+        fingerprintJob = viewModelScope.launch(Dispatchers.IO) {
+            folderFingerprint = Paths.topLevelFingerprint(File(_state.value.candidateFolder))
+        }
+    }
+
+    /**
+     * MainActivity's ON_RESUME observer calls this on every foreground
+     * return. One readdir (no stats) compares the stored fingerprint
+     * against disk: nothing changed → nothing happens at all — no flicker,
+     * no thumbnail re-decode, exactly as if the app never left. Something
+     * changed outside the app (the file manager, the camera, a download)
+     * → one silent rescan ([rescanSilently]).
+     */
+    fun refreshIfFolderChanged() {
+        val st = _state.value
+        if (st.scanning) return                      // a real scan is running — it refreshes the fingerprint itself
+        if (silentScanJob?.isActive == true) return  // a silent rescan is already in flight
+        if (undo.isActive) return                    // an undo is settling — its merge updates the list and the fingerprint
+        if (st.candidateFolder.isEmpty()) return
+        if (folderFingerprint == null) return        // never scanned this session
+        viewModelScope.launch(Dispatchers.IO) {
+            val before = folderFingerprint
+            val now = Paths.topLevelFingerprint(File(_state.value.candidateFolder))
+            if (now == null || now == before) return@launch
+            withContext(Dispatchers.Main.immediate) { rescanSilently() }
+        }
+    }
+
+    /**
+     * The scan [refreshIfFolderChanged] triggers: the same filter / sort /
+     * scan contract as [scanFolder], but the live list stays on screen
+     * until the fresh one is ready — no blanking flash, no selection
+     * reset, no thumbnail-cache wipe (the grid and the feed pager just
+     * swap to the new rows). The status line opens with
+     * "Loading folder…" and lands on the new "Ready — {n} files in {s}s".
+     * Error paths mirror [scanFolder]; a folder that vanished while the
+     * app was away keeps the old list and shows the same message a manual
+     * refresh would — never a blank screen.
+     */
+    private fun rescanSilently() {
+        val folder = _state.value.candidateFolder
+        if (folder.isEmpty()) return
+        scanJob?.cancel()
+        val started = System.currentTimeMillis()
+        silentScanJob = viewModelScope.launch(Dispatchers.IO) {
+            _state.update { it.copy(status = statusOf(R.string.feed_loading_folder)) }
+            try {
+                val exts = Filters.parseExtensionFilter(_state.value.filterText)
+                val buffer = mutableListOf<SortFile>()
+                FolderScanner().scan(File(folder), _state.value.includeSubfolders) { f ->
+                    if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@scan
+                    buffer.add(f.toSortFile())
+                }
+                val mode = if (_state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
+                val files = buffer.sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
+                val secs = java.lang.String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - started) / 1000.0)
+                _state.update {
+                    it.copy(
+                        files = files,
+                        status = statusOf(R.string.status_scan_ready_stats, "n" to files.size, "s" to secs),
+                    )
+                }
+                folderFingerprint = Paths.topLevelFingerprint(File(folder))
+            } catch (e: ScanException) {
+                _state.update {
+                    it.copy(
+                        scanning = false,
+                        status = when (e.kind) {
+                            ScanError.NOT_A_DIRECTORY -> statusOf(R.string.msg_folder_not_exist)
+                        },
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update { it.copy(status = statusOf(R.string.msg_scan_failed)) }
+            }
+        }
     }
 
     // ---------------- view state: filter / sort / thumb size (Phase 4) ----------------
@@ -1209,6 +1316,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         // source immediately (the engine moves raw files, so the media index
         // otherwise holds stale entries for a while).
         scanMedia(listOf(src, newPath))
+        // v1.3.1: the source folder's contents just changed in-app — keep
+        // the ON_RESUME fingerprint baseline fresh so the app's own sends
+        // never look like "external changes".
+        updateFolderFingerprint()
     }
 
     private fun onTransferError(src: String, errmsg: String) {
@@ -1367,9 +1478,45 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         // reappeared in the source, vanished from the categories).
         scanMedia((restored + failed + gone).flatMap { listOf(it.first, it.second) })
         refreshUndoState()
-        // Rescan so the restored files reappear; the summary is shown when
-        // the rescan finishes (desktop _status_after_rescan).
-        scanFolder()
+        // v1.3.1: put the restored files straight back into the live list
+        // ([FeedRestoreMerger]) instead of re-running the FULL folder scan —
+        // the scan blanked the screen for seconds on a big folder and wiped
+        // the thumbnail cache for every single restored file. The merge is
+        // gated exactly like a scan would be: only entries that really
+        // belong to the scanned folder (an undo round may predate a folder
+        // switch), filtered by the extension filter and re-sorted with the
+        // scanner's comparator, so each restored row sits where the scanner
+        // would have put it. The thumbGeneration bump re-triggers the feed
+        // scroll-back and un-hides the row (the rail Undo never un-hides by
+        // itself — only the Snackbar path does).
+        val after = statusAfterRescan
+        statusAfterRescan = null
+        val st = _state.value
+        val exts = Filters.parseExtensionFilter(st.filterText)
+        val mode = if (st.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
+        val added = restored.mapNotNull { (_, target) ->
+            val f = File(target)
+            if (!f.isFile) return@mapNotNull null
+            if (!Paths.isInsideFolder(File(st.candidateFolder), f, st.includeSubfolders)) return@mapNotNull null
+            if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@mapNotNull null
+            f.toSortFile()
+        }
+        if (added.isEmpty()) {
+            // Nothing to merge (all failed/gone, or the restore landed
+            // outside the scanned folder) — the status summary carries the
+            // outcome exactly like the v1.3.0 rescan did.
+            _state.update { it.copy(status = after ?: it.status) }
+            updateFolderFingerprint()
+            return
+        }
+        _state.update {
+            it.copy(
+                files = FeedRestoreMerger.merge(it.files, added, mode),
+                thumbGeneration = it.thumbGeneration + 1,
+            )
+        }
+        _state.update { it.copy(status = after ?: statusOf(R.string.msg_ready)) }
+        updateFolderFingerprint()
     }
 
     // ---------------- feed mode (v1.1.0) ----------------
