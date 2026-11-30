@@ -58,18 +58,30 @@ jobs:
           SORTVIEW_KEY_PASSWORD: ${{ secrets.SORTVIEW_KEY_PASSWORD }}
         run: gradle -p android --no-daemon assembleRelease
 
-      # v1.4.0: the Chrome APK-download crash fix lives in these PNGs —
-      # a regression that drops any of them from the APK must fail the
-      # build here, not on a user's phone.
+      # v1.4.1: check the REAL resource table instead of zip paths.
+      # aapt2 packages density buckets with the -v4 version qualifier
+      # (res/mipmap-mdpi-v4/ic_launcher.png), so the old
+      # `unzip -l | grep "res/mipmap-${D}/ic_launcher.png"` never matched
+      # even when the PNGs were actually inside. The APK path is also
+      # globbed: without the signing secrets the output is
+      # app-release-unsigned.apk, not app-release.apk.
       - name: Verify raster launcher PNGs inside the APK (Chrome crash fix)
         run: |
-          APK=android/app/build/outputs/apk/release/app-release.apk
+          BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+          APK=$(ls android/app/build/outputs/apk/release/app-release*.apk | head -1)
+          echo "Checking $APK with build-tools/$BT aapt2"
+          DUMP=$("$ANDROID_HOME/build-tools/$BT/aapt2" dump resources "$APK")
           MISSING=0
           for D in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            if ! unzip -l "$APK" | grep -q "res/mipmap-${D}/ic_launcher.png"; then
-              echo "::error::missing res/mipmap-${D}/ic_launcher.png in the APK"
-              MISSING=1
+            if echo "$DUMP" | grep -Eq "res/mipmap-${D}(-v[0-9]+)?/ic_launcher\.png"; then
+              continue
             fi
+            if unzip -l "$APK" | grep -Eq "res/mipmap-${D}(-v[0-9]+)?/ic_launcher\.png"; then
+              echo "::warning::${D}: aapt2 resource table did not list it, but the zip entry exists"
+              continue
+            fi
+            echo "::error::missing raster mipmap/ic_launcher PNG for ${D} in $APK"
+            MISSING=1
           done
           if [ "$MISSING" != "0" ]; then
             echo "Raster launcher PNG check FAILED — see the errors above."
@@ -82,8 +94,8 @@ jobs:
         if: steps.keystore.outputs.present == 'true'
         run: |
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
-          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs \
-            android/app/build/outputs/apk/release/app-release.apk
+          APK=$(ls android/app/build/outputs/apk/release/app-release*.apk | head -1)
+          "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$APK"
 
       - name: Stage APK with ref name
         run: |
