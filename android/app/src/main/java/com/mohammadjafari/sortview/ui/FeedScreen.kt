@@ -503,7 +503,37 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 .safeDrawingPadding()
                 .onSizeChanged { boxWidthPx = it.width },
         ) {
-            if (feedFiles.isEmpty()) {
+            if (feedFiles.isEmpty() && st.scanning) {
+                // v1.4.0: mid-scan the file list is still empty — this is a
+                // LOADING state, not the "everything sorted" end state
+                // (the old code greeted a scanning folder with the false
+                // "all files sorted!" message).
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(color = Color.White)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.feed_loading_folder),
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        if (st.foundCount > 0) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = context.resolveStatus(
+                                    statusOf(R.string.status_found_n, "n" to st.foundCount),
+                                ),
+                                color = Color.White.copy(alpha = 0.7f),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        TextButton(onClick = onBack) {
+                            Text(stringResource(R.string.feed_back_to_setup))
+                        }
+                    }
+                }
+            } else if (feedFiles.isEmpty()) {
                 // Everything sorted (or nothing scanned) — a calm end state.
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -905,7 +935,14 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                             // so the visible file was never the sent one and
                             // the old popRoundContaining(currentFile.path)
                             // could never find anything.
-                            scrollBackTo = vm.undoFeedLast()
+                            val restored = vm.undoFeedLast()
+                            // v1.4.0: un-hide IMMEDIATELY — an undo pressed
+                            // inside the 200 ms settle window cancels a
+                            // still-pending send (the file never left
+                            // st.files), so without this it stayed invisible
+                            // until the next manual refresh.
+                            if (restored != null) hidden = hidden - restored
+                            scrollBackTo = restored
                         },
                         icon = {
                             Icon(
