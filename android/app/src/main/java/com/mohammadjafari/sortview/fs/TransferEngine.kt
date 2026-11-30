@@ -298,6 +298,17 @@ class TransferEngine(
      * rename, ...) the placeholder is released and the copy path takes
      * over. A completed move IS the finished transfer — no cancellation
      * check after it, because there is no partial state to clean up.
+     *
+     * v1.4.0 SD-card fast path: shared-storage filesystems (FUSE over
+     * exFAT/FAT32 on SD cards and USB-OTG) frequently reject ATOMIC_MOVE
+     * even for a rename INSIDE the same volume — the engine then used to
+     * drop into the full exclusive copy for what is really an instant
+     * rename. Since dst is OUR OWN zero-byte placeholder created above,
+     * one plain REPLACE_EXISTING move retry can only ever replace our
+     * file, never anybody else's — so that retry runs for same-volume
+     * pairs before the copy path takes over. Cross-volume pairs (internal
+     * storage ↔ SD card) keep the verified copyExclusiveThenRemove path:
+     * rename(2) can never cross a mount point.
      */
     private fun tryRenameSameVolume(srcF: File, dst: File, generation: Int): Boolean {
         if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
@@ -309,11 +320,31 @@ class TransferEngine(
         }
         if (!claimed) return false
         return try {
-            Files.move(
-                srcF.toPath(), dst.toPath(),
-                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
-            )
-            true
+            try {
+                Files.move(
+                    srcF.toPath(), dst.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE,
+                )
+                true
+            } catch (first: Exception) {
+                // v1.4.0: AtomicMoveNotSupportedException (and friends) on
+                // FUSE/exFAT/FAT32 — retry ONCE without ATOMIC_MOVE for a
+                // move INSIDE the same volume. The placeholder belongs to
+                // us, so REPLACE_EXISTING never clobbers a foreign file.
+                if (Paths.sameStorageVolume(srcF, dst)) {
+                    try {
+                        Files.move(
+                            srcF.toPath(), dst.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING,
+                        )
+                        true
+                    } catch (_: Exception) {
+                        throw first
+                    }
+                } else {
+                    throw first
+                }
+            }
         } catch (_: Exception) {
             // Release the claim before falling through to the copy path;
             // if even the delete fails, the copy path's CREATE_NEW fails on

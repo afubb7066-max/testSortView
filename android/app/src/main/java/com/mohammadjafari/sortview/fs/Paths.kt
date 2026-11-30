@@ -177,5 +177,45 @@ object Paths {
         }
     }
 
+    /**
+     * v1.4.0: true when both paths live inside the SAME storage volume
+     * (/storage/emulated/<n>/… for the shared internal emulation, or
+     * /storage/<UUID>/… for an SD card / USB-OTG drive). The transfer
+     * engine uses it to allow the instant non-atomic rename retry INSIDE
+     * one volume (FUSE/exFAT/FAT32 rejects ATOMIC_MOVE) while cross-volume
+     * pairs (internal ↔ SD) keep the verified copy path — rename(2) can
+     * never cross a mount point, so a plain move retry there would turn
+     * into an unverified copy+delete.
+     */
+    fun sameStorageVolume(a: File, b: File): Boolean {
+        return try {
+            volumeKey(a) == volumeKey(b)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Stable per-volume key of a path (see [sameStorageVolume]). */
+    private fun volumeKey(f: File): String {
+        val canon = f.canonicalFile.absolutePath.trimEnd('/')
+        val parts = canon.split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return "/"
+        if (parts[0] == "storage" && parts.size >= 2) {
+            // /storage/emulated/<n>/… is ONE shared volume (the internal
+            // emulation view every app sees); /storage/<UUID>/… is a
+            // removable volume addressed by its FAT volume UUID.
+            // /sdcard & friends are symlinks — canonicalFile above has
+            // already resolved them into one of the two shapes.
+            return if (parts[1] == "emulated") {
+                if (parts.size >= 3) "storage/emulated/${parts[2]}" else "storage/emulated"
+            } else {
+                "storage/${parts[1]}"
+            }
+        }
+        // Outside /storage: the first segment (e.g. /data) — the app's
+        // transfers never live there, the comparison stays total anyway.
+        return parts[0]
+    }
+
     private val digits = Regex("\\d+")
 }
