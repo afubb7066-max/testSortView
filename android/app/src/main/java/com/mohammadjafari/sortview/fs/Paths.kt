@@ -75,6 +75,33 @@ object Paths {
     }
 
     /**
+     * v1.3.1: a cheap fingerprint of [dir]'s TOP LEVEL for the silent
+     * ON_RESUME sync — the sorted entry names joined with "\n", nothing
+     * else. One readdir total: no per-entry stat, no lastModified read
+     * (a FUSE stat per entry is exactly the cost v1.3.1 removed from the
+     * scanner). The names alone catch every externally visible add,
+     * delete and rename at the top level; a file/directory swap under the same
+     * name is missed, but the extension-table scanner misses it too, so
+     * the fingerprint stays consistent with what a rescan would produce.
+     *
+     * Returns null when [dir] is not a readable directory — callers treat
+     * null as "unknown, do nothing" (a vanished folder must surface its
+     * error through a user action, not a background rescan).
+     */
+    fun topLevelFingerprint(dir: File): String? {
+        val entries = try {
+            dir.listFiles() ?: return null
+        } catch (_: Exception) {
+            return null
+        }
+        if (entries.isEmpty()) return ""
+        val names = arrayOfNulls<String>(entries.size)
+        for (i in entries.indices) names[i] = entries[i].name
+        names.sort()
+        return names.joinToString("\n")
+    }
+
+    /**
      * Port of safe_filename_stem (main.py L1335): keep letters/digits and
      * " _-." (Unicode aware, like Python's str.isalnum); else a timestamp.
      */
