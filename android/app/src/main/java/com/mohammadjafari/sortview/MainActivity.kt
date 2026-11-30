@@ -47,7 +47,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.ui.FeedScreen
-import com.mohammadjafari.sortview.ui.FolderPickerScreen
 import com.mohammadjafari.sortview.ui.HomeSetupScreen
 import com.mohammadjafari.sortview.ui.SortScreen
 import com.mohammadjafari.sortview.ui.SortViewModel
@@ -198,22 +197,21 @@ fun RootApp(vm: SortViewModel = viewModel()) {
             }
         }
 
-        if (st.showFolderPicker) {
-            FolderPickerScreen(vm)
-        } else {
-            when (surface) {
-                SURFACE_FEED -> FeedScreen(vm, onBack = { surface = SURFACE_SETUP })
-                SURFACE_GRID -> SortScreen(
-                    vm,
-                    onOpenFeed = { surface = SURFACE_FEED },
-                    onBackToSetup = { surface = SURFACE_SETUP },
-                )
-                else -> HomeSetupScreen(
-                    vm,
-                    onOpenFeed = { surface = SURFACE_FEED },
-                    onOpenGrid = { surface = SURFACE_GRID },
-                )
-            }
+        // v1.4.0: the in-app FolderPickerScreen is gone — folder picks run
+        // the system documents UI (OpenDocumentTree) directly from the
+        // screens that own the buttons.
+        when (surface) {
+            SURFACE_FEED -> FeedScreen(vm, onBack = { surface = SURFACE_SETUP })
+            SURFACE_GRID -> SortScreen(
+                vm,
+                onOpenFeed = { surface = SURFACE_FEED },
+                onBackToSetup = { surface = SURFACE_SETUP },
+            )
+            else -> HomeSetupScreen(
+                vm,
+                onOpenFeed = { surface = SURFACE_FEED },
+                onOpenGrid = { surface = SURFACE_GRID },
+            )
         }
     } else {
         PermissionGate { granted = hasStorageAccess(context) }
