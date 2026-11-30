@@ -18,8 +18,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.4.0"
+        versionCode = 17
+        versionName = "1.4.1"
     }
 
     // Phase 5 release signing: the release-apk.yml workflow exposes the
@@ -144,7 +144,13 @@ val vazirSha256 = mapOf(
     "vazirmatn_bold.ttf" to "f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723",
 )
 
-tasks.register("downloadVazirmatn") {
+// v1.4.1: register BOTH custom tasks FIRST and keep typed TaskProvider
+// references. The v1.4.0 break: preBuild depended on the STRING
+// "generateLauncherPngs" while the task itself was registered LATER in
+// this file — that cut every Gradle invocation (even testDebugUnitTest)
+// at configuration time, seconds into the CI job. Typed providers wired
+// at the end of the file work under any ordering.
+val downloadVazirmatn = tasks.register("downloadVazirmatn") {
     description = "Fetch the Vazirmatn TTFs into res/font (OFL licence)."
     onlyIf { vazirFonts.keys.any { !File(fontDir, it).exists() } }
     doLast {
@@ -191,10 +197,6 @@ tasks.register("downloadVazirmatn") {
     }
 }
 
-tasks.named("preBuild") {
-    dependsOn("downloadVazirmatn", "generateLauncherPngs")
-}
-
 // ---------------------------------------------------------------------
 // v1.4.0: raster launcher icons. Until now the APK carried ONLY
 // mipmap-anydpi-v26/ic_launcher.xml — a vector adaptive icon with NO PNG
@@ -206,6 +208,10 @@ tasks.named("preBuild") {
 // 2×2 sorting grid and a white transfer arrow — with anti-aliased
 // Graphics2D into the five standard launcher densities. The anydpi-v26
 // adaptive icon stays for API 26+ theming.
+// v1.4.1 hardening: headless AWT set explicitly, resDir precomputed
+// outside the task, a plain for-loop (no forEach/return@forEach), and
+// every written PNG is size-verified (>100 bytes) so a silent ImageIO
+// failure breaks the build instead of shipping a broken icon.
 // ---------------------------------------------------------------------
 val launcherPngSizes = mapOf(
     "mdpi" to 48,
@@ -215,14 +221,21 @@ val launcherPngSizes = mapOf(
     "xxxhdpi" to 192,
 )
 
-tasks.register("generateLauncherPngs") {
+// v1.4.1: resolved once at configuration time — task actions must not
+// re-resolve project paths at execution time.
+val resDir = file("src/main/res")
+
+val generateLauncherPngs = tasks.register("generateLauncherPngs") {
     description = "Render the raster launcher PNGs (48..192 px) Chrome needs."
-    onlyIf { launcherPngSizes.any { !File(file("src/main/res/mipmap-${it.key}"), "ic_launcher.png").isFile } }
+    onlyIf {
+        launcherPngSizes.keys.any { d -> !File(resDir, "mipmap-$d/ic_launcher.png").isFile }
+    }
     doLast {
-        launcherPngSizes.forEach { (density, px) ->
-            val outDir = file("src/main/res/mipmap-$density")
+        System.setProperty("java.awt.headless", "true")
+        for ((density, px) in launcherPngSizes) {
+            val outDir = File(resDir, "mipmap-$density")
             val out = File(outDir, "ic_launcher.png")
-            if (out.isFile && out.length() > 0) return@forEach
+            if (out.isFile && out.length() > 0) continue
             outDir.mkdirs()
             val img = java.awt.image.BufferedImage(px, px, java.awt.image.BufferedImage.TYPE_INT_ARGB)
             val g = img.createGraphics()
@@ -273,6 +286,21 @@ tasks.register("generateLauncherPngs") {
                 g.dispose()
             }
             javax.imageio.ImageIO.write(img, "png", out)
+            // v1.4.1: ImageIO.write returns false (and writes nothing) when
+            // no PNG writer accepts the call — verify the output is a real
+            // file with a real payload instead of shipping a broken icon.
+            if (!out.isFile || out.length() < 100) {
+                throw IOException(
+                    "generateLauncherPngs: $density/ic_launcher.png was not written " +
+                        "(${if (out.isFile) "${out.length()} bytes" else "no file"})",
+                )
+            }
         }
     }
+}
+
+// v1.4.1: wired LAST, with typed TaskProvider references — see the note
+// above downloadVazirmatn for why the string form broke the build.
+tasks.named("preBuild") {
+    dependsOn(downloadVazirmatn, generateLauncherPngs)
 }

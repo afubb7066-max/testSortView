@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  v1.4.1: keep the raster launcher PNGs through the release resource
+  shrinker. minSdk is 26, so mipmap-anydpi-v26/ic_launcher.xml covers
+  every supported device and the shrinker sees the five density PNGs as
+  unused fallbacks — it can drop them (or replace them with 1x1 stubs),
+  which is exactly the Chrome APK-download crash the v1.4.0 raster
+  icons fix. tools:keep pins @mipmap/ic_launcher in all densities.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@mipmap/ic_launcher" />
