@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -1087,6 +1088,9 @@ private fun CategoryChip(
  * opens the picker in CATEGORY mode — the chosen path is written back
  * into the open dialog (desktop Browse-button parity; nobody types
  * /storage/emulated/0/... by hand on a phone).
+ * v1.4.1: the path field is READ-ONLY (it only displays the picked path)
+ * and Browse is a filled Button — the system file manager is the single
+ * path source for categories too.
  */
 @Composable
 internal fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
@@ -1113,21 +1117,27 @@ internal fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // v1.4.1: DISPLAY-only — every folder pick in the app
+                    // goes through the system file manager; there is
+                    // nothing to type here anymore.
                     OutlinedTextField(
                         value = path,
-                        onValueChange = { vm.updateCategoryDialogPath(it) },
+                        onValueChange = {},
+                        readOnly = true,
                         label = { Text(stringResource(R.string.field_path)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     // v1.4.0: system folder picker — the picked path lands
-                    // back in this still-open dialog.
+                    // back in this still-open dialog. v1.4.1: promoted to a
+                    // filled Button so the picker is the obvious primary
+                    // action next to the read-only path.
                     val categoryFolderPicker = rememberLauncherForActivityResult(
                         ActivityResultContracts.OpenDocumentTree(),
                     ) { uri ->
                         if (uri != null) vm.applyCategoryTreeUri(uri)
                     }
-                    TextButton(onClick = { categoryFolderPicker.launch(vm.categoryTreeUriHint()) }) {
+                    Button(onClick = { categoryFolderPicker.launch(vm.categoryTreeUriHint()) }) {
                         Text(stringResource(R.string.btn_browse))
                     }
                 }
