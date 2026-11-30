@@ -279,4 +279,8 @@
     <string name="about_version">Version: {v}</string>
     <string name="about_body">Android port of SortView — the desktop file sorting gallery (Python/PyQt6, v1.10.3).\n© Mohammad Jafari — GPL-3.0-or-later.</string>
     <string name="about_repo">Upstream desktop project: github.com/mohammadjafari-dev/SortView</string>
+    <!-- v1.4.0: system folder picker + subfolder switch -->
+    <string name="setup_include_subfolders">Include subfolder files</string>
+    <string name="setup_pick_hint_root">If the system picker keeps \u201cUse this folder\u201d disabled for the storage root, just pick a subfolder inside it — standard Android 11+ behaviour.</string>
+    <string name="err_uri_not_local">Only folders on the phone storage or the SD card are supported.</string>
 </resources>

@@ -279,4 +279,8 @@
     <string name="about_version">نسخه: {v}</string>
     <string name="about_body">پورت اندروید سورت‌ویو — گالری مرتب‌سازی فایل نسخه دسکتاپ (Python/PyQt6، نسخه 1.10.3).\n© محمد جعفری — GPL-3.0-or-later.</string>
     <string name="about_repo">پروژه‌ی اصلی دسکتاپ: github.com/mohammadjafari-dev/SortView</string>
+    <!-- v1.4.0: پیکر پوشهٔ سیستم + سوییچ زیرپوشه‌ها -->
+    <string name="setup_include_subfolders">شامل فایل‌های زیرپوشه‌ها</string>
+    <string name="setup_pick_hint_root">اگر در پیکر سیستم دکمهٔ «استفاده از این پوشه» برای ریشهٔ حافظه غیرفعال بود، یکی از زیرپوشه‌ها را انتخاب کنید — رفتار استاندارد خود اندروید ۱۱ به بالاست.</string>
+    <string name="err_uri_not_local">فقط پوشه‌های حافظهٔ گوشی یا کارت SD پشتیبانی می‌شوند.</string>
 </resources>
