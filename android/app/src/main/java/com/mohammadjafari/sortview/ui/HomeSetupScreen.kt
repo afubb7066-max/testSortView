@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -171,8 +172,18 @@ fun HomeSetupScreen(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
+                // v1.4.0: the system folder picker (OpenDocumentTree) — the
+                // in-app FolderPickerScreen is gone. This opens the official
+                // Android documents UI: graphical browsing of the internal
+                // storage, the SD card and USB-OTG, with folder creation
+                // built in, confirmed by "Use this folder".
+                val sourceFolderPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocumentTree(),
+                ) { uri ->
+                    if (uri != null) vm.applySourceTreeUri(uri)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { vm.openFolderPicker() }) {
+                    TextButton(onClick = { sourceFolderPicker.launch(vm.sourceTreeUriHint()) }) {
                         Text(
                             stringResource(
                                 if (folderReady) R.string.btn_change_folder else R.string.setup_pick_folder,
@@ -183,6 +194,27 @@ fun HomeSetupScreen(
                     TextButton(onClick = { vm.refresh() }) {
                         Text(stringResource(R.string.btn_refresh))
                     }
+                }
+                // v1.4.0: Android 11+ keeps "Use this folder" disabled for
+                // the raw storage root / the bare Download folder — a short
+                // one-line guide under the button.
+                Text(
+                    text = stringResource(R.string.setup_pick_hint_root),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                // v1.4.0: the "include subfolders" switch — the checkbox
+                // used to live inside the removed FolderPickerScreen.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.setup_include_subfolders),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = st.includeSubfolders,
+                        onCheckedChange = { vm.setIncludeSubfolders(it) },
+                    )
                 }
             }
         }
