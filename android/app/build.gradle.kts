@@ -2,6 +2,7 @@ import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.security.MessageDigest
+import sortviewbuild.LauncherPngRenderer
 
 plugins {
     id("com.android.application")
@@ -145,11 +146,8 @@ val vazirSha256 = mapOf(
 )
 
 // v1.4.1: register BOTH custom tasks FIRST and keep typed TaskProvider
-// references. The v1.4.0 break: preBuild depended on the STRING
-// "generateLauncherPngs" while the task itself was registered LATER in
-// this file — that cut every Gradle invocation (even testDebugUnitTest)
-// at configuration time, seconds into the CI job. Typed providers wired
-// at the end of the file work under any ordering.
+// references (register before use — no string references to tasks defined
+// later in the script; the typed form works under any ordering).
 val downloadVazirmatn = tasks.register("downloadVazirmatn") {
     description = "Fetch the Vazirmatn TTFs into res/font (OFL licence)."
     onlyIf { vazirFonts.keys.any { !File(fontDir, it).exists() } }
@@ -205,13 +203,16 @@ val downloadVazirmatn = tasks.register("downloadVazirmatn") {
 // download when the app icon has no raster drawable to decode, so the
 // download of SortView itself killed Chrome and the APK never installed.
 // This task renders the SortView logo — the indigo #3D5AF1 tile, a white
-// 2×2 sorting grid and a white transfer arrow — with anti-aliased
-// Graphics2D into the five standard launcher densities. The anydpi-v26
-// adaptive icon stays for API 26+ theming.
-// v1.4.1 hardening: headless AWT set explicitly, resDir precomputed
-// outside the task, a plain for-loop (no forEach/return@forEach), and
-// every written PNG is size-verified (>100 bytes) so a silent ImageIO
-// failure breaks the build instead of shipping a broken icon.
+// 2×2 sorting grid and a white transfer arrow — into the five standard
+// launcher densities. The anydpi-v26 adaptive icon stays for API 26+
+// theming.
+// v1.4.1: the AWT drawing moved to buildSrc (sortviewbuild.
+// LauncherPngRenderer) — java.awt does NOT resolve inside this script
+// once AGP is applied (the REAL v1.4.0 CI break: every Gradle invocation
+// died at script compilation with "Unresolved reference: awt"). The
+// renderer sets headless AWT itself, renders idempotently (existing
+// PNGs are never re-rendered) and verifies every written PNG is a real
+// payload (>100 bytes).
 // ---------------------------------------------------------------------
 val launcherPngSizes = mapOf(
     "mdpi" to 48,
@@ -231,76 +232,21 @@ val generateLauncherPngs = tasks.register("generateLauncherPngs") {
         launcherPngSizes.keys.any { d -> !File(resDir, "mipmap-$d/ic_launcher.png").isFile }
     }
     doLast {
-        System.setProperty("java.awt.headless", "true")
         for ((density, px) in launcherPngSizes) {
             val outDir = File(resDir, "mipmap-$density")
             val out = File(outDir, "ic_launcher.png")
             if (out.isFile && out.length() > 0) continue
             outDir.mkdirs()
-            val img = java.awt.image.BufferedImage(px, px, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            val g = img.createGraphics()
-            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
-            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
-            try {
-                // Rounded indigo tile (#3D5AF1).
-                g.color = java.awt.Color(0x3D, 0x5A, 0xF1)
-                g.fill(java.awt.geom.RoundRectangle2D.Float(
-                    0f, 0f, px.toFloat(), px.toFloat(),
-                    px * 0.22f, px * 0.22f,
-                ))
-                // The 2×2 sorting grid: two solid + two semi-transparent
-                // white cells.
-                val cell = px * 0.26f
-                val gap = px * 0.10f
-                val x0 = px * 0.18f
-                val y0 = px * 0.18f
-                val corner = px * 0.07f
-                g.color = java.awt.Color.WHITE
-                g.fill(java.awt.geom.RoundRectangle2D.Float(x0, y0, cell, cell, corner, corner))
-                g.fill(java.awt.geom.RoundRectangle2D.Float(
-                    x0 + cell + gap, y0 + cell + gap, cell, cell, corner, corner,
-                ))
-                g.color = java.awt.Color(255, 255, 255, 150)
-                g.fill(java.awt.geom.RoundRectangle2D.Float(
-                    x0 + cell + gap, y0, cell, cell, corner, corner,
-                ))
-                g.fill(java.awt.geom.RoundRectangle2D.Float(
-                    x0, y0 + cell + gap, cell, cell, corner, corner,
-                ))
-                // White transfer arrow across the grid (file moving out).
-                g.color = java.awt.Color.WHITE
-                g.stroke = java.awt.BasicStroke(px * 0.055f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND)
-                val ax0 = px * 0.30f
-                val ay0 = px * 0.74f
-                val ax1 = px * 0.74f
-                val ay1 = px * 0.30f
-                g.drawLine((ax0).toInt(), (ay0).toInt(), (ax1).toInt(), (ay1).toInt())
-                // Arrow head.
-                val head = px * 0.14f
-                g.fill(java.awt.Polygon(
-                    intArrayOf((ax1).toInt(), (ax1 - head).toInt(), (ax1).toInt(), (ax1 - head * 0.35f).toInt()),
-                    intArrayOf((ay1 - head * 0.1f).toInt(), (ay1 + head * 0.45f).toInt(), (ay1 + head * 0.75f).toInt(), (ay1 + head * 0.1f).toInt()),
-                    4,
-                ))
-            } finally {
-                g.dispose()
-            }
-            javax.imageio.ImageIO.write(img, "png", out)
-            // v1.4.1: ImageIO.write returns false (and writes nothing) when
-            // no PNG writer accepts the call — verify the output is a real
-            // file with a real payload instead of shipping a broken icon.
-            if (!out.isFile || out.length() < 100) {
-                throw IOException(
-                    "generateLauncherPngs: $density/ic_launcher.png was not written " +
-                        "(${if (out.isFile) "${out.length()} bytes" else "no file"})",
-                )
-            }
+            // The renderer (buildSrc) sets headless AWT itself, draws the
+            // logo with Graphics2D and throws unless a real PNG (>100
+            // bytes) lands on disk.
+            LauncherPngRenderer.render(px, out)
         }
     }
 }
 
-// v1.4.1: wired LAST, with typed TaskProvider references — see the note
-// above downloadVazirmatn for why the string form broke the build.
+// v1.4.1: wired LAST, with typed TaskProvider references (register before
+// use — no string references to tasks defined later in the script).
 tasks.named("preBuild") {
     dependsOn(downloadVazirmatn, generateLauncherPngs)
 }
