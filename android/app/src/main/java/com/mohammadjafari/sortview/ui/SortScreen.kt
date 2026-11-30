@@ -119,8 +119,8 @@ import kotlin.math.roundToInt
  * check), one tap opens the preview (the old combinedClickable
  * onDoubleClick delayed every single tap ~300 ms — "files need several
  * clicks"), the category chips scroll when the panel overflows, and the
- * category dialog gained the desktop Browse button backed by the picker
- * (PickerTarget.CATEGORY).
+ * category dialog gained the desktop Browse button backed by the system
+ * folder picker (v1.4.0: OpenDocumentTree).
  *
  * v1.1.0: the screen becomes the MANAGEMENT surface of the two-surface
  * navigation — [onOpenFeed] hands over to the Reels-style FeedScreen for
@@ -232,7 +232,14 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
             IconButton(onClick = { vm.refresh() }) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.btn_refresh))
             }
-            TextButton(onClick = { vm.openFolderPicker() }) {
+            // v1.4.0: system folder picker (OpenDocumentTree) — see
+            // HomeSetupScreen; the in-app FolderPickerScreen is gone.
+            val sourceFolderPicker = rememberLauncherForActivityResult(
+                ActivityResultContracts.OpenDocumentTree(),
+            ) { uri ->
+                if (uri != null) vm.applySourceTreeUri(uri)
+            }
+            TextButton(onClick = { sourceFolderPicker.launch(vm.sourceTreeUriHint()) }) {
                 Text(stringResource(R.string.btn_change_folder))
             }
             // v1.1.0: hand over to the Reels feed — one file at a time with
@@ -1113,7 +1120,14 @@ internal fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { vm.openCategoryFolderPicker() }) {
+                    // v1.4.0: system folder picker — the picked path lands
+                    // back in this still-open dialog.
+                    val categoryFolderPicker = rememberLauncherForActivityResult(
+                        ActivityResultContracts.OpenDocumentTree(),
+                    ) { uri ->
+                        if (uri != null) vm.applyCategoryTreeUri(uri)
+                    }
+                    TextButton(onClick = { categoryFolderPicker.launch(vm.categoryTreeUriHint()) }) {
                         Text(stringResource(R.string.btn_browse))
                     }
                 }
