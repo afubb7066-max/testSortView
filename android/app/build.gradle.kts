@@ -18,8 +18,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.3.1"
+        versionCode = 16
+        versionName = "1.4.0"
     }
 
     // Phase 5 release signing: the release-apk.yml workflow exposes the
@@ -192,5 +192,87 @@ tasks.register("downloadVazirmatn") {
 }
 
 tasks.named("preBuild") {
-    dependsOn("downloadVazirmatn")
+    dependsOn("downloadVazirmatn", "generateLauncherPngs")
+}
+
+// ---------------------------------------------------------------------
+// v1.4.0: raster launcher icons. Until now the APK carried ONLY
+// mipmap-anydpi-v26/ic_launcher.xml — a vector adaptive icon with NO PNG
+// fallback at any density. Google Chrome (and the Downloads / package
+// installer sheets on several devices) crashes at the end of an APK
+// download when the app icon has no raster drawable to decode, so the
+// download of SortView itself killed Chrome and the APK never installed.
+// This task renders the SortView logo — the indigo #3D5AF1 tile, a white
+// 2×2 sorting grid and a white transfer arrow — with anti-aliased
+// Graphics2D into the five standard launcher densities. The anydpi-v26
+// adaptive icon stays for API 26+ theming.
+// ---------------------------------------------------------------------
+val launcherPngSizes = mapOf(
+    "mdpi" to 48,
+    "hdpi" to 72,
+    "xhdpi" to 96,
+    "xxhdpi" to 144,
+    "xxxhdpi" to 192,
+)
+
+tasks.register("generateLauncherPngs") {
+    description = "Render the raster launcher PNGs (48..192 px) Chrome needs."
+    onlyIf { launcherPngSizes.any { !File(file("src/main/res/mipmap-${it.key}"), "ic_launcher.png").isFile } }
+    doLast {
+        launcherPngSizes.forEach { (density, px) ->
+            val outDir = file("src/main/res/mipmap-$density")
+            val out = File(outDir, "ic_launcher.png")
+            if (out.isFile && out.length() > 0) return@forEach
+            outDir.mkdirs()
+            val img = java.awt.image.BufferedImage(px, px, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+            val g = img.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE)
+            try {
+                // Rounded indigo tile (#3D5AF1).
+                g.color = java.awt.Color(0x3D, 0x5A, 0xF1)
+                g.fill(java.awt.geom.RoundRectangle2D.Float(
+                    0f, 0f, px.toFloat(), px.toFloat(),
+                    px * 0.22f, px * 0.22f,
+                ))
+                // The 2×2 sorting grid: two solid + two semi-transparent
+                // white cells.
+                val cell = px * 0.26f
+                val gap = px * 0.10f
+                val x0 = px * 0.18f
+                val y0 = px * 0.18f
+                val corner = px * 0.07f
+                g.color = java.awt.Color.WHITE
+                g.fill(java.awt.geom.RoundRectangle2D.Float(x0, y0, cell, cell, corner, corner))
+                g.fill(java.awt.geom.RoundRectangle2D.Float(
+                    x0 + cell + gap, y0 + cell + gap, cell, cell, corner, corner,
+                ))
+                g.color = java.awt.Color(255, 255, 255, 150)
+                g.fill(java.awt.geom.RoundRectangle2D.Float(
+                    x0 + cell + gap, y0, cell, cell, corner, corner,
+                ))
+                g.fill(java.awt.geom.RoundRectangle2D.Float(
+                    x0, y0 + cell + gap, cell, cell, corner, corner,
+                ))
+                // White transfer arrow across the grid (file moving out).
+                g.color = java.awt.Color.WHITE
+                g.stroke = java.awt.BasicStroke(px * 0.055f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND)
+                val ax0 = px * 0.30f
+                val ay0 = px * 0.74f
+                val ax1 = px * 0.74f
+                val ay1 = px * 0.30f
+                g.drawLine((ax0).toInt(), (ay0).toInt(), (ax1).toInt(), (ay1).toInt())
+                // Arrow head.
+                val head = px * 0.14f
+                g.fill(java.awt.Polygon(
+                    intArrayOf((ax1).toInt(), (ax1 - head).toInt(), (ax1).toInt(), (ax1 - head * 0.35f).toInt()),
+                    intArrayOf((ay1 - head * 0.1f).toInt(), (ay1 + head * 0.45f).toInt(), (ay1 + head * 0.75f).toInt(), (ay1 + head * 0.1f).toInt()),
+                    4,
+                ))
+            } finally {
+                g.dispose()
+            }
+            javax.imageio.ImageIO.write(img, "png", out)
+        }
+    }
 }
