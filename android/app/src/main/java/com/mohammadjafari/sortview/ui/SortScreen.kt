@@ -233,14 +233,29 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
             IconButton(onClick = { vm.refresh() }) {
                 Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.btn_refresh))
             }
-            // v1.4.0: system folder picker (OpenDocumentTree) — see
-            // HomeSetupScreen; the in-app FolderPickerScreen is gone.
+            // v1.5.0: the in-app graphical StorageBrowserSheet is the
+            // PRIMARY picker (see HomeSetupScreen); the system picker stays
+            // the fallback in the sheet's overflow menu.
             val sourceFolderPicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocumentTree(),
             ) { uri ->
                 if (uri != null) vm.applySourceTreeUri(uri)
             }
-            TextButton(onClick = { sourceFolderPicker.launch(vm.sourceTreeUriHint()) }) {
+            var showBrowser by rememberSaveable { mutableStateOf(false) }
+            if (showBrowser) {
+                StorageBrowserSheet(
+                    onDismiss = { showBrowser = false },
+                    initialDir = st.candidateFolder.ifEmpty { st.lastBrowseDir },
+                    onPicked = { picked ->
+                        showBrowser = false
+                        vm.applySourcePickedPath(picked.path)
+                    },
+                    onOpenSystemPicker = {
+                        sourceFolderPicker.launch(vm.sourceTreeUriHint())
+                    },
+                )
+            }
+            TextButton(onClick = { showBrowser = true }) {
                 Text(stringResource(R.string.btn_change_folder))
             }
             // v1.1.0: hand over to the Reels feed — one file at a time with
@@ -1132,12 +1147,32 @@ internal fun CategoryDialog(vm: SortViewModel, st: SortUiState) {
                     // back in this still-open dialog. v1.4.1: promoted to a
                     // filled Button so the picker is the obvious primary
                     // action next to the read-only path.
+                    // v1.5.0: Browse opens the in-app StorageBrowserSheet —
+                    // the dialog stays OPEN while picking and the chosen
+                    // path is written into it; the system file manager
+                    // remains available in the sheet's overflow menu.
                     val categoryFolderPicker = rememberLauncherForActivityResult(
                         ActivityResultContracts.OpenDocumentTree(),
                     ) { uri ->
                         if (uri != null) vm.applyCategoryTreeUri(uri)
                     }
-                    Button(onClick = { categoryFolderPicker.launch(vm.categoryTreeUriHint()) }) {
+                    var showBrowser by rememberSaveable { mutableStateOf(false) }
+                    if (showBrowser) {
+                        StorageBrowserSheet(
+                            onDismiss = { showBrowser = false },
+                            initialDir = path.ifBlank {
+                                st.candidateFolder.ifEmpty { st.lastBrowseDir }
+                            },
+                            onPicked = { picked ->
+                                showBrowser = false
+                                vm.applyCategoryPickedPath(picked.path)
+                            },
+                            onOpenSystemPicker = {
+                                categoryFolderPicker.launch(vm.categoryTreeUriHint())
+                            },
+                        )
+                    }
+                    Button(onClick = { showBrowser = true }) {
                         Text(stringResource(R.string.btn_browse))
                     }
                 }
