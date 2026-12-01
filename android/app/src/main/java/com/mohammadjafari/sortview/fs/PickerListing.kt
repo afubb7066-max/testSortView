@@ -200,8 +200,8 @@ object PickerListing {
         max: Int = 5,
     ): List<String> {
         if (path.isBlank()) return existing
-        val key = canonical(path)
-        val rest = existing.filter { it.isNotBlank() && canonical(it) != key }
+        val key = canonical(File(path))
+        val rest = existing.filter { it.isNotBlank() && canonical(File(it)) != key }
         return (listOf(path) + rest).take(max)
     }
 
