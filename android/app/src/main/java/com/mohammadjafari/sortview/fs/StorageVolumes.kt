@@ -7,8 +7,8 @@ import android.os.storage.StorageManager
 import java.io.File
 
 /**
- * v1.5.0: storage-volume discovery for the in-app graphical folder picker
- * (ui/StorageBrowserSheet.kt).
+ * v1.5.0: storage-volume discovery for the graphical folder picker
+ * (ui/StoragePickerScreen.kt — the v1.5.1 full-screen picker).
  *
  * The Android 11+ system picker (DocumentsUI) hard-blocks the storage
  * roots, Download and the first-level folders with its "for your privacy"
@@ -43,6 +43,8 @@ data class StorageVolumeInfo(
     val totalBytes: Long,
     /** File.usableSpace() when known, -1 when the volume refuses to report. */
     val freeBytes: Long,
+    /** v1.5.1: false for a mounted-but-read-only volume (locked SD adapter). */
+    val canWrite: Boolean = true,
 )
 
 object StorageVolumes {
@@ -70,6 +72,11 @@ object StorageVolumes {
                 ),
                 totalBytes = total,
                 freeBytes = free,
+                canWrite = try {
+                    root.canWrite()
+                } catch (_: Exception) {
+                    false
+                },
             )
         }
     }
@@ -169,6 +176,20 @@ object StorageVolumes {
     }
 
     /**
+     * v1.5.1 guard: the /storage probe must never promote the SYSTEM
+     * wiring directories to user volumes. `/storage/emulated` is the
+     * emulation PARENT (the real internal root is /storage/emulated/<n>,
+     * which Environment.getExternalStorageDirectory() already provides)
+     * and `/storage/self` is an OS symlink farm — both would otherwise
+     * show up as phantom cards in the picker. Pure name check,
+     * JVM-testable.
+     */
+    fun isFakeProbeVolume(dir: File): Boolean {
+        val name = dir.name.lowercase()
+        return name == "emulated" || name == "self"
+    }
+
+    /**
      * v1.5.0 guard: Android/data and Android/obb are closed at the kernel
      * level on Android 11+ for EVERY app (root/Shizuku only) — a
      * listFiles() there returns null even with MANAGE_EXTERNAL_STORAGE.
@@ -254,11 +275,20 @@ object StorageVolumes {
         } catch (_: Exception) {
         }
         // 4. /storage/* probe — mounted volumes the lists above missed.
+        // v1.5.1: skip the emulated/self system entries (isFakeProbeVolume)
+        // AND every entry that refuses listFiles() (null = unreadable — a
+        // half-mounted or permission-blocked candidate would browse to
+        // nothing but error notes, so it must not become a card).
         try {
             File("/storage").listFiles()?.forEach { d ->
-                if (d.isDirectory && !candidates.containsKey(d)) {
-                    candidates[d] = Pair(null, null)
+                if (isFakeProbeVolume(d)) return@forEach
+                if (!d.isDirectory || candidates.containsKey(d)) return@forEach
+                val readable = try {
+                    d.listFiles() != null
+                } catch (_: Exception) {
+                    false
                 }
+                if (readable) candidates[d] = Pair(null, null)
             }
         } catch (_: Exception) {
         }
