@@ -58,33 +58,36 @@ jobs:
           SORTVIEW_KEY_PASSWORD: ${{ secrets.SORTVIEW_KEY_PASSWORD }}
         run: gradle -p android --no-daemon assembleRelease
 
-      # v1.4.1: check the REAL resource table instead of zip paths.
-      # aapt2 packages density buckets with the -v4 version qualifier
-      # (res/mipmap-mdpi-v4/ic_launcher.png), so the old
-      # `unzip -l | grep "res/mipmap-${D}/ic_launcher.png"` never matched
-      # even when the PNGs were actually inside. The APK path is also
-      # globbed: without the signing secrets the output is
-      # app-release-unsigned.apk, not app-release.apk.
+      # v1.4.2: path-independent check. With isShrinkResources = true the
+      # AGP resource optimizer SHORTENS res paths inside the APK
+      # (res/mipmap-mdpi/ic_launcher.png -> res/u3.png), so grepping the
+      # packaged path fails even when every raster PNG is present — the
+      # v1.4.1 release run died exactly there with all five densities
+      # reported "missing". Instead, extract the mipmap/ic_launcher block
+      # from `aapt2 dump resources` and verify each density config resolves
+      # to a .png file, independent of the packaged file name. The awk
+      # pattern deliberately does NOT require a space before mipmap/ so it
+      # also matches aapt2 37.0.0, which prints resources with the package
+      # prefix (com.mohammadjafari.sortview:mipmap/ic_launcher). The
+      # extracted block is echoed to the log for diagnosis.
       - name: Verify raster launcher PNGs inside the APK (Chrome crash fix)
         run: |
           BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
           APK=$(ls android/app/build/outputs/apk/release/app-release*.apk | head -1)
           echo "Checking $APK with build-tools/$BT aapt2"
           DUMP=$("$ANDROID_HOME/build-tools/$BT/aapt2" dump resources "$APK")
+          BLOCK=$(echo "$DUMP" | awk '/resource .*mipmap\/ic_launcher([[:space:]]|$)/{flag=1; print; next} flag && /^[[:space:]]*(resource |type )/{flag=0} flag{print}')
+          echo "=== mipmap/ic_launcher resource block ==="
+          echo "$BLOCK"
           MISSING=0
           for D in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            if echo "$DUMP" | grep -Eq "res/mipmap-${D}(-v[0-9]+)?/ic_launcher\.png"; then
-              continue
+            if ! echo "$BLOCK" | grep -Eq "\(${D}(-v[0-9]+)?\).*(type=PNG|\.png)"; then
+              echo "::error::missing raster mipmap/ic_launcher PNG for ${D} in $APK"
+              MISSING=1
             fi
-            if unzip -l "$APK" | grep -Eq "res/mipmap-${D}(-v[0-9]+)?/ic_launcher\.png"; then
-              echo "::warning::${D}: aapt2 resource table did not list it, but the zip entry exists"
-              continue
-            fi
-            echo "::error::missing raster mipmap/ic_launcher PNG for ${D} in $APK"
-            MISSING=1
           done
           if [ "$MISSING" != "0" ]; then
-            echo "Raster launcher PNG check FAILED — see the errors above."
+            echo "Raster launcher PNG check FAILED — see the resource block above."
           else
             echo "All 5 raster launcher PNGs are present in the APK."
           fi
