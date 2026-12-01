@@ -172,18 +172,33 @@ fun HomeSetupScreen(
                     )
                 }
                 Spacer(Modifier.height(10.dp))
-                // v1.4.0: the system folder picker (OpenDocumentTree) — the
-                // in-app FolderPickerScreen is gone. This opens the official
-                // Android documents UI: graphical browsing of the internal
-                // storage, the SD card and USB-OTG, with folder creation
-                // built in, confirmed by "Use this folder".
+                // v1.5.0: the in-app graphical StorageBrowserSheet is the
+                // PRIMARY picker — DocumentsUI (OpenDocumentTree) stays one
+                // tap away in the sheet's overflow menu as the fallback,
+                // because Android 11+ locks the storage roots / Download /
+                // first-level folders inside the SYSTEM picker while plain
+                // File I/O (MANAGE_EXTERNAL_STORAGE) is fully allowed.
                 val sourceFolderPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocumentTree(),
                 ) { uri ->
                     if (uri != null) vm.applySourceTreeUri(uri)
                 }
+                var showBrowser by rememberSaveable { mutableStateOf(false) }
+                if (showBrowser) {
+                    StorageBrowserSheet(
+                        onDismiss = { showBrowser = false },
+                        initialDir = st.candidateFolder.ifEmpty { st.lastBrowseDir },
+                        onPicked = { picked ->
+                            showBrowser = false
+                            vm.applySourcePickedPath(picked.path)
+                        },
+                        onOpenSystemPicker = {
+                            sourceFolderPicker.launch(vm.sourceTreeUriHint())
+                        },
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { sourceFolderPicker.launch(vm.sourceTreeUriHint()) }) {
+                    Button(onClick = { showBrowser = true }) {
                         Text(
                             stringResource(
                                 if (folderReady) R.string.btn_change_folder else R.string.setup_pick_folder,
