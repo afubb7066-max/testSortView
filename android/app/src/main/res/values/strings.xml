@@ -51,6 +51,7 @@
     <string name="err_no_category_assigned">No category assigned to {k}</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_back">Back</string>
 
     <!-- v1.0.1: folder picker quick access (first device test follow-up) -->
     <string name="qa_internal">Internal storage</string>
@@ -299,4 +300,28 @@
     <string name="vol_sd">SD card</string>
     <string name="vol_usb">USB drive</string>
     <string name="err_new_folder">Could not create the folder.</string>
+
+    <!-- v1.5.1: full-screen storage picker (StoragePickerScreen) -->
+    <string name="picker_storages_title">Select a storage</string>
+    <string name="vol_read_only">Read-only</string>
+    <string name="vol_free_pct">{free} free of {total} ({pct}%)</string>
+    <string name="picker_quick">Quick access</string>
+    <string name="picker_recent">Recent folders</string>
+    <string name="picker_open_system_advanced">Pick with the system file manager (advanced)</string>
+    <string name="picker_search">Search</string>
+    <string name="picker_search_hint">Search in this folder</string>
+    <string name="picker_no_match">Nothing matches “{q}”</string>
+    <string name="picker_sort">Sort</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_largest">Largest</string>
+    <string name="picker_show_hidden">Show hidden items</string>
+    <string name="picker_folders_header">Folders</string>
+    <string name="picker_files_header">Files</string>
+    <string name="browser_empty_dir">This folder is empty.</string>
+    <string name="picker_folders_files">{folders} folders • {files} files</string>
+    <string name="picker_select_folder">Select this folder</string>
+    <string name="picker_root_warn_title">The whole storage was selected</string>
+    <string name="picker_root_warn_body">With \u201cInclude subfolder files\u201d on, scanning the entire storage can be very slow. Continue, or turn subfolders off first?</string>
+    <string name="picker_root_warn_continue">Continue</string>
+    <string name="picker_root_warn_disable">Turn off subfolders</string>
 </resources>
