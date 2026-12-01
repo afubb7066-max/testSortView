@@ -15,9 +15,12 @@ import java.io.File
  * opens on the storages dashboard, and the «پوشه‌های اخیر» ring covers
  * the jump-back-to-the-last-folder role.
  *
- * NOTE: with the shared shim every pick site runs with
- * rootPickWarns = true — a category-dialog root pick also sees the
- * whole-storage warning (harmless: the dialog is advisory only).
+ * The whole-storage warning is a SOURCE-scan concern (recursing the
+ * entire volume into the scan), so it must fire only when the pick feeds
+ * the source folder. While the CategoryDialog is open its state holds a
+ * non-null path ("" for a brand-new category, the edited path otherwise)
+ * and it is null the rest of the time — so `categoryDialogPath == null`
+ * is exactly the source-pick signal, read once when the picker opens.
  */
 @Composable
 internal fun StorageBrowserSheet(
@@ -32,6 +35,6 @@ internal fun StorageBrowserSheet(
         onDismiss = onDismiss,
         onPicked = onPicked,
         onOpenSystemPicker = onOpenSystemPicker,
-        rootPickWarns = true,
+        rootPickWarns = vm.state.value.categoryDialogPath == null,
     )
 }
