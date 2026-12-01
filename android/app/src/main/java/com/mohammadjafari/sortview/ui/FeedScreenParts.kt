@@ -225,16 +225,24 @@ internal fun QuickDock(
 internal fun FeedSeekbar(player: Player, visible: Boolean) {
     if (!visible) return
     var posMs by remember { mutableFloatStateOf(0f) }
+    // v1.5.0: the duration is STATE now — reading player.duration directly
+    // in composition is NOT snapshot state, so a duration that only becomes
+    // available later (autoplay = false, or a slow-loading video) never
+    // recomposed this composable and the seek bar stayed hidden forever.
+    var durMs by remember { mutableFloatStateOf(0f) }
     var draggingMs by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(player) {
         while (isActive) {
             if (draggingMs == null) {
                 posMs = if (player.duration > 0) player.currentPosition.toFloat() else 0f
             }
+            // The poll writes durMs every tick (also while paused/not
+            // playing), so the bar appears as soon as the duration is
+            // known — within at most 200 ms.
+            durMs = if (player.duration > 0) player.duration.toFloat() else 0f
             delay(200)
         }
     }
-    val durMs = if (player.duration > 0) player.duration.toFloat() else 0f
     if (durMs <= 0f) return
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Slider(
