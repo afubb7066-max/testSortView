@@ -73,6 +73,13 @@ data class FeedPrefs(
     val showQuickDock: Boolean = true,
     /** v1.3.0: the one-time swipe-quick-send guide has been shown already. */
     val swipeGuideSeen: Boolean = false,
+    /**
+     * v1.5.1: the last folders the user PICKED in the storage picker
+     * (newest first, max 5 — PickerListing.mergeRecent). Lives here in
+     * android_prefs.json — NEVER config.json (contract #1). Powers the
+     * «پوشه‌های اخیر» section on the picker's storages page.
+     */
+    val recentPickerPaths: List<String> = emptyList(),
 )
 
 class AndroidPrefs(app: Application) {

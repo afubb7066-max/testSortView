@@ -9,7 +9,7 @@ import java.io.File
 
 /**
  * v1.5.0: the pure contracts behind fs/StorageVolumes.kt — the discovery
- * the StorageBrowserSheet is built on. The Android-side discovery
+ * the storage picker (v1.5.1 StoragePickerScreen) is built on. The
  * (StorageManager / getExternalFilesDirs) only feeds Files + removability
  * flags into these functions, so the whole pipeline is JVM-testable.
  */
@@ -162,5 +162,47 @@ class StorageVolumesTest {
         assertTrue(!StorageVolumes.isOsLockedDir(File("/storage/emulated/0/DCIM")))
         assertTrue(!StorageVolumes.isOsLockedDir(File("/storage/emulated/0/Download/mydata")))
         assertTrue(!StorageVolumes.isOsLockedDir(File("/storage/emulated/0")))
+    }
+
+    // ---------------- isFakeProbeVolume (v1.5.1) ----------------
+
+    @Test
+    fun `probe rejects the emulated and self system entries`() {
+        // /storage/emulated is the emulation PARENT and /storage/self an OS
+        // symlink farm — neither may ever become a volume card (and
+        // therefore never an SD card) in the picker.
+        assertTrue(StorageVolumes.isFakeProbeVolume(File("/storage/emulated")))
+        assertTrue(StorageVolumes.isFakeProbeVolume(File("/storage/self")))
+        assertTrue(StorageVolumes.isFakeProbeVolume(File("/storage/Emulated")))
+        assertTrue(StorageVolumes.isFakeProbeVolume(File("/storage/SELF")))
+    }
+
+    @Test
+    fun `probe keeps real volume roots`() {
+        assertTrue(!StorageVolumes.isFakeProbeVolume(File("/storage/9016-4EF8")))
+        assertTrue(!StorageVolumes.isFakeProbeVolume(File("/storage/1234-ABCD")))
+        assertTrue(!StorageVolumes.isFakeProbeVolume(File("/storage/emulated/0")))
+    }
+
+    @Test
+    fun `emulated and self paths classify as internal, never sd`() {
+        // Belt-and-suspenders: even if a fake entry slipped through the
+        // probe, the classifier must call the emulation shape internal.
+        assertEquals(
+            VolumeKind.INTERNAL,
+            StorageVolumes.classifyVolume(
+                root = File("/storage/emulated"),
+                primaryRoot = null,
+                removableFlag = null,
+            ),
+        )
+        assertEquals(
+            VolumeKind.INTERNAL,
+            StorageVolumes.classifyVolume(
+                root = File("/storage/emulated/0"),
+                primaryRoot = null,
+                removableFlag = null,
+            ),
+        )
     }
 }
