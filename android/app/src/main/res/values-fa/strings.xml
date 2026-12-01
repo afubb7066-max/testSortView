@@ -51,6 +51,7 @@
     <string name="err_no_category_assigned">به کلید {k} دسته‌ای اختصاص داده نشده است</string>
     <string name="action_ok">تأیید</string>
     <string name="action_cancel">انصراف</string>
+    <string name="action_back">بازگشت</string>
 
     <!-- v1.0.1: میان‌برهای انتخاب پوشه (پیگیری اولین تست واقعی روی گوشی) -->
     <string name="qa_internal">حافظه داخلی</string>
@@ -299,4 +300,28 @@
     <string name="vol_sd">کارت SD</string>
     <string name="vol_usb">فلش USB</string>
     <string name="err_new_folder">ساخت پوشه ممکن نشد.</string>
+
+    <!-- v1.5.1: انتخابگر تمام‌صفحهٔ حافظه (StoragePickerScreen) -->
+    <string name="picker_storages_title">انتخاب حافظه</string>
+    <string name="vol_read_only">فقط‌خواندنی</string>
+    <string name="vol_free_pct">{free} آزاد از {total} ({pct}٪)</string>
+    <string name="picker_quick">دسترسی سریع</string>
+    <string name="picker_recent">پوشه‌های اخیر</string>
+    <string name="picker_open_system_advanced">انتخاب با فایل‌منیجر سیستم (پیشرفته)</string>
+    <string name="picker_search">جست‌وجو</string>
+    <string name="picker_search_hint">جست‌وجو در این پوشه</string>
+    <string name="picker_no_match">چیزی با «{q}» پیدا نشد</string>
+    <string name="picker_sort">مرتب‌سازی</string>
+    <string name="sort_newest">جدیدترین</string>
+    <string name="sort_largest">بزرگ‌ترین</string>
+    <string name="picker_show_hidden">نمایش مخفی‌ها</string>
+    <string name="picker_folders_header">پوشه‌ها</string>
+    <string name="picker_files_header">فایل‌ها</string>
+    <string name="browser_empty_dir">این پوشه خالی است.</string>
+    <string name="picker_folders_files">{folders} پوشه • {files} فایل</string>
+    <string name="picker_select_folder">انتخاب همین پوشه</string>
+    <string name="picker_root_warn_title">کل حافظه انتخاب شد</string>
+    <string name="picker_root_warn_body">با روشن‌بودنِ «شامل فایل‌های زیرپوشه‌ها»، اسکنِ کل حافظه ممکن است بسیار کند شود. ادامه می‌دهید یا اول زیرپوشه‌ها خاموش شود؟</string>
+    <string name="picker_root_warn_continue">ادامه</string>
+    <string name="picker_root_warn_disable">خاموش کردن زیرپوشه‌ها</string>
 </resources>
