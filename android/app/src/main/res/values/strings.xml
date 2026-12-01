@@ -283,4 +283,20 @@
     <string name="setup_include_subfolders">Include subfolder files</string>
     <string name="setup_pick_hint_root">If the system picker keeps \u201cUse this folder\u201d disabled for the storage root, just pick a subfolder inside it — standard Android 11+ behaviour.</string>
     <string name="err_uri_not_local">Only folders on the phone storage or the SD card are supported.</string>
+
+    <!-- v1.5.0: in-app graphical folder picker (StorageBrowserSheet) -->
+    <string name="browser_title">Select folder</string>
+    <string name="browser_use_this_folder">Use this folder</string>
+    <string name="browser_new_folder">New folder</string>
+    <string name="browser_open_system">Open with the system file manager</string>
+    <string name="browser_no_subfolders">No subfolders here</string>
+    <string name="browser_locked">Android/data and Android/obb are locked at the OS level on Android 11+ for every app — they only open with root/Shizuku.</string>
+    <string name="browser_unreadable">This folder cannot be read.</string>
+    <string name="browser_items">{n} items</string>
+    <string name="browser_free_of">{free} free of {total}</string>
+    <string name="browser_up">Up one level</string>
+    <string name="vol_internal">Internal storage</string>
+    <string name="vol_sd">SD card</string>
+    <string name="vol_usb">USB drive</string>
+    <string name="err_new_folder">Could not create the folder.</string>
 </resources>

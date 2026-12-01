@@ -283,4 +283,20 @@
     <string name="setup_include_subfolders">شامل فایل‌های زیرپوشه‌ها</string>
     <string name="setup_pick_hint_root">اگر در پیکر سیستم دکمهٔ «استفاده از این پوشه» برای ریشهٔ حافظه غیرفعال بود، یکی از زیرپوشه‌ها را انتخاب کنید — رفتار استاندارد خود اندروید ۱۱ به بالاست.</string>
     <string name="err_uri_not_local">فقط پوشه‌های حافظهٔ گوشی یا کارت SD پشتیبانی می‌شوند.</string>
+
+    <!-- v1.5.0: انتخابگر پوشهٔ گرافیکی درون‌برنامه‌ای (StorageBrowserSheet) -->
+    <string name="browser_title">انتخاب پوشه</string>
+    <string name="browser_use_this_folder">استفاده از این پوشه</string>
+    <string name="browser_new_folder">پوشه جدید</string>
+    <string name="browser_open_system">باز کردن با فایل‌منیجر سیستم</string>
+    <string name="browser_no_subfolders">زیرپوشه‌ای اینجا نیست</string>
+    <string name="browser_locked">پوشه‌های Android/data و Android/obb در اندروید ۱۱ به بعد در سطح سیستم‌عامل برای همهٔ برنامه‌ها قفل‌اند و فقط با Root/Shizuku باز می‌شوند.</string>
+    <string name="browser_unreadable">خواندن این پوشه ممکن نیست.</string>
+    <string name="browser_items">{n} مورد</string>
+    <string name="browser_free_of">{free} آزاد از {total}</string>
+    <string name="browser_up">یک سطح بالاتر</string>
+    <string name="vol_internal">حافظه داخلی</string>
+    <string name="vol_sd">کارت SD</string>
+    <string name="vol_usb">فلش USB</string>
+    <string name="err_new_folder">ساخت پوشه ممکن نشد.</string>
 </resources>
