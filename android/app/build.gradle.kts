@@ -141,8 +141,8 @@ val vazirTag = "v33.003"
 // build instead of shipping a broken font.
 val vazirSha256 = mapOf(
     "vazirmatn_regular.ttf" to "b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56",
-    "vazirmatn_medium.ttf" to "b986623e4ddef10755e04be39f7cbb5d97627b8f5f5c0f9985e894069f3a56",
-    "vazirmatn_bold.ttf" to "b69fd4c680b8f3f225feabcc655a2c585d97627b8f5f5c0f9985e894069f3a56",
+    "vazirmatn_medium.ttf" to "b986623e4ddef10755e04be39f8ea7bcb1dc08bfe8dd0aa6af395736f256ad4a",
+    "vazirmatn_bold.ttf" to "f635fdbea28f265de395ba83b4b1570dcf2f58d13c65469e61903b1c2d2ae723",
 )
 
 // v1.4.1: register BOTH custom tasks FIRST and keep typed TaskProvider
