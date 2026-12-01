@@ -856,6 +856,19 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         applyCategoryFolderPath(resolved.path)
     }
 
+    /**
+     * v1.5.0: SOURCE pick from the in-app StorageBrowserSheet — the sheet
+     * works on real paths (MANAGE_EXTERNAL_STORAGE), so there is no SAF
+     * Uri to resolve; validation lives in applySourceFolderPath.
+     */
+    fun applySourcePickedPath(path: String) = applySourceFolderPath(path)
+
+    /**
+     * v1.5.0: CATEGORY pick from the in-app StorageBrowserSheet — the
+     * path lands back in the still-open category dialog.
+     */
+    fun applyCategoryPickedPath(path: String) = applyCategoryFolderPath(path)
+
     /** Initial location hint for the system picker (best effort). */
     fun sourceTreeUriHint(): Uri? = TreeUriResolver.initialUriHint(
         _state.value.candidateFolder.ifEmpty { _state.value.lastBrowseDir },
