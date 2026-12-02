@@ -49,8 +49,8 @@ class CategoryController(
 ) {
 
     // One-shot: ignore hold/repeat and a second press while enqueueing.
-    private var lastMoveRequestAt = 0.0
-    private var lastKeyShortcutAt = 0.0
+    private var lastMoveRequestAt = Double.NEGATIVE_INFINITY
+    private var lastKeyShortcutAt = Double.NEGATIVE_INFINITY
     private var moveEnqueuePending = false
 
     // ---------------- category dialog (main.py L2632-2783) ----------------

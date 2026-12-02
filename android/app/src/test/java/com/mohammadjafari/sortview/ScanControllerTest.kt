@@ -242,7 +242,11 @@ class ScanControllerTest {
         // The "cleared" status flash is immediately superseded by the
         // follow-up rescan's Ready (desktop parity) — assert the EFFECTS:
         // the junk file is gone and the rescan re-landed the row.
-        await { !File(thumbsDir, "junk.bin").exists() && !state.value.scanning }
+        await {
+            !File(thumbsDir, "junk.bin").exists() &&
+                !state.value.scanning &&
+                state.value.status?.parts?.first()?.res == R.string.msg_ready
+        }
         assertFalse(state.value.confirmClearThumbs)
         assertEquals(listOf("a.txt"), state.value.files.map { it.name })
         assertEquals(R.string.msg_ready, state.value.status?.parts?.first()?.res)

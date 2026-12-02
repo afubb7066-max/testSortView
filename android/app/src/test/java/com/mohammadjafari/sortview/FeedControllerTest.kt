@@ -71,10 +71,25 @@ class FeedControllerTest {
         }
     }
 
-    /** In-memory android_prefs.json with a save log. */
+    /** Thread-safe in-memory android_prefs.json with a save log. */
     private class FakePrefs {
-        var current = FeedPrefs()
-        val saves = mutableListOf<FeedPrefs>()
+        private val lock = Any()
+        private var _current = FeedPrefs()
+        private val _saves = mutableListOf<FeedPrefs>()
+
+        var current: FeedPrefs
+            get() = synchronized(lock) { _current }
+            set(value) = synchronized(lock) { _current = value }
+
+        val saveCount: Int
+            get() = synchronized(lock) { _saves.size }
+
+        fun lastSave(): FeedPrefs = synchronized(lock) { _saves.last() }
+
+        fun recordSave(p: FeedPrefs) = synchronized(lock) {
+            _current = p
+            _saves.add(p)
+        }
     }
 
     private fun feed(state: MutableStateFlow<SortUiState>, engine: RecordingEngine, prefs: FakePrefs): FeedController {
@@ -91,10 +106,7 @@ class FeedControllerTest {
             scope = CoroutineScope(Dispatchers.Unconfined + Job()),
             state = state,
             loadPrefs = { prefs.current },
-            savePrefs = {
-                prefs.current = it
-                prefs.saves.add(it)
-            },
+            savePrefs = { prefs.recordSave(it) },
             config = RecordingConfig(),
             undo = undo,
             mainDispatcher = Dispatchers.Unconfined,
@@ -117,7 +129,7 @@ class FeedControllerTest {
         val prefs = FakePrefs()
         val feed = feed(state, RecordingEngine(), prefs)
         for (i in 1..6) feed.toggleQuickCategory("/cat/$i")
-        assertEquals((1..6).map { "/cat/$it" }, prefs.current.quickCategories)
+        assertEquals((1..6).map { "/cat/$it" }, feed.feedPrefs.value.quickCategories)
         // The 7th pin pushes the OLDEST off (tap order kept); the flow
         // publishes synchronously.
         feed.toggleQuickCategory("/cat/7")
@@ -126,7 +138,7 @@ class FeedControllerTest {
         // synchronously; the file save rides IO).
         feed.toggleQuickCategory("/cat/4")
         assertEquals(listOf("/cat/2", "/cat/3", "/cat/5", "/cat/6", "/cat/7"), feed.feedPrefs.value.quickCategories)
-        await { prefs.saves.size == 8 }
+        await { prefs.saveCount == 8 }
     }
 
     @Test
@@ -143,7 +155,7 @@ class FeedControllerTest {
         feed.setShowQuickDock(false)
         feed.setSwipeGuideSeen()
         // The flow publishes synchronously; the "file" save rides IO.
-        await { prefs.saves.size == 8 }
+        await { prefs.saveCount == 8 }
         val p = feed.feedPrefs.value
         assertEquals("/x/movies", p.swipeLeftPath)
         assertNull(p.swipeRightPath)
@@ -192,7 +204,7 @@ class FeedControllerTest {
         val feed = feed(state, RecordingEngine(), prefs)
         prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
         feed.sendPathToCategory(f.path, "/x/movies")
-        await { prefs.current.categoryUsage["/x/movies"] == 1 }
+        await { prefs.current.categoryUsage["/x/movies"] == 1 && state.value.feedSentTotal == 1 }
         assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
         assertEquals(1, state.value.feedSentTotal)
     }
@@ -206,7 +218,7 @@ class FeedControllerTest {
         prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
         feed.setAppLanguage("fa")
         await { feed.feedPrefs.value.language == "fa" }
-        assertEquals("fa", prefs.saves.last().language)
+        assertEquals("fa", prefs.lastSave().language)
         assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
     }
 
@@ -222,10 +234,10 @@ class FeedControllerTest {
         // The file write happened BEFORE the publish (the v1.3.0 race fix):
         // the fake records every save, and the last save already carried
         // the new value when the flow published it.
-        assertEquals("fa", prefs.saves.last().language)
+        assertEquals("fa", prefs.lastSave().language)
         feed.setAppLanguage("de") // unknown → explicit "system"
         await { feed.feedPrefs.value.language == "system" }
-        assertEquals("system", prefs.saves.last().language)
+        assertEquals("system", prefs.lastSave().language)
     }
 
     // ---------------- quick add ----------------
@@ -251,7 +263,7 @@ class FeedControllerTest {
             scope = CoroutineScope(Dispatchers.Unconfined + Job()),
             state = state,
             loadPrefs = { prefs.current },
-            savePrefs = { prefs.current = it; prefs.saves.add(it) },
+            savePrefs = { prefs.recordSave(it) },
             config = config,
             undo = undo,
             mainDispatcher = Dispatchers.Unconfined,
@@ -286,7 +298,7 @@ class FeedControllerTest {
         val engine = RecordingEngine()
         val feed = feed(state, engine, prefs)
         feed.sendPathToCategory(f.path, "/x/movies")
-        await { prefs.current.categoryUsage["/x/movies"] == 1 }
+        await { prefs.current.categoryUsage["/x/movies"] == 1 && state.value.feedSentTotal == 1 }
         assertEquals(1, state.value.feedSentTotal)
         await { engine.enqueued == listOf(f.path to "/x/movies") }
         assertEquals(1, state.value.feedUndoDepth)
@@ -364,6 +376,7 @@ class FeedControllerTest {
         assertFalse(old.exists()) // the previous picture file is deleted
         assertTrue(newF.exists())
         feed.clearCategoryAvatar("/x/cat")
+        await { !prefs.current.categoryAvatars.containsKey("/x/cat") && !newF.exists() }
         assertFalse(prefs.current.categoryAvatars.containsKey("/x/cat"))
         assertFalse(newF.exists())
     }
