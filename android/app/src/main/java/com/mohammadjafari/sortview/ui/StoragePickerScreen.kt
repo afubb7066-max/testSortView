@@ -238,6 +238,17 @@ internal fun StoragePickerScreen(
                 addAction(Intent.ACTION_MEDIA_MOUNTED)
                 addAction(Intent.ACTION_MEDIA_UNMOUNTED)
                 addAction(Intent.ACTION_MEDIA_EJECT)
+                // v1.5.1 review fix (the API 26–29 watcher never fired):
+                // these protected broadcasts carry file:// data URIs, and an
+                // IntentFilter with actions but NO data scheme can never
+                // match a data-bearing broadcast (IntentFilter.match fails
+                // on the scheme step) — on Android 8–10 the storages
+                // dashboard sat silent through every SD-card / USB-OTG
+                // mount-unmount, only the manual refresh button worked.
+                // addDataScheme("file") is the canonical pairing for these
+                // broadcasts. The API 30+ path above needs no intent
+                // matching (StorageVolumeCallback) and is untouched.
+                addDataScheme("file")
             }
             try {
                 androidx.core.content.ContextCompat.registerReceiver(
