@@ -1,6 +1,9 @@
 package com.mohammadjafari.sortview.ui.controller
 
 import android.graphics.Bitmap
+import android.net.Uri
+import com.mohammadjafari.sortview.data.Category
+import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.ThumbnailEngine
 import com.mohammadjafari.sortview.ui.SortFile
@@ -60,6 +63,14 @@ interface TransferPort {
     fun isIdle(): Boolean
 }
 
+/** Adapter over the real [com.mohammadjafari.sortview.fs.TransferEngine] (facade wiring). */
+class TransferEnginePort(private val engine: com.mohammadjafari.sortview.fs.TransferEngine) : TransferPort {
+    override val events: Flow<TransferEvent> = engine.events
+    override fun enqueue(src: String, dst: String): Boolean = engine.enqueue(src, dst)
+    override fun cancelAll(): Int = engine.cancelAll()
+    override fun isIdle(): Boolean = engine.isIdle()
+}
+
 /** The config.json writer (implemented by AppSettings). */
 interface ConfigPort {
     fun saveConfig()
@@ -83,4 +94,26 @@ class ThumbEnginePort(private val engine: ThumbnailEngine) : ThumbPort {
     override fun invalidate() = engine.invalidate()
     override suspend fun thumbnailFor(path: String, ext: String, reqPx: Int): Bitmap? =
         engine.thumbnailFor(path, ext, reqPx)
+}
+
+/**
+ * The category-set store surface (filesDir/category_sets + the SAF
+ * import/export). The real store is Context-bound, so the JVM tests
+ * inject a fake through this port.
+ */
+interface CategorySetsPort {
+    fun save(name: String, categories: List<Category>): File
+    fun list(): List<String>
+    fun read(fileName: String): List<Category>
+    fun exportTo(uri: Uri, categories: List<Category>)
+    fun importFrom(uri: Uri): List<Category>
+}
+
+/** Adapter over the real [CategorySets] (facade wiring). */
+class CategorySetsStore(private val sets: CategorySets) : CategorySetsPort {
+    override fun save(name: String, categories: List<Category>): File = sets.save(name, categories)
+    override fun list(): List<String> = sets.list()
+    override fun read(fileName: String): List<Category> = sets.read(fileName)
+    override fun exportTo(uri: Uri, categories: List<Category>) = sets.exportTo(uri, categories)
+    override fun importFrom(uri: Uri): List<Category> = sets.importFrom(uri)
 }
