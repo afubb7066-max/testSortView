@@ -91,7 +91,24 @@ class FeedController(
 
     private fun saveFeedPrefs(p: FeedPrefs) {
         _feedPrefs.value = p
-        scope.launch(Dispatchers.IO) { savePrefs(p) }
+        scope.launch(Dispatchers.IO) { persistPrefs(p) }
+    }
+
+    /**
+     * v1.6.0 part 0 — fix of the v1.5.1 «پوشه‌های اخیر» bug: the whole
+     * save is a fresh-read MERGE, not a whole-file write of [p].
+     * android_prefs.json has exactly two writers: this controller
+     * (everything except the recents ring) and ui/PickerSupport
+     * (recentPickerPaths — the safe co-writer). The in-memory [_feedPrefs]
+     * was loaded ONCE at construction, so writing [p] back verbatim would
+     * silently ERASE every recents entry the picker saved since then —
+     * the recents ring was visibly wiped by the FIRST feed send, whose
+     * bumpCategoryUsage save carried the stale snapshot. Every save
+     * therefore re-reads the CURRENT file and keeps the co-written field;
+     * only the FeedController-owned fields ride on [p].
+     */
+    private fun persistPrefs(p: FeedPrefs) {
+        savePrefs(p.copy(recentPickerPaths = loadPrefs().recentPickerPaths))
     }
 
     /** Feed sound switch (v1.2.0): false mutes videos and audio. */
@@ -136,7 +153,10 @@ class FeedController(
         if (current.language == v) return
         scope.launch {
             val p = current.copy(language = v)
-            withContext(Dispatchers.IO) { savePrefs(p) }
+            // persistPrefs (not raw savePrefs): the language save writes
+            // the whole file too and must keep the co-written recents
+            // ring exactly like every other save (v1.6.0 part 0).
+            withContext(Dispatchers.IO) { persistPrefs(p) }
             _feedPrefs.value = p // publish last: recreate must read fresh
         }
     }

@@ -155,6 +155,61 @@ class FeedControllerTest {
         assertTrue(p.swipeGuideSeen)
     }
 
+    // ---------------- co-writer safety (v1.6.0 part 0) ----------------
+
+    /**
+     * v1.5.1 «پوشه‌های اخیر» bug: android_prefs.json is co-written —
+     * ui/PickerSupport saves recentPickerPaths from the picker while the
+     * controller holds everything else. A controller whose save wrote its
+     * stale in-memory snapshot WHOLE-FILE erased the recents ring the
+     * picker recorded after construction — visibly: the first feed send
+     * (bumpCategoryUsage) wiped the ring. Every save must re-read the
+     * current "file" and keep the co-written field.
+     */
+    @Test
+    fun feedSaves_keepRecentsACoWriterRecordedAfterConstruction() {
+        val state = MutableStateFlow(SortUiState())
+        val prefs = FakePrefs()
+        val feed = feed(state, RecordingEngine(), prefs)
+        // The picker's co-writer records a pick AFTER the controller was
+        // constructed — only the "file" (prefs.current) knows about it.
+        prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
+        feed.setFeedSoundOn(false)
+        await { !prefs.current.soundOn }
+        // The recents ring survives the controller save; the owned field
+        // still carries the new value.
+        assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
+        assertFalse(prefs.current.soundOn)
+    }
+
+    /** The reported bug verbatim: the FIRST feed send wiped the recents. */
+    @Test
+    fun firstFeedSend_doesNotWipeTheRecentsRing() {
+        val src = tmp.newFolder("recents-src")
+        val f = File(src, "a.mp4"); f.writeText("v")
+        val state = MutableStateFlow(SortUiState())
+        val prefs = FakePrefs()
+        val feed = feed(state, RecordingEngine(), prefs)
+        prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
+        feed.sendPathToCategory(f.path, "/x/movies")
+        await { prefs.current.categoryUsage["/x/movies"] == 1 }
+        assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
+        assertEquals(1, state.value.feedSentTotal)
+    }
+
+    /** The language save bypasses saveFeedPrefs — it must merge too. */
+    @Test
+    fun setAppLanguage_saveKeepsTheRecentsRing() {
+        val state = MutableStateFlow(SortUiState())
+        val prefs = FakePrefs()
+        val feed = feed(state, RecordingEngine(), prefs)
+        prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
+        feed.setAppLanguage("fa")
+        await { feed.feedPrefs.value.language == "fa" }
+        assertEquals("fa", prefs.saves.last().language)
+        assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
+    }
+
     // ---------------- language override ----------------
 
     @Test
