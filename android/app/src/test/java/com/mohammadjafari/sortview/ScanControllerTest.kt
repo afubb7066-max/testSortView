@@ -1,0 +1,254 @@
+package com.mohammadjafari.sortview
+
+import android.graphics.Bitmap
+import com.mohammadjafari.sortview.scan.ScanCache
+import com.mohammadjafari.sortview.ui.SortUiState
+import com.mohammadjafari.sortview.ui.controller.ScanController
+import com.mohammadjafari.sortview.ui.controller.ThumbPort
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * v1.5.3 refactor part 2 JVM tests for [ScanController] — the real
+ * [FolderScanner] and [ScanCache] against real temporary directories (no
+ * mocks for the file system; only the Context-bound thumbnail engine is
+ * faked). Covers: the full rescan contract (sorted rows, found count,
+ * Ready status), the extension filter, the subfolder switch, the Type
+ * sort mode, the v1.5.2 cache-first open (fresh / stale / miss), the
+ * ON_RESUME silent rescan, the statusAfterRescan hand-off and the
+ * thumbnail cache wipe.
+ */
+class ScanControllerTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    /** The real engine is Context-bound; scan logic never decodes here. */
+    private class NoThumbs : ThumbPort {
+        override fun invalidate() {}
+        override suspend fun thumbnailFor(path: String, ext: String, reqPx: Int): Bitmap? = null
+    }
+
+    private fun newState(root: File, tweak: SortUiState = SortUiState()): MutableStateFlow<SortUiState> =
+        MutableStateFlow(tweak.copy(candidateFolder = root.path))
+
+    private fun newController(
+        root: File,
+        state: MutableStateFlow<SortUiState>,
+    ): ScanController = ScanController(
+        scope = CoroutineScope(Dispatchers.IO),
+        state = state,
+        scanCache = ScanCache(uniqueDir("cache")),
+        thumbs = NoThumbs(),
+        thumbsDir = uniqueDir("thumbs"),
+        undoActive = { false },
+        mainDispatcher = Dispatchers.Unconfined,
+    )
+
+    private fun uniqueDir(prefix: String): File =
+        File(tmp.root, "$prefix-${System.nanoTime()}").apply { mkdirs() }
+
+    private fun await(timeoutMs: Long = 5_000, cond: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!cond()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("condition not met in time")
+            Thread.sleep(20)
+        }
+    }
+
+    private fun rootWith(vararg names: String): File {
+        val root = tmp.newFolder("root-${System.nanoTime()}")
+        for (n in names) File(root, n).writeText("x")
+        return root
+    }
+
+    // ---------------- full rescan ----------------
+
+    @Test
+    fun scanFolder_sortsByNameAndReportsReady() {
+        val root = rootWith("b.jpg", "a.txt", "c10.png", "c9.png")
+        val state = newState(root)
+        val scan = newController(root, state)
+        scan.scanFolder()
+        // Ready is written one update AFTER the rows land — awaiting the
+        // status makes the test race-free (and proves the scan finished).
+        await { state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        assertEquals(listOf("a.txt", "b.jpg", "c9.png", "c10.png"), state.value.files.map { it.name })
+    }
+
+    @Test
+    fun scanFolder_typeModeSortsSuffixFirst() {
+        val root = rootWith("b.jpg", "a.txt")
+        val state = newState(root, SortUiState(sortByName = false))
+        val scan = newController(root, state)
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.files.isNotEmpty() }
+        // ".jpg" < ".txt" alphabetically — the suffix compares FIRST.
+        assertEquals(listOf("b.jpg", "a.txt"), state.value.files.map { it.name })
+    }
+
+    @Test
+    fun scanFolder_extensionFilterKeepsOnlyMatching() {
+        val root = rootWith("b.jpg", "a.txt", "c.jpg")
+        val state = newState(root, SortUiState(filterText = ".jpg"))
+        val scan = newController(root, state)
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.files.isNotEmpty() }
+        assertEquals(listOf("b.jpg", "c.jpg"), state.value.files.map { it.name })
+    }
+
+    @Test
+    fun scanFolder_includeSubfoldersWalksDeeper() {
+        val root = tmp.newFolder("root-sub-${System.nanoTime()}")
+        File(root, "a.txt").writeText("x")
+        val sub = File(root, "sub").apply { mkdirs() }
+        File(sub, "b.txt").writeText("y")
+        val flat = newState(root, SortUiState(includeSubfolders = false))
+        val scanFlat = newController(root, flat)
+        scanFlat.scanFolder()
+        await { !flat.value.scanning && flat.value.files.isNotEmpty() }
+        assertEquals(listOf("a.txt"), flat.value.files.map { it.name })
+        val deep = newState(root, SortUiState(includeSubfolders = true))
+        val scanDeep = newController(root, deep)
+        scanDeep.scanFolder()
+        await { !deep.value.scanning && deep.value.files.size == 2 }
+        assertEquals(listOf("a.txt", "b.txt"), deep.value.files.map { it.name })
+    }
+
+    // ---------------- v1.5.2 cache-first open ----------------
+
+    @Test
+    fun openFolderWithCache_freshListing_showsCacheStatusWithoutRescan() {
+        val root = rootWith("a.txt", "b.jpg")
+        val state = newState(root)
+        val scan = newController(root, state)
+        scan.scanFolder()
+        // Ready is written AFTER the disk cache entry lands — waiting for it
+        // removes the write/cache race from the test.
+        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        // Nothing changed on disk — the cached listing is fresh: the open
+        // reports the cache status and NEVER flips scanning back on.
+        scan.openFolderWithCache(root.path)
+        await { state.value.status?.parts?.first()?.res == R.string.status_scan_ready_cache }
+        assertEquals(listOf("a.txt", "b.jpg"), state.value.files.map { it.name })
+        assertFalse(state.value.scanning)
+    }
+
+    @Test
+    fun openFolderWithCache_staleListing_settlesWithSilentRescan() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val scan = newController(root, state)
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        File(root, "late.jpg").writeText("x")
+        scan.openFolderWithCache(root.path)
+        // The cached (stale) listing appears immediately, then one silent
+        // rescan replaces it — the new file shows up without a scan flag.
+        await { state.value.files.map { it.name } == listOf("a.txt", "late.jpg") }
+        assertFalse(state.value.scanning)
+        assertEquals(R.string.status_scan_ready_stats, state.value.status?.parts?.first()?.res)
+    }
+
+    @Test
+    fun openFolderWithCache_noCache_fallsBackToFullScan() {
+        val root = rootWith("a.txt", "b.txt")
+        val state = newState(root)
+        val scan = newController(root, state) // fresh empty cache dir, no entry
+        scan.openFolderWithCache(root.path)
+        await { state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        assertEquals(2, state.value.files.size)
+    }
+
+    // ---------------- ON_RESUME silent rescan ----------------
+
+    @Test
+    fun refreshIfFolderChanged_rescansAfterExternalChange() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val scan = newController(root, state)
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        File(root, "new.bin").writeText("x")
+        scan.refreshIfFolderChanged()
+        await { state.value.files.map { it.name } == listOf("a.txt", "new.bin") }
+    }
+
+    @Test
+    fun refreshIfFolderChanged_skippedWhileUndoActive() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val scan = ScanController(
+            scope = CoroutineScope(Dispatchers.IO),
+            state = state,
+            scanCache = ScanCache(uniqueDir("cache-undo")),
+            thumbs = NoThumbs(),
+            thumbsDir = uniqueDir("thumbs-undo"),
+            undoActive = { true },
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        File(root, "new.bin").writeText("x")
+        scan.refreshIfFolderChanged()
+        Thread.sleep(300) // the guarded check must NOT schedule a rescan
+        assertEquals(listOf("a.txt"), state.value.files.map { it.name })
+    }
+
+    // ---------------- statusAfterRescan hand-off ----------------
+
+    @Test
+    fun scanFolder_consumesTheStatusLeftForTheNextRescan() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val scan = newController(root, state)
+        val after = com.mohammadjafari.sortview.ui.statusOf(R.string.msg_undone_back_n, "n" to 3)
+        scan.statusAfterRescan = after
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.status == after }
+        assertEquals(after, state.value.status)
+        assertNull(scan.statusAfterRescan)
+    }
+
+    // ---------------- thumbnail cache wipe ----------------
+
+    @Test
+    fun clearThumbnailCache_wipesTheDiskLevelAndRescans() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val thumbsDir = uniqueDir("thumbs-wipe")
+        val scan = ScanController(
+            scope = CoroutineScope(Dispatchers.IO),
+            state = state,
+            scanCache = ScanCache(uniqueDir("cache-wipe")),
+            thumbs = NoThumbs(),
+            thumbsDir = thumbsDir,
+            undoActive = { false },
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+        scan.scanFolder()
+        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        File(thumbsDir, "junk.bin").writeText("0123456789")
+        scan.clearThumbnailCache()
+        // The "cleared" status flash is immediately superseded by the
+        // follow-up rescan's Ready (desktop parity) — assert the EFFECTS:
+        // the junk file is gone and the rescan re-landed the row.
+        await {
+            !File(thumbsDir, "junk.bin").exists() &&
+                !state.value.scanning &&
+                state.value.status?.parts?.first()?.res == R.string.msg_ready
+        }
+        assertFalse(state.value.confirmClearThumbs)
+        assertEquals(listOf("a.txt"), state.value.files.map { it.name })
+        assertEquals(R.string.msg_ready, state.value.status?.parts?.first()?.res)
+    }
+}

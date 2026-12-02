@@ -2,6 +2,12 @@
 android/.gradle/
 android/build/
 android/app/build/
+android/buildSrc/.gradle/
+android/buildSrc/build/
+
+# --- Build-time fetched/generated assets (downloadVazirmatn / generateLauncherPngs) ---
+android/app/src/main/res/font/*.ttf
+android/app/src/main/res/mipmap-*/ic_launcher.png
 android/local.properties
 android/.idea/
 android/captures/

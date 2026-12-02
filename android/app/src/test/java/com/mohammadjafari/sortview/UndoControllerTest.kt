@@ -1,0 +1,186 @@
+package com.mohammadjafari.sortview
+
+import com.mohammadjafari.sortview.fs.TransferEvent
+import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.ui.SortFile
+import com.mohammadjafari.sortview.ui.SortUiState
+import com.mohammadjafari.sortview.ui.StatusMessage
+import com.mohammadjafari.sortview.ui.controller.ScanPort
+import com.mohammadjafari.sortview.ui.controller.TransferPort
+import com.mohammadjafari.sortview.ui.controller.UndoController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/**
+ * v1.5.3 refactor part 3 JVM tests for [UndoController] — the whole
+ * transfer/undo pipeline driven against real temporary directories: the
+ * fake engine records enqueues (the test itself performs the move, like
+ * the real worker would) and then emits the real [TransferEvent]s, so the
+ * batch open → expect → record → seal → undo → restore round runs exactly
+ * as it does on the device. Only the Context touch points (MediaStore
+ * refresh, foreground service start) are lambdas wired to no-ops.
+ */
+class UndoControllerTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    /** Records enqueues; [finish] emits the real engine outcome event. */
+    private class FakeEngine : TransferPort {
+        override val events: Flow<TransferEvent> = MutableSharedFlow(extraBufferCapacity = 8)
+        private val bus = events as MutableSharedFlow<TransferEvent>
+        val enqueued = mutableListOf<Pair<String, String>>()
+        var cancelled = 0
+        override fun enqueue(src: String, dst: String): Boolean {
+            enqueued.add(src to dst)
+            return true
+        }
+        override fun cancelAll(): Int {
+            val n = enqueued.size
+            enqueued.clear()
+            cancelled = n
+            return n
+        }
+        override fun isIdle(): Boolean = true
+        fun finish(src: String, newPath: String) {
+            assertTrue(bus.tryEmit(TransferEvent.Finished(src, newPath)))
+        }
+    }
+
+    /** Records the scan-side calls the pipeline makes. */
+    private class FakeScan : ScanPort {
+        var fingerprintUpdates = 0
+        override var statusAfterRescan: StatusMessage? = null
+        override fun scanFolder() {}
+        override fun openFolderWithCache(path: String) {}
+        override fun updateFolderFingerprint() {
+            fingerprintUpdates++
+        }
+        override fun fileToSortFile(file: File): SortFile {
+            val suffix = com.mohammadjafari.sortview.fs.Paths.splitName(file.name).second
+            return SortFile(file.absolutePath, file.name, groupForExtension(suffix.drop(1)))
+        }
+    }
+
+    private fun controller(state: MutableStateFlow<SortUiState>, engine: FakeEngine, scan: FakeScan): UndoController =
+        UndoController(
+            scope = CoroutineScope(Dispatchers.Unconfined + Job()),
+            state = state,
+            transfer = engine,
+            scan = scan,
+            scanMediaPaths = { },
+            startTransferService = { },
+            mainDispatcher = Dispatchers.Unconfined,
+        ).also { it.attach() }
+
+    private fun await(timeoutMs: Long = 5_000, cond: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (!cond()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("condition not met in time")
+            Thread.sleep(20)
+        }
+    }
+
+    // ---------------- enqueue ----------------
+
+    @Test
+    fun enqueueMove_skipsSameFolderPairsAndSealsTheEmptyBatch() {
+        val src = tmp.newFolder("src")
+        val f = File(src, "a.txt"); f.writeText("x")
+        val state = MutableStateFlow(SortUiState(candidateFolder = src.path))
+        val engine = FakeEngine(); val scan = FakeScan()
+        val undo = controller(state, engine, scan)
+        undo.doEnqueue(listOf(f.path), src.path)
+        assertTrue(engine.enqueued.isEmpty())
+        assertEquals(R.string.msg_no_new_files_queued, state.value.status?.parts?.first()?.res)
+        assertFalse(undo.canUndoNow) // the v1.2.0 empty-batch seal
+    }
+
+    @Test
+    fun enqueueMove_queuesTheMoveAndReportsIt() {
+        val src = tmp.newFolder("src2"); val dst = tmp.newFolder("dst2")
+        val f = File(src, "a.txt"); f.writeText("x")
+        val state = MutableStateFlow(SortUiState(candidateFolder = src.path))
+        val engine = FakeEngine(); val scan = FakeScan()
+        val undo = controller(state, engine, scan)
+        undo.doEnqueue(listOf(f.path), dst.path)
+        assertEquals(listOf(f.path to dst.path), engine.enqueued)
+        assertEquals(R.string.msg_queued_n, state.value.status?.parts?.first()?.res)
+        // The batch is open with done < expected — Undo must stay locked
+        // until the file reports back (the v1.1.0 device bug contract).
+        assertFalse(undo.canUndoNow)
+    }
+
+    // ---------------- full round: enqueue → Finished → undo ----------------
+
+    @Test
+    fun fullRound_finishedEventBooksTheRoundAndUndoRestoresTheFile() {
+        val src = tmp.newFolder("src3"); val dst = tmp.newFolder("dst3")
+        val f = File(src, "a.txt"); f.writeText("payload")
+        val state = MutableStateFlow(
+            SortUiState(candidateFolder = src.path),
+        )
+        state.value = state.value.copy(files = listOf(SortFile(f.path, f.name, groupForExtension("txt"))))
+        val engine = FakeEngine(); val scan = FakeScan()
+        val undo = controller(state, engine, scan)
+        undo.doEnqueue(listOf(f.path), dst.path)
+        // The worker (faked here) performs the move, then the engine
+        // publishes the real Finished event:
+        val moved = File(dst, "a.txt")
+        assertTrue(f.renameTo(moved))
+        engine.finish(f.path, moved.path)
+        await { state.value.done == 1 && undo.canUndoNow }
+        assertTrue(state.value.files.isEmpty())
+        assertTrue(scan.fingerprintUpdates >= 1)
+        // Undo: the restored file lands back in the source list via
+        // FeedRestoreMerger, the move is physically reversed.
+        undo.undoLastMove()
+        await { state.value.files.map { it.name } == listOf("a.txt") }
+        assertTrue(File(src, "a.txt").isFile)
+        assertFalse(moved.exists())
+        assertEquals(R.string.msg_undone_back_n, state.value.status?.parts?.first()?.res)
+    }
+
+    @Test
+    fun undoLastMove_emptyStack_reportsNothingToUndo() {
+        val state = MutableStateFlow(SortUiState())
+        val undo = controller(state, FakeEngine(), FakeScan())
+        undo.undoLastMove()
+        assertEquals(R.string.msg_nothing_to_undo, state.value.status?.parts?.first()?.res)
+        assertFalse(state.value.canUndo)
+    }
+
+    @Test
+    fun runUndoBatch_gonePairReportsNoLongerInCategory() {
+        val state = MutableStateFlow(SortUiState())
+        val undo = controller(state, FakeEngine(), FakeScan())
+        undo.runUndoBatch(listOf("/nowhere/a.txt" to "/nowhere/dst/a.txt"))
+        await { state.value.status?.parts?.first()?.res == R.string.msg_nothing_no_longer_in_category }
+        assertFalse(undo.isActive)
+    }
+
+    // ---------------- cancel ----------------
+
+    @Test
+    fun cancelTransfers_adjustsDroppedAndReports() {
+        val state = MutableStateFlow(SortUiState())
+        val engine = FakeEngine(); val scan = FakeScan()
+        val undo = controller(state, engine, scan)
+        engine.enqueued.add("x" to "y"); engine.enqueued.add("p" to "q")
+        undo.cancelTransfers()
+        assertEquals(2, engine.cancelled)
+        assertEquals(R.string.msg_cancellation_requested, state.value.status?.parts?.first()?.res)
+        assertFalse(state.value.canUndo)
+    }
+}

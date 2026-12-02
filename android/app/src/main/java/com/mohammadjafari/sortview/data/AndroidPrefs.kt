@@ -87,31 +87,61 @@ class AndroidPrefs(app: Application) {
     private val file = File(app.filesDir, "android_prefs.json")
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun load(): FeedPrefs = try {
-        if (file.isFile) {
-            json.decodeFromString(FeedPrefs.serializer(), file.readText())
-        } else {
+    fun load(): FeedPrefs = synchronized(ioLock) {
+        try {
+            if (file.isFile) {
+                json.decodeFromString(FeedPrefs.serializer(), file.readText())
+            } else {
+                FeedPrefs()
+            }
+        } catch (_: Exception) {
+            // Corrupt file -> defaults; the next save rewrites it cleanly.
             FeedPrefs()
         }
-    } catch (_: Exception) {
-        // Corrupt file -> defaults; the next save rewrites it cleanly.
-        FeedPrefs()
     }
 
     fun save(prefs: FeedPrefs) {
-        try {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(FeedPrefs.serializer(), prefs))
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
+        synchronized(ioLock) {
+            try {
+                val tmp = File(file.parentFile, file.name + ".tmp")
+                tmp.writeText(json.encodeToString(FeedPrefs.serializer(), prefs))
+                if (!tmp.renameTo(file)) {
+                    tmp.copyTo(file, overwrite = true)
+                    tmp.delete()
+                }
+            } catch (_: Exception) {
+                // Preferences are cosmetic — never let a disk error surface.
             }
-        } catch (_: Exception) {
-            // Preferences are cosmetic — never let a disk error surface.
         }
     }
 
     companion object {
+        /**
+         * v1.5.3 hardening: the ONE mutex every android_prefs.json read and
+         * write through [load] / [save] serializes on — companion-level on
+         * purpose: the facade and ui/PickerSupport each hold their OWN
+         * AndroidPrefs instance, so a per-instance lock would not stand
+         * between the two writers.
+         *
+         * Both writers (FeedController.persistPrefs and
+         * PickerSupport.rememberPickerPath, both on Dispatchers.IO) save
+         * through the SAME fixed tmp path — android_prefs.json.tmp. Two
+         * saves colliding in the same millisecond could interleave their
+         * writeText streams on that one file and race the rename: in the
+         * worst case android_prefs.json itself stays torn, the next load()
+         * falls back to defaults and every preference silently resets
+         * (language, dock pins, avatar map, recents ring). With the lock,
+         * the tmp+rename critical section belongs to exactly one writer at
+         * a time; the atomic rename keeps every concurrent reader
+         * (peekLanguage) on a complete old-or-new document.
+         *
+         * The writers' fresh-read MERGE (v1.5.3 part 7a) is the separate
+         * semantic guarantee the lock does not have to provide: the gap
+         * between a writer's load and save is a microseconds-wide window
+         * and both fire on distinct user actions.
+         */
+        private val ioLock = Any()
+
         /**
          * Pure decision table shared by [peekLanguage] and the JVM tests
          * (the file peek itself needs an Android Context):
