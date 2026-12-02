@@ -170,6 +170,8 @@
     <string name="msg_ready">Ready</string>
     <!-- v1.3.1: the self-diagnostic ready status (scan duration + count). -->
     <string name="status_scan_ready_stats">Ready \u2014 {n} files in {s}s</string>
+    <!-- v1.5.2: the listing was restored from the disk scan cache — no scan ran. -->
+    <string name="status_scan_ready_cache">Ready \u2014 {n} files (cache)</string>
     <string name="msg_scan_failed">Scan failed</string>
 
     <!-- moving files -->

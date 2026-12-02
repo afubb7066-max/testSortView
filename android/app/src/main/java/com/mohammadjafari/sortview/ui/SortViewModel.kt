@@ -28,6 +28,7 @@ import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.ThumbnailEngine
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.scan.FolderScanner
+import com.mohammadjafari.sortview.scan.ScanCache
 import com.mohammadjafari.sortview.scan.ScanError
 import com.mohammadjafari.sortview.scan.ScanException
 import com.mohammadjafari.sortview.transfer.TransferService
@@ -160,6 +161,13 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val thumbs = ThumbnailEngine(app)
     private val sets = CategorySets(app)
 
+    // v1.5.2: disk-backed cache of the last completed scan listing
+    // (cacheDir/scan) — the cold-start twin of the v1.3.1 RAM fingerprint.
+    // Killing the app no longer costs a full rescan: the listing is
+    // restored from disk and validated with one readdir per folder
+    // (ScanCache), never per file.
+    private val scanCache = ScanCache(File(app.cacheDir, "scan"))
+
     // v1.1.0: Android-only feed preferences (quick dock pins, swipe
     // targets) — they live in filesDir/android_prefs.json via [AndroidPrefs],
     // NEVER in config.json: the desktop normalize drops unknown keys
@@ -187,6 +195,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     @Volatile private var folderFingerprint: String? = null
     private var silentScanJob: Job? = null
     private var fingerprintJob: Job? = null
+    // v1.5.2: the 1.5 s debounced rewrite of the disk scan cache after
+    // in-app changes (finished transfers, undo restores).
+    private var cacheStampJob: Job? = null
 
     // v1.2.0: feed sends that are still inside their 200 ms settle delay.
     // The Snackbar Undo button must be able to CANCEL such a send instead
@@ -269,7 +280,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         }
         saveConfig()
         if (folder.isNotEmpty()) {
-            scanFolder()
+            // v1.5.2: the cold start tries the disk scan cache first — a
+            // fresh listing appears instantly with NO scan; a stale one
+            // still appears instantly and settles with one silent rescan;
+            // a miss falls through to the normal scan.
+            openFolderWithCache(folder)
         } else {
             _state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
         }
@@ -436,6 +451,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
                 // v1.3.1: capture the folder fingerprint now that the list
                 // matches disk — the ON_RESUME sync baseline.
                 folderFingerprint = Paths.topLevelFingerprint(File(folder))
+                // v1.5.2: persist the finished listing so the next cold
+                // start (or picker pick) can skip this exact scan.
+                saveScanCache(folder, files)
                 val after = statusAfterRescan
                 statusAfterRescan = null
                 _state.update {
@@ -480,6 +498,52 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         fingerprintJob = viewModelScope.launch(Dispatchers.IO) {
             folderFingerprint = Paths.topLevelFingerprint(File(_state.value.candidateFolder))
         }
+        // v1.5.2: the same in-app change invalidates the disk cache's name
+        // stamps — 1.5 s after the LAST change of a settling batch (a
+        // whole selection, an undo round, a feed send) the entry is
+        // rewritten with stamps read from the CURRENT disk state, so the
+        // next cold start still opens with NO rescan. Without this, every
+        // sorting session would leave a stale cache behind.
+        cacheStampJob?.cancel()
+        cacheStampJob = viewModelScope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(ScanCache.RESTAMP_DELAY_MS)
+            val st = _state.value
+            val folder = st.candidateFolder
+            if (folder.isEmpty()) return@launch
+            // A real scan is in flight — it writes the cache itself at the
+            // end with the authoritative listing; never race it.
+            if (st.scanning || scanJob?.isActive == true || silentScanJob?.isActive == true) return@launch
+            try {
+                val paths = st.files.map { it.path }
+                val stamps = ScanCache.collectStamps(File(folder), paths)
+                // The listing and the stamps were read a few microseconds
+                // apart — if ANOTHER in-app transfer finished in between,
+                // the FRESH re-read below sees a different list and this
+                // write is skipped: its own event already scheduled the
+                // next restamp (the safe direction — a torn pairing could
+                // otherwise show a ghost row on the next cold start).
+                if (_state.value.files.map { it.path } != paths) return@launch
+                scanCache.save(File(folder), st.includeSubfolders, st.filterText, paths, stamps)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * v1.5.2: persist a finished listing (paths + name stamps read from
+     * the CURRENT disk state) so the next cold start / picker pick can
+     * open this folder with no scan at all. Call sites already run on
+     * Dispatchers.IO. Best effort: any failure just means the next open
+     * scans normally.
+     */
+    private fun saveScanCache(folder: String, files: List<SortFile>) {
+        if (folder.isEmpty()) return
+        val st = _state.value
+        val paths = files.map { it.path }
+        try {
+            scanCache.save(File(folder), st.includeSubfolders, st.filterText, paths, ScanCache.collectStamps(File(folder), paths))
+        } catch (_: Exception) {
+        }
     }
 
     /**
@@ -522,39 +586,121 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         scanJob?.cancel()
         val started = System.currentTimeMillis()
         silentScanJob = viewModelScope.launch(Dispatchers.IO) {
-            _state.update { it.copy(status = statusOf(R.string.feed_loading_folder)) }
-            try {
-                val exts = Filters.parseExtensionFilter(_state.value.filterText)
-                val buffer = mutableListOf<SortFile>()
-                FolderScanner().scan(File(folder), _state.value.includeSubfolders) { f ->
-                    if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@scan
-                    buffer.add(f.toSortFile())
-                }
-                val mode = if (_state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
-                val files = buffer.sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
-                val secs = java.lang.String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - started) / 1000.0)
-                _state.update {
-                    it.copy(
-                        files = files,
-                        status = statusOf(R.string.status_scan_ready_stats, "n" to files.size, "s" to secs),
-                    )
-                }
-                folderFingerprint = Paths.topLevelFingerprint(File(folder))
-            } catch (e: ScanException) {
-                _state.update {
-                    it.copy(
-                        scanning = false,
-                        status = when (e.kind) {
-                            ScanError.NOT_A_DIRECTORY -> statusOf(R.string.msg_folder_not_exist)
-                        },
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _state.update { it.copy(status = statusOf(R.string.msg_scan_failed)) }
-            }
+            performSilentScan(folder, started)
         }
+    }
+
+    /**
+     * The body of the silent rescan, callable from any IO coroutine
+     * (v1.5.2 extraction): [rescanSilently] launches it on its own job,
+     * and the cold-start cache path in [openFolderWithCache] runs it
+     * INLINE to settle a stale cache without cancelling its own
+     * coroutine. Writes the disk scan cache at the end like every other
+     * completed scan.
+     */
+    private suspend fun performSilentScan(folder: String, started: Long) {
+        _state.update { it.copy(status = statusOf(R.string.feed_loading_folder)) }
+        try {
+            val exts = Filters.parseExtensionFilter(_state.value.filterText)
+            val buffer = mutableListOf<SortFile>()
+            FolderScanner().scan(File(folder), _state.value.includeSubfolders) { f ->
+                if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@scan
+                buffer.add(f.toSortFile())
+            }
+            val mode = if (_state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
+            val files = buffer.sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
+            val secs = java.lang.String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - started) / 1000.0)
+            _state.update {
+                it.copy(
+                    files = files,
+                    status = statusOf(R.string.status_scan_ready_stats, "n" to files.size, "s" to secs),
+                )
+            }
+            folderFingerprint = Paths.topLevelFingerprint(File(folder))
+            saveScanCache(folder, files)
+        } catch (e: ScanException) {
+            _state.update {
+                it.copy(
+                    scanning = false,
+                    status = when (e.kind) {
+                        ScanError.NOT_A_DIRECTORY -> statusOf(R.string.msg_folder_not_exist)
+                    },
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            _state.update { it.copy(status = statusOf(R.string.msg_scan_failed)) }
+        }
+    }
+
+    /**
+     * v1.5.2: folder open on a cold start (init) and on a SOURCE pick from
+     * the picker. Tries the disk scan cache first — validation is one
+     * readdir per folder, never per file:
+     *  - fresh   → the cached listing appears immediately, NO scan runs at
+     *    all (the whole point: close the app, reopen, nothing re-scans);
+     *  - stale   → the cached listing still appears immediately, then one
+     *    silent rescan ([performSilentScan]) replaces it — a download /
+     *    camera / file-manager changed the folder since the last session,
+     *    and the user never stares at a blank screen;
+     *  - no cache → the normal [scanFolder] (first open, corrupt entry).
+     * Manual refresh, the extension filter, the sort switch and the
+     * subfolder switch keep their REAL scans — they are explicit user
+     * requests ([scanFolder] writes the cache at the end either way).
+     */
+    private fun openFolderWithCache(folder: String) {
+        if (folder.isEmpty()) {
+            scanFolder()
+            return
+        }
+        scanJob?.cancel()
+        thumbs.invalidate()
+        _state.update { it.copy(thumbGeneration = it.thumbGeneration + 1) }
+        val started = System.currentTimeMillis()
+        val job = viewModelScope.launch(Dispatchers.IO) {
+            val st = _state.value
+            val cached = scanCache.load(File(folder), st.includeSubfolders, st.filterText)
+            if (cached == null) {
+                withContext(Dispatchers.Main.immediate) { scanFolder() }
+                return@launch
+            }
+            val fresh = cached.isFresh()
+            val mode = if (_state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
+            // Trust the validated listing: on a fresh cache every stamped
+            // folder's entry set is unchanged, so the paths still exist —
+            // building the rows needs NO stat at all (the group comes
+            // from the name, like the scanner's own fast path).
+            val files = cached.files.map { File(it).toSortFile() }
+                .sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
+            _state.update {
+                it.copy(
+                    files = files,
+                    scanning = false,
+                    foundCount = files.size,
+                    // Selection resets mirror [scanFolder] — a pick of a
+                    // DIFFERENT folder must not inherit the old rows'
+                    // selection state.
+                    selection = emptySet(),
+                    selectionMode = false,
+                    movingPaths = emptySet(),
+                    errorPaths = emptySet(),
+                    status = if (fresh) {
+                        statusOf(R.string.status_scan_ready_cache, "n" to files.size)
+                    } else {
+                        statusOf(R.string.feed_loading_folder)
+                    },
+                )
+            }
+            folderFingerprint = Paths.topLevelFingerprint(File(folder))
+            if (fresh) return@launch
+            // Stale: the cached list stays on screen while one silent
+            // rescan replaces it (the rescanSilently contract — no
+            // blanking, no selection reset, no thumbnail wipe).
+            performSilentScan(folder, started)
+        }
+        scanJob = job
+        silentScanJob = job
     }
 
     // ---------------- view state: filter / sort / thumb size (Phase 4) ----------------
@@ -921,7 +1067,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         }
         rememberBrowseDir(f.path)
         saveConfig()
-        scanFolder()
+        // v1.5.2: a pick re-opens through the disk scan cache — re-picking
+        // the same folder (or one seen in the last 5 cached roots) shows
+        // its listing instantly instead of re-scanning.
+        openFolderWithCache(f.path)
     }
 
     /** Shared CATEGORY branch of the old applyFolderSelection. */

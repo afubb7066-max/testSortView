@@ -170,6 +170,8 @@
     <string name="msg_ready">آماده</string>
     <!-- نسخه‌ی ۱.۳.۱: وضعیت آماده با زمان و تعداد اسکن (عیب‌یابی پوشه‌های کند). -->
     <string name="status_scan_ready_stats">آماده \u2014 {n} فایل در {s} ثانیه</string>
+    <!-- نسخه‌ی ۱.۵.۲: لیست از نهانگاه دیسکی اسکن بازیابی شد — هیچ اسکنی زده نشد. -->
+    <string name="status_scan_ready_cache">آماده \u2014 {n} فایل (نهانگاه)</string>
     <string name="msg_scan_failed">اسکن ناموفق بود</string>
 
     <!-- moving files -->
