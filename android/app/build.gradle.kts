@@ -19,8 +19,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "1.5.1"
+        versionCode = 21
+        versionName = "1.5.2"
     }
 
     // Phase 5 release signing: the release-apk.yml workflow exposes the
