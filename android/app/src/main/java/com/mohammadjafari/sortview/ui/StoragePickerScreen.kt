@@ -167,6 +167,16 @@ internal fun StoragePickerScreen(
         PickerSupport(context.applicationContext as Application)
     }
 
+    // v1.5.1 review fix (remember for rootPickWarns): the source-pick
+    // signal is frozen ONCE per picker open — exactly what this file's
+    // KDoc and StorageBrowserSheet promise («read once when the picker
+    // opens»). Without remember, every recomposition re-derives the
+    // flag live from the ViewModel state, so a mid-session flip of
+    // categoryDialogPath (or a parent recomposition passing a new value)
+    // could silently change the root-pick warning behavior while folders
+    // are being browsed.
+    val warnsOnRootPick = remember { rootPickWarns }
+
     // ---- state ------------------------------------------------------
     var mode by remember { mutableStateOf(PickerMode.STORAGES) }
     var volumes by remember { mutableStateOf<List<StorageVolumeInfo>>(emptyList()) }
@@ -228,6 +238,17 @@ internal fun StoragePickerScreen(
                 addAction(Intent.ACTION_MEDIA_MOUNTED)
                 addAction(Intent.ACTION_MEDIA_UNMOUNTED)
                 addAction(Intent.ACTION_MEDIA_EJECT)
+                // v1.5.1 review fix (the API 26–29 watcher never fired):
+                // these protected broadcasts carry file:// data URIs, and an
+                // IntentFilter with actions but NO data scheme can never
+                // match a data-bearing broadcast (IntentFilter.match fails
+                // on the scheme step) — on Android 8–10 the storages
+                // dashboard sat silent through every SD-card / USB-OTG
+                // mount-unmount, only the manual refresh button worked.
+                // addDataScheme("file") is the canonical pairing for these
+                // broadcasts. The API 30+ path above needs no intent
+                // matching (StorageVolumeCallback) and is untouched.
+                addDataScheme("file")
             }
             try {
                 androidx.core.content.ContextCompat.registerReceiver(
@@ -319,7 +340,7 @@ internal fun StoragePickerScreen(
 
     fun requestPick(f: File) {
         val root = browseRoot
-        if (rootPickWarns && root != null && Paths.samePath(f, root) && st.includeSubfolders) {
+        if (warnsOnRootPick && root != null && Paths.samePath(f, root) && st.includeSubfolders) {
             // Picking the WHOLE storage with «شامل فایل‌های زیرپوشه‌ها» on
             // would recurse the entire volume — warn once, let the user
             // continue or turn the switch off first.
