@@ -17,7 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
+      - name: File-size guard (P0.2 — rules R1/R2)
+        run: bash scripts/check-file-sizes.sh
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
