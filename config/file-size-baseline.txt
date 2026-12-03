@@ -1,0 +1,31 @@
+# ============================================================================
+# P0.2 — File-size baseline (TODOLIST v2, rules R1/R2)
+# ============================================================================
+# Every Kotlin file listed here is a LEGACY file that is already above the
+# 400-line hard limit for new files. These files must NOT grow: CI fails if a
+# file has more lines than the number recorded below.
+#
+# Rules for editing this file:
+#   - Extracted part of a big file into a new small module?
+#     -> LOWER the number for that file (to its current line count).
+#   - File finally split under the 400-line limit?
+#     -> REMOVE its entry entirely (it is then guarded by the normal limit).
+#   - Adding a NEW entry is only allowed with an explicit justification in the
+#     PR description (prefer splitting the file instead).
+#
+# Format: <repo-relative path>=<line count>
+# ============================================================================
+
+android/app/src/main/java/com/mohammadjafari/sortview/ui/FeedScreen.kt=1589
+android/app/src/main/java/com/mohammadjafari/sortview/ui/StoragePickerScreen.kt=1494
+android/app/src/main/java/com/mohammadjafari/sortview/ui/SortScreen.kt=1200
+android/app/src/main/java/com/mohammadjafari/sortview/ui/PreviewDialog.kt=800
+android/app/src/main/java/com/mohammadjafari/sortview/ui/FeedScreenParts.kt=659
+android/app/src/main/java/com/mohammadjafari/sortview/ui/HomeSetupScreen.kt=645
+android/app/src/main/java/com/mohammadjafari/sortview/ui/SortViewModel.kt=630
+android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/CategoryController.kt=517
+android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/UndoController.kt=498
+android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/ScanController.kt=475
+android/app/src/main/java/com/mohammadjafari/sortview/media/ThumbnailEngine.kt=441
+android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/FeedController.kt=421
+android/app/src/main/java/com/mohammadjafari/sortview/fs/TransferEngine.kt=419
