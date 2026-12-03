@@ -60,7 +60,7 @@
 
 ### فاز ۰ — تثبیت زیرساخت پایه (`S01`–`S03`)
 
-- [ ] **S01 — مرج نگهبان حجم فایل در CI (`P0.2`)**
+- [x] **S01 — مرج نگهبان حجم فایل در CI (`P0.2`)**
   - **پیش‌نیاز:** ندارد (شاخه `p0-2-file-size-guard` در `5f5c0d5` آماده است).
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.
   - **کار:** باز کردن PR برای `p0-2-file-size-guard`، مستثنی کردن `*/build/*` و `*/.gradle/*` در `find` و حذف `\r` از `lines` (اصلاح ریز)، سبز شدن CI و مرج در `main`.

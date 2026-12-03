@@ -30,10 +30,12 @@ fi
 declare -A BASE
 while IFS='=' read -r path lines; do
   path="${path%$'\r'}"
+  lines="${lines%$'\r'}"
   [ -z "$path" ] && continue
   case "$path" in \#*) continue ;; esac
   BASE["$path"]="$lines"
 done < "$BASELINE"
+total_baseline="${#BASE[@]}"
 
 # --- check every .kt file in the repo ---------------------------------------
 while IFS= read -r -d '' f; do
@@ -56,7 +58,7 @@ while IFS= read -r -d '' f; do
       fail=1
     fi
   fi
-done < <(find . -name '*.kt' -not -path './.git/*' -print0)
+done < <(find . -name '*.kt' -not -path './.git/*' -not -path '*/build/*' -not -path '*/.gradle/*' -print0)
 
 # --- stale baseline entries (file deleted but still recorded) ----------------
 for p in "${!BASE[@]}"; do
@@ -70,4 +72,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "file-size guard OK: all .kt files checked, $BASELINE entries: ${#BASE[@]} remaining on disk."
+echo "file-size guard OK: all .kt files checked ($total_baseline baseline entries verified)."
