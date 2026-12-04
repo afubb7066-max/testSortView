@@ -16,7 +16,6 @@
 # Format: <repo-relative path>=<line count>
 # ============================================================================
 
-android/app/src/main/java/com/mohammadjafari/sortview/ui/StoragePickerScreen.kt=1494
 android/app/src/main/java/com/mohammadjafari/sortview/ui/SortScreen.kt=1200
 android/app/src/main/java/com/mohammadjafari/sortview/ui/PreviewDialog.kt=800
 android/app/src/main/java/com/mohammadjafari/sortview/ui/HomeSetupScreen.kt=635

@@ -233,6 +233,7 @@ class ArchitectureBoundariesTest {
         )
         val ctorPattern = Regex("""\b(${forbiddenTypes.joinToString("|")})\s*\(""")
         val violations = mutableListOf<String>()
+        val scannedRelPaths = mutableListOf<String>()
         uiRoot.walkTopDown()
             .filter { file ->
                 file.isFile &&
@@ -242,6 +243,7 @@ class ArchitectureBoundariesTest {
             }
             .forEach { file ->
                 val rel = file.relativeTo(androidRoot()).path
+                scannedRelPaths += file.relativeTo(uiRoot).path.replace('\\', '/')
                 file.readLines().forEachIndexed { idx, raw ->
                     val line = raw.substringBefore("//").trim()
                     if (line.startsWith("import ")) {
@@ -257,6 +259,14 @@ class ArchitectureBoundariesTest {
                     }
                 }
             }
+        assertTrue(
+            "Expected ui/feed/ composables to be covered by Rule #12",
+            scannedRelPaths.any { it.startsWith("feed/") },
+        )
+        assertTrue(
+            "Expected ui/picker/ composables to be covered by Rule #12",
+            scannedRelPaths.any { it.startsWith("picker/") },
+        )
         assertTrue(
             "UI screen(s) directly referencing concrete store/engine types:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
