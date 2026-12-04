@@ -58,7 +58,6 @@ import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
-import com.mohammadjafari.sortview.scan.FolderScanner
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -113,7 +112,7 @@ fun CorruptFilesScreen(
                 // Walk the selected source directly instead of relying on the
                 // sort grid's filtered/cached listing. Streaming lets probing
                 // begin while a large recursive tree is still being enumerated.
-                FolderScanner().scan(File(folder), recursive) { file -> emit(file) }
+                graph.scanIntegrityCandidates(File(folder), recursive) { file -> emit(file) }
             }
             // Pre-select DEFINITELY_CORRUPT images/videos only; docs/archives/audio & SUSPECT stay manual (R7).
             selectedPaths = if (finalState.failed) {
