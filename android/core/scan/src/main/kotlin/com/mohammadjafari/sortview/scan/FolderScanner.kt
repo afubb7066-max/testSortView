@@ -1,9 +1,11 @@
 package com.mohammadjafari.sortview.scan
 
 import com.mohammadjafari.sortview.media.KNOWN_FILE_EXTS
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.File
 
 enum class ScanError {
     /** "Folder does not exist or is not a directory" (desktop L1451). */
@@ -16,12 +18,19 @@ class ScanException(val kind: ScanError) : Exception()
  * Folder scanner — behavioral port of the desktop ScannerThread
  * (main.py L1397-1459):
  *  - files only (directories are traversed, never listed);
- *  - unreadable directories/entries are skipped silently;
+ *  - unreadable child directories/entries are skipped; failure to open the
+ *    selected root is reported to the caller;
  *  - recursive mode uses a stack so the walk stops cleanly when cancelled;
  *  - cooperative cancellation at every entry (desktop checks its stop event
  *    the same way);
- *  - the emission order does not matter: the caller re-sorts the final list
- *    (the desktop sorts after scanning too, main.py L2901-2902).
+ *  - the emission order does not matter: consumers sort when they need a
+ *    stable list (the sort view does this after scanning, like the desktop);
+ *  - NIO [Files.newDirectoryStream] yields entries incrementally without
+ *    building and sorting a complete directory array before the first result.
+ *
+ * The [onFound] callback is suspending so a consumer can apply bounded
+ * back-pressure (for example, enqueue each discovered path for probing)
+ * instead of first materializing the entire tree in memory.
  *
  * v1.3.1 speed work (Android 11+ stats every entry over FUSE, which
  * dominates a big walk):
@@ -40,7 +49,7 @@ class FolderScanner {
     suspend fun scan(
         root: File,
         recursive: Boolean,
-        onFound: (File) -> Unit,
+        onFound: suspend (File) -> Unit,
     ) {
         if (!root.exists() || !root.isDirectory) {
             throw ScanException(ScanError.NOT_A_DIRECTORY)
@@ -52,48 +61,71 @@ class FolderScanner {
                 currentCoroutineContext().ensureActive()
                 val dir = stack.removeLast()
                 val entries = try {
-                    dir.listFiles()?.sortedByDescending { it.name.lowercase() }
-                } catch (_: Exception) {
+                    Files.newDirectoryStream(dir.toPath())
+                } catch (e: Exception) {
+                    if (dir == root) throw e
                     null
                 } ?: continue
-                // Pushed in descending order so the LIFO pop visits
-                // subdirectories in ascending name order (desktop L1414-1431).
-                for (entry in entries) {
-                    currentCoroutineContext().ensureActive()
-                    // v1.3.1: exact-name skip — these directories are OS or
-                    // app caches, never a user's photo source. The root the
-                    // user PICKED is never skipped (only entries below it).
-                    if (entry.name.lowercase() in HEAVY_DIRS) continue
-                    try {
+                try {
+                    val iterator = entries.iterator()
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val path = try {
+                            if (iterator.hasNext()) iterator.next() else null
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (dir == root) throw e else null
+                        } ?: break
+                        val entry = path.toFile()
+                        // v1.3.1: exact-name skip — these directories are OS
+                        // or app caches, never a user's photo source. The
+                        // picked root itself is never skipped.
+                        if (entry.name.lowercase() in HEAVY_DIRS) continue
                         if (looksLikeKnownFile(entry.name)) {
                             onFound(entry)
-                        } else if (entry.isFile) {
-                            onFound(entry)
-                        } else if (entry.isDirectory) {
-                            stack.addLast(entry)
+                            continue
                         }
-                    } catch (_: Exception) {
-                        continue
+                        val isFile = try {
+                            entry.isFile
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (isFile) {
+                            onFound(entry)
+                            continue
+                        }
+                        val isDirectory = try {
+                            entry.isDirectory
+                        } catch (_: Exception) {
+                            false
+                        }
+                        if (isDirectory) stack.addLast(entry)
                     }
+                } finally {
+                    runCatching { entries.close() }
                 }
             }
         } else {
-            val entries = try {
-                root.listFiles()?.sortedBy { it.name.lowercase() }
-            } catch (_: Exception) {
-                null
-            } ?: return
-            for (entry in entries) {
-                currentCoroutineContext().ensureActive()
-                try {
+            val entries = Files.newDirectoryStream(root.toPath())
+            try {
+                val iterator = entries.iterator()
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val path = (if (iterator.hasNext()) iterator.next() else null) ?: break
+                    val entry = path.toFile()
                     // v1.3.1: the picked folder is scanned entry by entry —
                     // keep the full isFile() check here so a directory named
-                    // "holiday.jpg" the user deliberately opened cannot sneak
-                    // into the list (same guarantee as v1.3.0 top level).
-                    if (entry.isFile) onFound(entry)
-                } catch (_: Exception) {
-                    continue
+                    // "holiday.jpg" cannot sneak into the shallow scan.
+                    val isFile = try {
+                        entry.isFile
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (isFile) onFound(entry)
                 }
+            } finally {
+                runCatching { entries.close() }
             }
         }
     }

@@ -337,8 +337,13 @@
     <string name="corrupt_pause">Pause</string>
     <string name="corrupt_resume">Resume</string>
     <string name="corrupt_progress_summary">Checked %1$d of %2$d • %3$d definite • %4$d suspect</string>
+    <string name="corrupt_discovery_summary">Found %1$d paths • checked %2$d • %3$d definite • %4$d suspect</string>
+    <string name="corrupt_scan_failed">Scan could not finish. Check folder access and try again.</string>
+    <string name="corrupt_scan_cancelled">Scan cancelled.</string>
     <string name="corrupt_wrong_ext_note">%1$d healthy files with mismatched extension</string>
     <string name="corrupt_deferred_note">%1$d active/recent downloads skipped</string>
+    <string name="corrupt_ignored_note">%1$d ignored files skipped</string>
+    <string name="corrupt_unsupported_note">%1$d unsupported files excluded</string>
     <string name="corrupt_tab_definite">Corrupt (%1$d)</string>
     <string name="corrupt_tab_suspect">Suspect (%1$d)</string>
     <string name="corrupt_filter_all">All</string>

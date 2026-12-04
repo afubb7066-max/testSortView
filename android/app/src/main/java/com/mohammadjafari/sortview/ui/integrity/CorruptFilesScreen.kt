@@ -58,6 +58,7 @@ import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
+import com.mohammadjafari.sortview.scan.FolderScanner
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -103,19 +104,34 @@ fun CorruptFilesScreen(
         pausedByLifecycle = false
         selectedDepth = depth
         selectedPaths = emptySet()
-        val paths = appState.files.map { it.path }
-        val volHint = appState.candidateFolder.take(24)
+        val folder = appState.candidateFolder
+        val recursive = appState.includeSubfolders
+        val volHint = folder.take(24)
+        if (folder.isEmpty()) return
         scanJob = scope.launch {
-            val finalState = scanner.scan(paths, depth = depth, volumeId = volHint)
+            val finalState = scanner.scanDiscovered(depth = depth, volumeId = volHint) { emit ->
+                // Walk the selected source directly instead of relying on the
+                // sort grid's filtered/cached listing. Streaming lets probing
+                // begin while a large recursive tree is still being enumerated.
+                FolderScanner().scan(File(folder), recursive) { file -> emit(file) }
+            }
             // Pre-select DEFINITELY_CORRUPT images/videos only; docs/archives/audio & SUSPECT stay manual (R7).
-            selectedPaths = finalState.definitelyCorrupt
-                .filter { it.result.kind == MediaGroup.IMAGE || it.result.kind == MediaGroup.VIDEO }
-                .mapTo(LinkedHashSet()) { it.path }
+            selectedPaths = if (finalState.failed) {
+                emptySet()
+            } else {
+                finalState.definitelyCorrupt
+                    .filter { it.result.kind == MediaGroup.IMAGE || it.result.kind == MediaGroup.VIDEO }
+                    .mapTo(LinkedHashSet()) { it.path }
+            }
         }
     }
 
-    LaunchedEffect(appState.candidateFolder, appState.files.size) {
-        if (appState.files.isNotEmpty() && !scanState.running && !scanState.done) {
+    LaunchedEffect(appState.candidateFolder, appState.includeSubfolders) {
+        scanJob?.cancel()
+        scanner.reset()
+        pausedByLifecycle = false
+        selectedPaths = emptySet()
+        if (appState.candidateFolder.isNotEmpty()) {
             startScan(ProbeDepth.QUICK)
         }
     }
@@ -172,7 +188,7 @@ fun CorruptFilesScreen(
                         IconButton(onClick = { scanJob?.cancel() }) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
                         }
-                    } else if (appState.files.isNotEmpty()) {
+                    } else if (appState.candidateFolder.isNotEmpty()) {
                         IconButton(onClick = { startScan(selectedDepth) }) {
                             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.corrupt_rescan))
                         }
@@ -210,7 +226,7 @@ fun CorruptFilesScreen(
             ScanControlHeader(
                 selectedDepth = selectedDepth,
                 scanState = scanState,
-                hasFiles = appState.files.isNotEmpty(),
+                hasSourceFolder = appState.candidateFolder.isNotEmpty(),
                 onStart = { startScan(it) },
                 onTogglePause = {
                     pausedByLifecycle = false
@@ -221,6 +237,9 @@ fun CorruptFilesScreen(
             ScanInfoBanner(
                 wrongExtCount = scanState.wrongExtension.size,
                 deferredCount = scanState.deferredCount,
+                ignoredCount = scanState.ignoredCount,
+                unsupportedCount = scanState.unsupportedCount,
+                failed = scanState.failed,
             )
 
             TabRow(selectedTabIndex = activeTab) {
@@ -291,8 +310,12 @@ fun CorruptFilesScreen(
 
             HorizontalDivider()
 
-            if (appState.files.isEmpty()) {
+            if (appState.candidateFolder.isEmpty()) {
                 EmptyCenterNote(stringResource(R.string.corrupt_pick_folder_first))
+            } else if (visibleList.isEmpty() && scanState.failed) {
+                EmptyCenterNote(stringResource(R.string.corrupt_scan_failed))
+            } else if (visibleList.isEmpty() && scanState.cancelled) {
+                EmptyCenterNote(stringResource(R.string.corrupt_scan_cancelled))
             } else if (visibleList.isEmpty() && !scanState.running) {
                 EmptyCenterNote(
                     if (activeTab == 0) {

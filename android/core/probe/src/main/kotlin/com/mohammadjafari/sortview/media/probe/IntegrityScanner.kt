@@ -5,17 +5,17 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** One flagged entry displayed on the Corrupt Files screen. */
@@ -33,11 +33,19 @@ data class IntegrityScanState(
     val paused: Boolean = false,
     val done: Boolean = false,
     val cancelled: Boolean = false,
+    /** The source is still enumerating candidate paths. */
+    val discovering: Boolean = false,
+    /** Number of paths emitted by the source so far (including skipped files). */
+    val discovered: Int = 0,
+    /** True when the source failed; any findings are partial and not auto-selected. */
+    val failed: Boolean = false,
     val depth: ProbeDepth = ProbeDepth.QUICK,
+    /** Eligible files to probe, excluding missing, ignored, and deferred paths. */
     val total: Int = 0,
     val scanned: Int = 0,
     val deferredCount: Int = 0,
     val ignoredCount: Int = 0,
+    val unsupportedCount: Int = 0,
     val definitelyCorrupt: List<IntegrityFinding> = emptyList(),
     val suspect: List<IntegrityFinding> = emptyList(),
     val wrongExtension: List<IntegrityFinding> = emptyList(),
@@ -48,6 +56,8 @@ data class IntegrityScanState(
  *
  * - Runs on [ioDispatcher] with max [parallelism] concurrent probes (default 2)
  *   so mobile storage/CPU never overheats.
+ * - Supports streaming discovery: the running state is published before the
+ *   source starts, and a bounded queue lets probing overlap with enumeration.
  * - Defers in-progress downloads: `.crdownload`, `.part`, `.tmp`, `.download`,
  *   `.partial`, or files modified within [RECENT_MODIFICATION_WINDOW_MS] (2 min).
  * - Skips files marked "It's fine — ignore" in [ignoreStore].
@@ -64,6 +74,8 @@ class IntegrityScanner(
     private val _state = MutableStateFlow(IntegrityScanState())
     val state: StateFlow<IntegrityScanState> = _state.asStateFlow()
 
+    private val generation = AtomicInteger(0)
+
     @Volatile
     private var pausedFlag = false
 
@@ -78,6 +90,8 @@ class IntegrityScanner(
     }
 
     fun reset() {
+        // Prevent a just-cancelled scan from overwriting a newer folder's state.
+        generation.incrementAndGet()
         pausedFlag = false
         _state.value = IntegrityScanState()
     }
@@ -95,73 +109,127 @@ class IntegrityScanner(
     }
 
     /**
-     * Scans [filePaths] with [depth]. Returns the final [IntegrityScanState].
-     * Caller should run inside a cancellable coroutine scope.
+     * Scans an already-known list of paths. The list is treated as a source,
+     * rather than preflighted serially, so progress starts immediately and
+     * candidate checks overlap with probing.
      */
     suspend fun scan(
         filePaths: List<String>,
         depth: ProbeDepth = ProbeDepth.QUICK,
         volumeId: String = "default",
+    ): IntegrityScanState = scanDiscovered(depth, volumeId) { emit ->
+        for (path in filePaths) {
+            currentCoroutineContext().ensureActive()
+            emit(File(path))
+        }
+    }
+
+    /**
+     * Scans files emitted by [discoverFiles]. The suspending [emit] callback
+     * applies back-pressure, keeping the pending-path queue bounded while
+     * allowing the source and up to [parallelism] probes to run together.
+     *
+     * Useful for large folders: findings can appear before the complete tree
+     * has been enumerated, and the UI can show activity from the first read.
+     */
+    suspend fun scanDiscovered(
+        depth: ProbeDepth = ProbeDepth.QUICK,
+        volumeId: String = "default",
+        discoverFiles: suspend (suspend (File) -> Unit) -> Unit,
     ): IntegrityScanState = withContext(ioDispatcher) {
+        val scanGeneration = generation.incrementAndGet()
         pausedFlag = false
-        val nowMs = clockMs()
-        val candidates = ArrayList<File>(filePaths.size)
-        var deferred = 0
-        var ignored = 0
 
-        for (p in filePaths) {
-            ensureActive()
-            val f = File(p)
-            if (!f.exists() || !f.isFile) continue
-            if (isDeferredInProgress(f, nowMs)) {
-                deferred++
-                continue
+        fun publish(transform: (IntegrityScanState) -> IntegrityScanState) {
+            _state.update { current ->
+                if (generation.get() == scanGeneration) transform(current) else current
             }
-            if (ignoreStore?.isIgnored(f) == true) {
-                ignored++
-                continue
-            }
-            candidates.add(f)
         }
 
-        _state.value = IntegrityScanState(
-            running = true,
-            paused = false,
-            done = false,
-            cancelled = false,
-            depth = depth,
-            total = candidates.size,
-            scanned = 0,
-            deferredCount = deferred,
-            ignoredCount = ignored,
-        )
-
-        if (candidates.isEmpty()) {
-            val emptyFinal = _state.value.copy(running = false, done = true)
-            _state.value = emptyFinal
-            return@withContext emptyFinal
+        publish {
+            IntegrityScanState(
+                running = true,
+                discovering = true,
+                depth = depth,
+            )
         }
 
-        val sem = Semaphore(parallelism.coerceIn(1, 4))
+        val workerCount = parallelism.coerceIn(1, 4)
+        val queue = Channel<File>(capacity = workerCount * 2)
+        val totalCounter = AtomicInteger(0)
         val scannedCounter = AtomicInteger(0)
-        val corruptLock = Any()
+        val deferredCounter = AtomicInteger(0)
+        val ignoredCounter = AtomicInteger(0)
+        val unsupportedCounter = AtomicInteger(0)
+        val discoveredCounter = AtomicInteger(0)
+        val findingLock = Any()
         val corruptAcc = mutableListOf<IntegrityFinding>()
         val suspectAcc = mutableListOf<IntegrityFinding>()
         val wrongExtAcc = mutableListOf<IntegrityFinding>()
 
+        fun publishCounts() {
+            publish { current ->
+                current.copy(
+                    discovered = discoveredCounter.get(),
+                    total = totalCounter.get(),
+                    scanned = scannedCounter.get(),
+                    deferredCount = deferredCounter.get(),
+                    ignoredCount = ignoredCounter.get(),
+                    unsupportedCount = unsupportedCounter.get(),
+                )
+            }
+        }
+
+        suspend fun waitUntilResumed() {
+            while (pausedFlag) {
+                currentCoroutineContext().ensureActive()
+                delay(PAUSE_POLL_MS)
+            }
+        }
+
         try {
             coroutineScope {
-                candidates.map { file ->
-                    async(ioDispatcher) {
-                        sem.withPermit {
-                            while (pausedFlag) {
-                                ensureActive()
-                                delay(120L)
+                val workers = List(workerCount) {
+                    launch(ioDispatcher) {
+                        for (file in queue) {
+                            currentCoroutineContext().ensureActive()
+                            waitUntilResumed()
+                            currentCoroutineContext().ensureActive()
+
+                            // The source can race with deletes or may emit a
+                            // directory whose name has a known media suffix.
+                            if (!file.exists() || !file.isFile) continue
+
+                            val beforeSize = file.length()
+                            val beforeMtime = file.lastModified()
+                            if (isDeferredInProgress(file.extension, beforeMtime, clockMs())) {
+                                val deferred = deferredCounter.incrementAndGet()
+                                if (deferred == 1 || deferred % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                continue
                             }
-                            ensureActive()
-                            val res = fileProbe.probe(file, depth = depth, volumeId = volumeId)
+                            if (ignoreStore?.isIgnored(file) == true) {
+                                val ignored = ignoredCounter.incrementAndGet()
+                                if (ignored == 1 || ignored % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                continue
+                            }
+
+                            val total = totalCounter.incrementAndGet()
+                            if (total == 1 || total % PROGRESS_UI_STRIDE == 0) publishCounts()
+
+                            val result = fileProbe.probe(file, depth = depth, volumeId = volumeId)
+
+                            // A file that changed during probing is not a
+                            // reliable corruption result. Defer it rather
+                            // than cache/report a partial download or write.
+                            if (file.length() != beforeSize || file.lastModified() != beforeMtime) {
+                                totalCounter.decrementAndGet()
+                                val deferred = deferredCounter.incrementAndGet()
+                                if (deferred == 1 || deferred % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                continue
+                            }
+
                             val count = scannedCounter.incrementAndGet()
-                            val finding = when (res.status) {
+                            val finding = when (result.status) {
                                 IntegrityStatus.DEFINITELY_CORRUPT,
                                 IntegrityStatus.SUSPECT,
                                 IntegrityStatus.WRONG_EXTENSION,
@@ -170,23 +238,35 @@ class IntegrityScanner(
                                     name = file.name,
                                     sizeBytes = file.length(),
                                     lastModified = file.lastModified(),
-                                    result = res,
+                                    result = result,
                                 )
                                 else -> null
                             }
-                            if (finding != null || count % PROGRESS_UI_STRIDE == 0 || count == candidates.size) {
-                                synchronized(corruptLock) {
+                            if (result.status == IntegrityStatus.UNSUPPORTED) {
+                                unsupportedCounter.incrementAndGet()
+                            }
+
+                            if (finding != null ||
+                                result.status == IntegrityStatus.UNSUPPORTED ||
+                                count % PROGRESS_UI_STRIDE == 0
+                            ) {
+                                synchronized(findingLock) {
                                     if (finding != null) {
-                                        when (res.status) {
+                                        when (result.status) {
                                             IntegrityStatus.DEFINITELY_CORRUPT -> corruptAcc.add(finding)
                                             IntegrityStatus.SUSPECT -> suspectAcc.add(finding)
                                             IntegrityStatus.WRONG_EXTENSION -> wrongExtAcc.add(finding)
                                             else -> Unit
                                         }
                                     }
-                                    _state.update { cur ->
-                                        cur.copy(
+                                    publish { current ->
+                                        current.copy(
+                                            discovered = discoveredCounter.get(),
+                                            total = totalCounter.get(),
                                             scanned = count,
+                                            deferredCount = deferredCounter.get(),
+                                            ignoredCount = ignoredCounter.get(),
+                                            unsupportedCount = unsupportedCounter.get(),
                                             definitelyCorrupt = corruptAcc.toList(),
                                             suspect = suspectAcc.toList(),
                                             wrongExtension = wrongExtAcc.toList(),
@@ -196,32 +276,97 @@ class IntegrityScanner(
                             }
                         }
                     }
-                }.awaitAll()
+                }
+
+                try {
+                    discoverFiles { file ->
+                        currentCoroutineContext().ensureActive()
+                        waitUntilResumed()
+                        val discovered = discoveredCounter.incrementAndGet()
+                        if (discovered == 1 || discovered % DISCOVERY_UI_STRIDE == 0) publishCounts()
+                        queue.send(file)
+                    }
+                } finally {
+                    queue.close()
+                }
+                publish { current -> current.copy(discovering = false, discovered = discoveredCounter.get()) }
+                workers.joinAll()
             }
-            cache?.flush()
-            val finalState = _state.value.copy(
-                running = false,
-                paused = false,
-                done = true,
-                scanned = candidates.size,
-            )
-            _state.value = finalState
-            finalState
+
+            runCatching { cache?.flush() }
+            publish { current ->
+                current.copy(
+                    running = false,
+                    paused = false,
+                    done = true,
+                    cancelled = false,
+                    discovering = false,
+                    discovered = discoveredCounter.get(),
+                    total = totalCounter.get(),
+                    scanned = scannedCounter.get(),
+                    deferredCount = deferredCounter.get(),
+                    ignoredCount = ignoredCounter.get(),
+                    unsupportedCount = unsupportedCounter.get(),
+                    definitelyCorrupt = synchronized(findingLock) { corruptAcc.toList() },
+                    suspect = synchronized(findingLock) { suspectAcc.toList() },
+                    wrongExtension = synchronized(findingLock) { wrongExtAcc.toList() },
+                )
+            }
+            _state.value
         } catch (ce: CancellationException) {
-            cache?.flush()
-            _state.update { it.copy(running = false, paused = false, cancelled = true) }
+            runCatching { cache?.flush() }
+            publish { current ->
+                current.copy(
+                    running = false,
+                    paused = false,
+                    discovering = false,
+                    cancelled = true,
+                    discovered = discoveredCounter.get(),
+                    total = totalCounter.get(),
+                    scanned = scannedCounter.get(),
+                    deferredCount = deferredCounter.get(),
+                    ignoredCount = ignoredCounter.get(),
+                    unsupportedCount = unsupportedCounter.get(),
+                    definitelyCorrupt = synchronized(findingLock) { corruptAcc.toList() },
+                    suspect = synchronized(findingLock) { suspectAcc.toList() },
+                    wrongExtension = synchronized(findingLock) { wrongExtAcc.toList() },
+                )
+            }
             throw ce
+        } catch (_: Exception) {
+            runCatching { cache?.flush() }
+            publish { current ->
+                current.copy(
+                    running = false,
+                    paused = false,
+                    done = true,
+                    discovering = false,
+                    failed = true,
+                    discovered = discoveredCounter.get(),
+                    total = totalCounter.get(),
+                    scanned = scannedCounter.get(),
+                    deferredCount = deferredCounter.get(),
+                    ignoredCount = ignoredCounter.get(),
+                    unsupportedCount = unsupportedCounter.get(),
+                )
+            }
+            _state.value
         }
     }
 
     companion object {
         const val RECENT_MODIFICATION_WINDOW_MS: Long = 2L * 60L * 1000L
         private const val PROGRESS_UI_STRIDE = 8
+        private const val DISCOVERY_UI_STRIDE = 64
+        private const val PAUSE_POLL_MS = 120L
         private val IN_PROGRESS_EXTS = setOf("crdownload", "part", "tmp", "download", "partial")
 
-        fun isDeferredInProgress(file: File, nowMs: Long): Boolean {
-            if (file.extension.lowercase() in IN_PROGRESS_EXTS) return true
-            val ageMs = nowMs - file.lastModified()
+        fun isDeferredInProgress(file: File, nowMs: Long): Boolean =
+            isDeferredInProgress(file.extension, file.lastModified(), nowMs)
+
+        private fun isDeferredInProgress(extension: String, lastModifiedMs: Long, nowMs: Long): Boolean {
+            if (extension.lowercase() in IN_PROGRESS_EXTS) return true
+            val ageMs = nowMs - lastModifiedMs
             // Allow up to 5s of minor clock skew without permanently deferring far-future timestamps.
             return ageMs in -5_000L until RECENT_MODIFICATION_WINDOW_MS
         }
