@@ -1,10 +1,10 @@
-package com.mohammadjafari.sortview.ui.controller
+package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
-import com.mohammadjafari.sortview.data.Category
+import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.core.model.normalizeCategories
@@ -32,10 +32,9 @@ import java.util.concurrent.ConcurrentHashMap
  * its Gmail-style cancel, the Snackbar/rail undo pair
  * ([undoFeedSend] / [undoFeedLast]) and the send-sheet quick category
  * creation. Enqueue and the undo rounds arrive through [UndoController];
- * config writes through [ConfigPort]. The category-removal cleanup and
- * the avatar bookkeeping live here too — android_prefs.json is
- * single-owner (contract #1: the desktop normalize would erase these
- * keys from config.json).
+ * config writes through [ConfigPort]. Category preference cleanup is
+ * delegated to [FeedCategoryBookkeeping]; android_prefs.json remains
+ * single-owner (contract #1).
  */
 class FeedController(
     private val scope: CoroutineScope,
@@ -63,6 +62,7 @@ class FeedController(
     // pager auto-advance is never the sent one: the v1.2.0 "Undo never
     // works" device bug).
     private val feedUndoStack = FeedUndoStack()
+    private val categoryBookkeeping = FeedCategoryBookkeeping(scope, { _feedPrefs.value }, ::saveFeedPrefs)
 
     // ---------------- feed preferences (android_prefs.json) ----------------
 
@@ -349,73 +349,13 @@ class FeedController(
         return true
     }
 
-    // ---------------- android_prefs.json bookkeeping for categories ----------------
+    // ---------------- category preference bookkeeping ----------------
 
-    /**
-     * v1.3.0: clean up every android-prefs reference to a removed
-     * category — its avatar file, its quick-dock pin and its swipe
-     * targets — so nothing dangles after a removal. Called by
-     * CategoryController.removeCategory via the forgetCategory lambda.
-     */
-    fun forgetCategoryIfPresent(path: String) {
-        val p = _feedPrefs.value
-        val avFile = p.categoryAvatars.entries
-            .firstOrNull { Paths.samePath(File(it.key), File(path)) }
-            ?.value
-        val np = p.copy(
-            quickCategories = p.quickCategories.filterNot {
-                Paths.samePath(File(it), File(path))
-            },
-            swipeLeftPath = p.swipeLeftPath?.takeUnless { Paths.samePath(File(it), File(path)) },
-            swipeRightPath = p.swipeRightPath?.takeUnless { Paths.samePath(File(it), File(path)) },
-            categoryAvatars = p.categoryAvatars.filterNot {
-                Paths.samePath(File(it.key), File(path))
-            },
-        )
-        saveFeedPrefs(np)
-        if (avFile != null) {
-            scope.launch(Dispatchers.IO) {
-                try {
-                    File(avFile).delete()
-                } catch (_: Exception) {
-                }
-            }
-        }
-    }
+    fun forgetCategoryIfPresent(path: String) = categoryBookkeeping.forgetCategory(path)
 
-    /** v1.3.0: drop a category's picture (back to the colour letter circle). */
-    fun clearCategoryAvatar(categoryPath: String) {
-        val p = _feedPrefs.value
-        val file = p.categoryAvatars[categoryPath] ?: return
-        saveFeedPrefs(p.copy(categoryAvatars = p.categoryAvatars - categoryPath))
-        scope.launch(Dispatchers.IO) {
-            try {
-                File(file).delete()
-            } catch (_: Exception) {
-            }
-        }
-    }
+    fun clearCategoryAvatar(categoryPath: String) = categoryBookkeeping.clearAvatar(categoryPath)
 
-    /**
-     * v1.5.3 refactor part 4→5: the avatar bookkeeping that used to sit in
-     * the facade — deletes the previous picture file and records the new
-     * one in FeedPrefs.categoryAvatars (android_prefs.json — NEVER
-     * config.json, contract #1). Called by CategoryController's avatar
-     * pipeline via the onAvatarSaved lambda.
-     */
-    fun recordCategoryAvatar(categoryPath: String, avatarFile: String) {
-        val old = _feedPrefs.value.categoryAvatars[categoryPath]
-        if (old != null && old != avatarFile) {
-            try {
-                File(old).delete()
-            } catch (_: Exception) {
-            }
-        }
-        saveFeedPrefs(
-            _feedPrefs.value.copy(
-                categoryAvatars = _feedPrefs.value.categoryAvatars +
-                    (categoryPath to avatarFile),
-            ),
-        )
-    }
+    fun recordCategoryAvatar(categoryPath: String, avatarFile: String) =
+        categoryBookkeeping.recordAvatar(categoryPath, avatarFile)
+
 }

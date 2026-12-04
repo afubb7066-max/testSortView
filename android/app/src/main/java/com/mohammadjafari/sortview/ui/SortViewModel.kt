@@ -48,7 +48,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- scanning & settings ----------------
 
-    fun refresh() = scan.refresh()
+    fun refresh() = scan.scanFolder()
 
     fun refreshIfFolderChanged() = scan.refreshIfFolderChanged()
 
@@ -62,11 +62,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setIncludeSubfolders(enabled: Boolean) = settings.setIncludeSubfolders(enabled)
 
-    fun startClearThumbnailCache() = scan.startClearThumbnailCache()
+    fun startClearThumbnailCache() = controllers.thumbnailCache.startClearThumbnailCache()
 
-    fun dismissClearThumbnailCache() = scan.dismissClearThumbnailCache()
+    fun dismissClearThumbnailCache() = controllers.thumbnailCache.dismissClearThumbnailCache()
 
-    fun clearThumbnailCache() = scan.clearThumbnailCache()
+    fun clearThumbnailCache() = controllers.thumbnailCache.clearThumbnailCache()
 
     fun showAbout() = settings.showAbout()
 
@@ -76,25 +76,25 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------------- category sets ----------------
 
-    fun startSaveCategorySet() = category.startSaveCategorySet()
+    fun startSaveCategorySet() = controllers.categorySets.startSaveCategorySet()
 
-    fun dismissSaveCategorySet() = category.dismissSaveCategorySet()
+    fun dismissSaveCategorySet() = controllers.categorySets.dismissSaveCategorySet()
 
-    fun saveCategorySet(name: String) = category.saveCategorySet(name)
+    fun saveCategorySet(name: String) = controllers.categorySets.saveCategorySet(name)
 
-    fun startLoadCategorySet() = category.startLoadCategorySet()
+    fun startLoadCategorySet() = controllers.categorySets.startLoadCategorySet()
 
-    fun dismissLoadCategorySet() = category.dismissLoadCategorySet()
+    fun dismissLoadCategorySet() = controllers.categorySets.dismissLoadCategorySet()
 
-    fun chooseCategorySet(fileName: String) = category.chooseCategorySet(fileName)
+    fun chooseCategorySet(fileName: String) = controllers.categorySets.chooseCategorySet(fileName)
 
-    fun cancelReplaceMerge() = category.cancelReplaceMerge()
+    fun cancelReplaceMerge() = controllers.categorySets.cancelReplaceMerge()
 
-    fun applyCategorySet(replace: Boolean) = category.applyCategorySet(replace)
+    fun applyCategorySet(replace: Boolean) = controllers.categorySets.applyCategorySet(replace)
 
-    fun exportCategorySetTo(uri: Uri) = category.exportCategorySetTo(uri)
+    fun exportCategorySetTo(uri: Uri) = controllers.categorySets.exportCategorySetTo(uri.toString())
 
-    fun importCategorySetFrom(uri: Uri) = category.importCategorySetFrom(uri)
+    fun importCategorySetFrom(uri: Uri) = controllers.categorySets.importCategorySetFrom(uri.toString())
 
     // ---------------- folder picks (in-app picker & SAF fallback) ----------------
 
@@ -255,7 +255,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun quickAddCategory(name: String, parentDir: String): Boolean = feed.quickAddCategory(name, parentDir)
 
-    fun setCategoryAvatarImage(categoryPath: String, uri: Uri) = category.setCategoryAvatarImage(categoryPath, uri)
+    fun setCategoryAvatarImage(categoryPath: String, uri: Uri) = category.setCategoryAvatarImage(categoryPath, uri.toString())
 
     fun clearCategoryAvatar(categoryPath: String) = feed.clearCategoryAvatar(categoryPath)
 

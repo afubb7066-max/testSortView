@@ -8,10 +8,10 @@ import org.junit.Test
  * v1.4.0: pin the fast-seal contract that keeps the feed Undo off its
  * 15 s deadline for sub-millisecond transfers (rename-only sends).
  *
- * The ViewModel now runs `undo.sealIfQueueIdle()` at the tail of
- * onTransferFinished / onTransferError whenever the engine queue is idle,
- * plus a reconcile+seal at the head of undoFeedSend. The coordinator
- * contract underneath: the LAST report-back closes the batch immediately,
+ * `UndoController` runs `undo.sealIfQueueIdle()` at the tail of
+ * transfer-finished/error handling whenever the engine queue is idle, plus
+ * a reconcile+seal at the head of feed undo. The coordinator contract:
+ * the LAST report-back closes the batch immediately,
  * with no extra progress tick needed — and a re-booked leftover round
  * (the drain-vs-event race) seals in the same pass instead of sitting
  * open until something else happens to check.

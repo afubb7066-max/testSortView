@@ -21,5 +21,6 @@ include(
     ":core:probe",
     ":core:scan",
     ":core:transfer",
+    ":core:controller",
     ":data:store",
 )

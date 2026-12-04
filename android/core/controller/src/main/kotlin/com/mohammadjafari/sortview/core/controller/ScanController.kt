@@ -1,6 +1,5 @@
-package com.mohammadjafari.sortview.ui.controller
+package com.mohammadjafari.sortview.core.controller
 
-import android.graphics.Bitmap
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
@@ -14,6 +13,7 @@ import com.mohammadjafari.sortview.scan.ScanCache
 import com.mohammadjafari.sortview.scan.ScanError
 import com.mohammadjafari.sortview.scan.ScanException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,27 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Alias so the JVM tests can replace the Android main dispatcher. */
-private typealias MainDispatcher = kotlinx.coroutines.CoroutineDispatcher
-
-/**
- * v1.5.3 refactor part 2: the scan + disk scan cache owner extracted from
- * SortViewModel (structure-only move — docs/REFACTOR_PLAN.md).
- *
- * Owns the full rescan ([scanFolder]), the v1.5.2 cache-first folder open
- * ([openFolderWithCache]), the silent external-change rescan
- * ([rescanSilently] / [performSilentScan]), the ON_RESUME fingerprint
- * bookkeeping ([refreshIfFolderChanged] / [updateFolderFingerprint]), the
- * extension filter ([applyFilter]) and the thumbnail-cache maintenance
- * trio. A plain Kotlin class — the only Android-typed dependency is the
- * injected [ThumbPort] (Bitmap), which the JVM tests fake out.
- */
-class ScanController(
+/** Folder listing, disk-cache coordination and external-change refresh logic. */
+class ScanController<T : Any>(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<SortUiState>,
     private val scanCache: ScanCache,
-    private val thumbs: ThumbPort,
-    private val thumbsDir: File,
+    private val thumbs: ThumbPort<T>,
     private val undoActive: () -> Boolean,
     /**
      * The UI-thread hop for state hand-backs (identical to the original
@@ -51,18 +36,12 @@ class ScanController(
      * Dispatchers.Unconfined because Android's main looper does not exist
      * on the JVM).
      */
-    private val mainDispatcher: MainDispatcher = Dispatchers.Main.immediate,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) : ScanPort {
 
     private var scanJob: Job? = null
 
-    // v1.3.1: fingerprint of the scanned folder's top level (sorted entry
-    // names, one readdir, no stats — Paths.topLevelFingerprint). Captured
-    // at the end of every scan and after every in-app operation that
-    // changes the folder (finished transfers, undo restores); MainActivity's
-    // ON_RESUME observer compares it against disk via [refreshIfFolderChanged],
-    // so only changes made OUTSIDE the app trigger a rescan. @Volatile:
-    // written and read from IO coroutines as well as the Main thread.
+    // The saved top-level fingerprint avoids rescans on resume unless disk changed.
     @Volatile private var folderFingerprint: String? = null
     private var silentScanJob: Job? = null
     private var fingerprintJob: Job? = null
@@ -71,10 +50,6 @@ class ScanController(
     private var cacheStampJob: Job? = null
 
     override var statusAfterRescan: StatusMessage? = null
-
-    fun refresh() {
-        scanFolder()
-    }
 
     override fun scanFolder() {
         val folder = state.value.candidateFolder
@@ -218,13 +193,7 @@ class ScanController(
         }
     }
 
-    /**
-     * v1.5.2: persist a finished listing (paths + name stamps read from
-     * the CURRENT disk state) so the next cold start / picker pick can
-     * open this folder with no scan at all. Call sites already run on
-     * Dispatchers.IO. Best effort: any failure just means the next open
-     * scans normally.
-     */
+    /** Persist the completed listing for the next cold start or folder pick. */
     private fun saveScanCache(folder: String, files: List<SortFile>) {
         if (folder.isEmpty()) return
         val st = state.value
@@ -406,63 +375,6 @@ class ScanController(
         scanFolder()
     }
 
-    // ---------------- thumbnail cache maintenance (main.py L3885) ----------------
-
-    fun startClearThumbnailCache() {
-        state.update { it.copy(confirmClearThumbs = true) }
-    }
-
-    fun dismissClearThumbnailCache() {
-        state.update { it.copy(confirmClearThumbs = false) }
-    }
-
-    /**
-     * clear_thumbnail_cache apply step (L3895-3913): wipe both cache
-     * levels — the memory LRU ([ThumbPort.invalidate]) plus the disk
-     * level at the engine's documented layout (injected [thumbsDir]) —
-     * report "Thumbnail cache cleared: {n} files, {mb} MB" and reload the
-     * list so thumbs regenerate (desktop L3913).
-     */
-    fun clearThumbnailCache() {
-        state.update { it.copy(confirmClearThumbs = false) }
-        scope.launch(Dispatchers.IO) {
-            try {
-                thumbsDir.mkdirs()
-                var deleted = 0
-                var total = 0L
-                for (f in thumbsDir.listFiles() ?: emptyArray()) {
-                    try {
-                        if (f.isFile) {
-                            total += f.length()
-                            if (f.delete()) deleted++
-                        }
-                    } catch (_: Exception) {
-                    }
-                }
-                thumbs.invalidate()
-                val mb = String.format(java.util.Locale.US, "%.1f", total / (1024.0 * 1024.0))
-                withContext(mainDispatcher) {
-                    state.update {
-                        it.copy(status = statusOf(MsgKey.MSG_THUMB_CLEARED, "n" to deleted, "mb" to mb))
-                    }
-                }
-                // Desktop reloads the list afterwards (L3913).
-                scanFolder()
-            } catch (e: Exception) {
-                withContext(mainDispatcher) {
-                    state.update {
-                        it.copy(
-                            status = statusOf(
-                                MsgKey.ERR_THUMB_CLEAR,
-                                "e" to (e.message ?: e.toString()),
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
     /**
      * Lazy thumbnail loader for the grid tiles. Compose only composes
      * visible tiles, so per-tile on-demand loading IS the desktop's
@@ -470,6 +382,6 @@ class ScanController(
      * (main.py L3002-3051) collapsed into one mechanism. Images are not
      * routed through here — Coil covers them with its own caches.
      */
-    suspend fun loadThumbnail(file: SortFile, reqPx: Int): Bitmap? =
+    suspend fun loadThumbnail(file: SortFile, reqPx: Int): T? =
         thumbs.thumbnailFor(file.path, file.ext, reqPx)
 }

@@ -1,0 +1,68 @@
+# Architecture
+
+This document describes the current Android application structure after the controller-module extraction. The older step-by-step extraction proposal is retained as history in [`REFACTOR_PLAN.md`](REFACTOR_PLAN.md); this file is the current architectural reference.
+
+## Gradle modules and dependency direction
+
+The Android build has seven modules:
+
+| Module | Plugin / responsibility | Depends on |
+|---|---|---|
+| `:app` | Android application, Compose UI, Android framework adapters and wiring | All runtime modules |
+| `:core:model` | Platform-neutral models, messages, path/filter helpers and domain logic | — |
+| `:core:probe` | Platform-neutral media-integrity probing algorithms | `:core:model` |
+| `:core:scan` | Folder enumeration, picker listing and scan-cache logic | `:core:model` |
+| `:core:transfer` | Transfer engine, transfer hub/coordinator and transfer events | `:core:model` |
+| `:data:store` | JVM persistence, JSON codecs, preferences and undo bookkeeping | `:core:model`, `:core:probe` |
+| `:core:controller` | Platform-neutral application controllers and their ports | `:core:model`, `:core:scan`, `:core:transfer`, `:data:store` |
+
+The intended direction is inward: application/UI code may assemble domain modules, but pure-JVM modules do not depend on `:app` or Android/AndroidX. `:core:controller` is configured with `java-library` and `org.jetbrains.kotlin.jvm`; it must never acquire an Android plugin or an `:app` project dependency.
+
+```text
+:app (UI + Android adapters + AppGraph wiring)
+ ├── :core:controller ──┬── :core:model
+ │                      ├── :core:scan
+ │                      ├── :core:transfer
+ │                      └── :data:store ── :core:probe ── :core:model
+ ├── :core:probe
+ ├── :core:scan
+ ├── :core:transfer
+ └── :data:store
+```
+
+## Controller ownership
+
+`SortViewModel` is the Android-facing facade. `SortViewModelWiring.kt` constructs the controllers from `AppGraph`, supplies Android adapters and lifecycle callbacks, and bootstraps the restored app state.
+
+The domain controllers live in `android/core/controller/src/main/kotlin/com/mohammadjafari/sortview/core/controller/`:
+
+- `AppSettings` owns config restoration, config writes and user-facing settings state.
+- `ScanController<T>` owns scanning, scan-cache coordination and external-change refresh. Its generic thumbnail result lets app code use `Bitmap` without putting that Android type in this module.
+- `ThumbnailCacheController` owns the thumbnail-cache confirmation and clear workflow.
+- `UndoController` owns transfer events, enqueueing and undo-batch bookkeeping; `UndoRestorer` contains the filesystem restore and list reconciliation.
+- `CategoryController` owns category CRUD, selection sends and menu state. Android image decode/encode is behind `AvatarImagePort`.
+- `CategorySetController` owns saved-set dialogs, merge/replace and import/export workflows.
+- `FeedController` owns feed preferences and feed-send behavior; `FeedCategoryBookkeeping` isolates category avatar/reference cleanup.
+
+Ports (`ScanPort`, `TransferPort`, `ConfigPort`, `ThumbPort<T>`, `CategorySetsPort` and `AvatarImagePort`) are in the same pure-JVM module. The controllers receive state and effects through constructor arguments; they do not reach into UI screens or app singletons.
+
+## Android boundary and adapters
+
+Android framework values stop at the `:app` boundary:
+
+- `ThumbPort<T>` is bound to `Bitmap` by the app's `ThumbEnginePort` adapter.
+- SAF `Uri` values are converted to strings by `SortViewModel`; the app's `CategorySetsStore` converts those strings back to `Uri` for `CategorySets`.
+- Avatar storage paths and image dimensions are domain values. `AndroidAvatarImageAdapter` performs `ContentResolver` access, bitmap decode/crop and JPEG encoding.
+- `MediaScannerConnection`, `TransferService`, app resources (including the localized untitled category name), tree-URI resolution and application-scoped graph construction stay in `:app` wiring.
+
+The following Android integration files remain in `:app` by design: `TransferService`, `StorageVolumes`, `TreeUriResolver`, `CategorySets`, `SystemPlayer`, `AndroidProbes`, `Theme`, `MainActivity`, `SortViewApp` and `AppGraph`. This extraction does not move or re-home them.
+
+## Tests and CI guards
+
+- Controller JVM tests are under `android/core/controller/src/test`; they exercise controller behavior with fakes and temporary files, without Android framework classes.
+- `android/core/scan/src/test/.../FolderScannerTest.kt` covers shallow/recursive listing and invalid roots.
+- `ArchitectureBoundariesTest` and `ModuleBoundaryTest` enforce package and module direction. Together they contain 16 architecture checks (14 in `ArchitectureBoundariesTest` plus 2 in `ModuleBoundaryTest`), including the new core/data Android-import boundary and the JVM-only controller-module rule.
+- `ModuleBoundaryTest` is part of the existing JVM unit-test job in `.github/workflows/build-apk.yml`; it fails on Android/AndroidX imports or Gradle dependencies under `android/core/**` and `android/data/**`, or if `:core:controller` ceases to be a JVM-only, app-independent module. `scripts/check-module-boundaries.sh` provides the same check for local runs.
+- `scripts/check-file-sizes.sh` enforces a 400-line maximum for every Kotlin source. `config/file-size-baseline.txt` has no file exemptions.
+
+CI runs the file-size guard, debug APK build and JVM unit tests (including the module-boundary tests). A modularization PR is not considered verified until CI passes and the required reviewer 85/85 check is recorded.

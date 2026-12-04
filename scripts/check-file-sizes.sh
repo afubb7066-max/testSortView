@@ -28,14 +28,19 @@ fi
 
 # --- load baseline -----------------------------------------------------------
 declare -A BASE
+# Track counts explicitly: Bash with `set -u` errors when counting an empty
+# associative array, and an empty baseline is now the expected final state.
+total_baseline=0
+remaining_baseline=0
 while IFS='=' read -r path lines; do
   path="${path%$'\r'}"
   lines="${lines%$'\r'}"
   [ -z "$path" ] && continue
   case "$path" in \#*) continue ;; esac
   BASE["$path"]="$lines"
+  total_baseline=$((total_baseline + 1))
+  remaining_baseline=$((remaining_baseline + 1))
 done < "$BASELINE"
-total_baseline="${#BASE[@]}"
 
 # --- check every .kt file in the repo ---------------------------------------
 while IFS= read -r -d '' f; do
@@ -51,6 +56,7 @@ while IFS= read -r -d '' f; do
       echo "NOTE: $p shrank: $n < $recorded — please lower its baseline entry to $n."
     fi
     unset "BASE[$p]"
+    remaining_baseline=$((remaining_baseline - 1))
   else
     if [ "$n" -gt "$LIMIT" ]; then
       echo "FAIL: $p has $n lines (new-file limit is $LIMIT)."
@@ -61,10 +67,12 @@ while IFS= read -r -d '' f; do
 done < <(find . -name '*.kt' -not -path './.git/*' -not -path '*/build/*' -not -path '*/.gradle/*' -print0)
 
 # --- stale baseline entries (file deleted but still recorded) ----------------
-for p in "${!BASE[@]}"; do
-  echo "FAIL: baseline entry not found on disk: $p (file deleted? remove the entry)."
-  fail=1
-done
+if [ "$remaining_baseline" -gt 0 ]; then
+  for p in "${!BASE[@]}"; do
+    echo "FAIL: baseline entry not found on disk: $p (file deleted? remove the entry)."
+    fail=1
+  done
+fi
 
 if [ "$fail" -ne 0 ]; then
   echo

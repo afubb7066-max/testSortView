@@ -3,13 +3,13 @@ package com.mohammadjafari.sortview
 import com.mohammadjafari.sortview.core.model.MsgKey
 
 import com.mohammadjafari.sortview.data.FeedPrefs
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.controller.ConfigPort
-import com.mohammadjafari.sortview.ui.controller.FeedController
-import com.mohammadjafari.sortview.ui.controller.ScanPort
-import com.mohammadjafari.sortview.ui.controller.TransferPort
-import com.mohammadjafari.sortview.ui.controller.UndoController
-import com.mohammadjafari.sortview.ui.SortFile
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.controller.ConfigPort
+import com.mohammadjafari.sortview.core.controller.FeedController
+import com.mohammadjafari.sortview.core.controller.ScanPort
+import com.mohammadjafari.sortview.core.controller.TransferPort
+import com.mohammadjafari.sortview.core.controller.UndoController
+import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.groupForExtension
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +59,7 @@ class FeedControllerTest {
     }
 
     private class RecordingScan : ScanPort {
-        override var statusAfterRescan: com.mohammadjafari.sortview.ui.StatusMessage? = null
+        override var statusAfterRescan: com.mohammadjafari.sortview.core.model.StatusMessage? = null
         override fun scanFolder() {}
         override fun openFolderWithCache(path: String) {}
         override fun updateFolderFingerprint() {}
@@ -281,7 +281,7 @@ class FeedControllerTest {
 
     @Test
     fun quickAddCategory_rejectsDuplicatesAndBadNames() {
-        val state = MutableStateFlow(SortUiState(categories = listOf(com.mohammadjafari.sortview.data.Category("Saved", "/x/Saved"))))
+        val state = MutableStateFlow(SortUiState(categories = listOf(com.mohammadjafari.sortview.core.model.Category("Saved", "/x/Saved"))))
         val prefs = FakePrefs()
         val feed = feed(state, RecordingEngine(), prefs)
         assertFalse(feed.quickAddCategory("saved", "/x/whatever")) // name duplicate (case-insensitive)
