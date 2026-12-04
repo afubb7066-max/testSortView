@@ -1,13 +1,12 @@
 package com.mohammadjafari.sortview.ui.controller
 
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.SortConstants
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.SortConfig
 import com.mohammadjafari.sortview.data.normalizeCategories
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.statusOf
-import com.mohammadjafari.sortview.ui.theme.SortThemes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,8 +52,8 @@ class AppSettings(
                 lastBrowseDir = cfg.lastBrowseDir,
                 includeSubfolders = cfg.includeSubfolders,
                 categories = normalizeCategories(cfg.categories),
-                thumbSize = cfg.thumbSize.coerceIn(SortViewModel.THUMB_MIN, SortViewModel.THUMB_MAX),
-                theme = if (SortThemes.isKnown(cfg.theme)) cfg.theme else "dark",
+                thumbSize = cfg.thumbSize.coerceIn(SortConstants.THUMB_MIN, SortConstants.THUMB_MAX),
+                theme = if (SortConstants.isKnownTheme(cfg.theme)) cfg.theme else "dark",
             )
         }
         return folder
@@ -121,7 +120,7 @@ class AppSettings(
      * requested size (their cache key includes reqPx).
      */
     fun setThumbSize(size: Int) {
-        val v = size.coerceIn(SortViewModel.THUMB_MIN, SortViewModel.THUMB_MAX)
+        val v = size.coerceIn(SortConstants.THUMB_MIN, SortConstants.THUMB_MAX)
         if (v == cfg.thumbSize) return
         cfg = cfg.copy(thumbSize = v)
         state.update { it.copy(thumbSize = v) }
@@ -133,7 +132,7 @@ class AppSettings(
      * keys fall back to "dark" exactly like apply_theme (L2452-2453).
      */
     fun setTheme(key: String) {
-        val v = if (SortThemes.isKnown(key)) key else "dark"
+        val v = if (SortConstants.isKnownTheme(key)) key else "dark"
         if (v == cfg.theme) return
         cfg = cfg.copy(theme = v)
         state.update { it.copy(theme = v) }

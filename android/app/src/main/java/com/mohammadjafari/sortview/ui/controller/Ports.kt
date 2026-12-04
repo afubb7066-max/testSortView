@@ -2,12 +2,12 @@ package com.mohammadjafari.sortview.ui.controller
 
 import android.graphics.Bitmap
 import android.net.Uri
+import com.mohammadjafari.sortview.core.model.SortFile
+import com.mohammadjafari.sortview.core.model.StatusMessage
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.ThumbnailEngine
-import com.mohammadjafari.sortview.ui.SortFile
-import com.mohammadjafari.sortview.ui.StatusMessage
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 

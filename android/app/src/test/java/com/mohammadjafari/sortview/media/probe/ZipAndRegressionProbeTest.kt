@@ -1,5 +1,6 @@
 package com.mohammadjafari.sortview.media.probe
 
+import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -233,7 +234,7 @@ class ZipAndRegressionProbeTest {
         cacheFile.writeText(
             """{"schemaVersion":5,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2},"$legacyV5":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"TRUNCATED_JPEG","probeVersion":5}}}""",
         )
-        val cache = ProbeCache(cacheFile)
+        val cache = createDiskProbeCache(cacheFile)
         assertNull(cache.get(legacyV1))
         assertNull(cache.get(legacyV2))
         assertNull(cache.get(legacyV5))

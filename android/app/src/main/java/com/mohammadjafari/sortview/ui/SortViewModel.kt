@@ -8,6 +8,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.data.Category
@@ -33,94 +34,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-
-/**
- * One file row in the grid. [group] comes from the desktop grouping tables
- * (media/MediaTypes.kt, main.py L308-315/L835-853) and decides whether the
- * tile shows a real thumbnail (video/PDF/archive) or a gradient type card.
- */
-data class SortFile(val path: String, val name: String, val group: MediaGroup) {
-    val ext: String = Paths.splitName(name).second.drop(1)
-}
-
-data class SortUiState(
-    // config-backed state (config.json schema, contract #1)
-    val candidateFolder: String = "",
-    val folderUserSelected: Boolean = false,
-    val lastBrowseDir: String = "",
-    val includeSubfolders: Boolean = false,
-    val categories: List<Category> = emptyList(),
-    // grid
-    val files: List<SortFile> = emptyList(),
-    val scanning: Boolean = false,
-    val foundCount: Int = 0,
-    // thumbnail generation — bumped on every rescan like the desktop's
-    // _thumbnail_generation (main.py L2846); produceState keys on it
-    val thumbGeneration: Int = 0,
-    // status line
-    val status: StatusMessage? = null,
-    // selection
-    val selection: Set<String> = emptySet(),
-    val selectionMode: Boolean = false,
-    // tile tints (desktop backgrounds #fff5cc / #ffdddd)
-    val movingPaths: Set<String> = emptySet(),
-    val errorPaths: Set<String> = emptySet(),
-    // transfer counters (desktop status bar)
-    val done: Int = 0,
-    val failed: Int = 0,
-    val queued: Int = 0,
-    val active: Int = 0,
-    val busy: Boolean = false,
-    val canUndo: Boolean = false,
-    // dialogs / menus
-    // v1.4.0: the in-app FolderPickerScreen is retired — every folder pick
-    // rides the system ActivityResultContracts.OpenDocumentTree launcher
-    // (fs/TreeUriResolver.kt resolves the returned tree Uri into a real
-    // path), so the showFolderPicker / pickerTarget / pickerError state is
-    // gone.
-    val categoryDialogFor: Int? = null, // -1 = add, >= 0 = edit index
-    // v1.0.2: the category dialog fields live in the state (not remember{})
-    // so typing survives the folder-picker detour (RootApp swaps screens)
-    // and rotation; null = dialog closed.
-    val categoryDialogName: String? = null,
-    val categoryDialogPath: String? = null,
-    val categoryDialogError: StatusMessage? = null,
-    val categoryMenuFor: Int? = null,
-    // Phase 3: full-screen preview dialog (desktop preview panel parity).
-    val previewPath: String? = null,
-    // Phase 4: category sets + thumbnail cache + about (tool dialogs).
-    val setSaveDialog: Boolean = false,
-    val setLoadDialog: Boolean = false,
-    val setFiles: List<String> = emptyList(),
-    val pendingLoadSet: String? = null,
-    val confirmClearThumbs: Boolean = false,
-    val showAbout: Boolean = false,
-    // Phase 4: session view state. The desktop keeps the filter text and
-    // the sort mode on its widgets and does NOT persist them in config.json
-    // (main.py L2260-2265); thumb_size IS persisted (L2098).
-    val filterText: String = "",
-    val sortByName: Boolean = true,
-    val thumbSize: Int = Paths.DEFAULT_THUMB,
-    // Phase 4: config-backed theme (desktop THEMES keys, default "dark").
-    val theme: String = "dark",
-    // v1.2.0: bumped every time the user CONFIRMS a source-folder selection
-    // (applySourceTreeUri → applySourceFolderPath) — RootApp keys on it to
-    // open the Reels feed
-    // right after the pick. An equality check on the folder path cannot do
-    // this job: the FIRST pick of a folder installs config.json already
-    // carrying that folder, so "candidateFolder != lastFolder" never fires
-    // and the very first pick left the user on the setup screen (v1.1.0
-    // device-test bug #1).
-    val folderSelectionEvent: Int = 0,
-    // v1.3.0: depth of the feed sent-files stack — drives the rail Undo
-    // button (badge + visibility). The v1.2.0 rail Undo keyed on canUndo
-    // and targeted the file ON SCREEN, which after the auto-advance is
-    // never the sent file, so the button never restored anything.
-    val feedUndoDepth: Int = 0,
-    // v1.3.0: total files sent from the feed this session (top-bar counter
-    // "14 / 120 • sent: 3"). Cumulative: an Undo does not rewind it.
-    val feedSentTotal: Int = 0,
-)
 
 /**
  * Phase 1 core (folder scanning, image grid, category management with the
@@ -609,22 +522,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun clearCategoryAvatar(categoryPath: String) = feed.clearCategoryAvatar(categoryPath)
 
     companion object {
-        /** Sentinel index for the "Add Category" dialog. */
-        const val ADD_CATEGORY = -1
-
-        /** Android example path for the "enter an absolute path" warning. */
-        const val ABSOLUTE_EXAMPLE = "/storage/emulated/0/Pictures"
-
-        /** Feed quick dock capacity (v1.1.0). */
-        const val FEED_QUICK_MAX = 6
-
-        /** Feed send settle delay (ms) — the 200 ms player-release window. */
-        const val SEND_SETTLE_MS = 200L
-
-        /** Desktop slider bounds (main.py L2272-2273). */
-        const val THUMB_MIN = 72
-        const val THUMB_MAX = 420
+        const val ADD_CATEGORY = SortConstants.ADD_CATEGORY
+        const val ABSOLUTE_EXAMPLE = SortConstants.ABSOLUTE_EXAMPLE
+        const val FEED_QUICK_MAX = SortConstants.FEED_QUICK_MAX
+        const val SEND_SETTLE_MS = SortConstants.SEND_SETTLE_MS
+        const val THUMB_MIN = SortConstants.THUMB_MIN
+        const val THUMB_MAX = SortConstants.THUMB_MAX
     }
 }
-
-enum class CategoryMenuAction { EDIT, REMOVE, MOVE_UP, MOVE_DOWN }

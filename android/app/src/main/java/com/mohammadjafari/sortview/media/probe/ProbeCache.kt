@@ -1,46 +1,20 @@
 package com.mohammadjafari.sortview.media.probe
 
-import com.mohammadjafari.sortview.data.store.AtomicJsonStore
-import com.mohammadjafari.sortview.media.MediaGroup
-import java.io.File
 import java.security.MessageDigest
-import kotlinx.serialization.Serializable
-
-@Serializable
-internal data class ProbeCacheEntryDto(
-    val kind: String,
-    val status: String,
-    val reason: String,
-    val width: Int? = null,
-    val height: Int? = null,
-    val durationMs: Long? = null,
-    val detectedFormat: String? = null,
-    val probeVersion: Int = PROBE_VERSION,
-)
-
-@Serializable
-internal data class ProbeCacheDoc(
-    val entries: Map<String, ProbeCacheEntryDto> = emptyMap(),
-)
 
 /**
- * Crash-safe disk cache for [ProbeResult] entries (S20) built on [AtomicJsonStore].
+ * Bounded LRU cache for [ProbeResult] entries (S20), decoupled from concrete
+ * persistence via [ProbeCacheStorage].
  *
  * Keyed by SHA-256 of `volumeId|canonicalPath|size|mtime|probeVersion|depth`
  * so any file modification, volume change, or walker version bump automatically
- * invalidates stale entries. Any corrupted or outdated entry is silently ignored.
+ * invalidates stale entries.
  */
 class ProbeCache(
-    cacheFile: File,
+    private val storage: ProbeCacheStorage = InMemoryProbeCacheStorage(),
     private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
 ) {
     private val lock = Any()
-    private val store = AtomicJsonStore(
-        file = cacheFile,
-        serializer = ProbeCacheDoc.serializer(),
-        defaultFactory = { ProbeCacheDoc() },
-        currentSchemaVersion = PROBE_VERSION,
-    )
     private var loaded = false
     private val entries = LinkedHashMap<String, ProbeResult>(256, 0.75f, true)
     private var dirtyCount = 0
@@ -91,7 +65,7 @@ class ProbeCache(
             entries.clear()
             loaded = true
             dirtyCount = 0
-            runCatching { store.updateAndFlush { ProbeCacheDoc() } }
+            runCatching { storage.save(emptyMap()) }
         }
     }
 
@@ -103,10 +77,10 @@ class ProbeCache(
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
-        val doc = runCatching { store.load() }.getOrNull() ?: return
-        for ((k, dto) in doc.entries) {
-            val parsed = dto.toProbeResult() ?: continue
-            entries[k] = parsed
+        val persisted = runCatching { storage.load() }.getOrNull() ?: return
+        for ((k, v) in persisted) {
+            if (v.probeVersion != PROBE_VERSION) continue
+            entries[k] = v
         }
         trimToMax()
     }
@@ -119,41 +93,9 @@ class ProbeCache(
     }
 
     private fun flushLocked() {
-        val snapshot = LinkedHashMap<String, ProbeCacheEntryDto>(entries.size)
-        for ((k, v) in entries) {
-            snapshot[k] = v.toDto()
-        }
-        runCatching { store.updateAndFlush { ProbeCacheDoc(entries = snapshot) } }
+        val snapshot = LinkedHashMap<String, ProbeResult>(entries)
+        runCatching { storage.save(snapshot) }
         dirtyCount = 0
-    }
-
-    private fun ProbeResult.toDto() = ProbeCacheEntryDto(
-        kind = kind.name,
-        status = status.name,
-        reason = reason.name,
-        width = width,
-        height = height,
-        durationMs = durationMs,
-        detectedFormat = detectedFormat,
-        probeVersion = probeVersion,
-    )
-
-    private fun ProbeCacheEntryDto.toProbeResult(): ProbeResult? {
-        if (probeVersion != PROBE_VERSION) return null
-        return try {
-            ProbeResult(
-                kind = MediaGroup.valueOf(kind),
-                status = IntegrityStatus.valueOf(status),
-                reason = ProbeReason.valueOf(reason),
-                width = width,
-                height = height,
-                durationMs = durationMs,
-                detectedFormat = detectedFormat,
-                probeVersion = probeVersion,
-            )
-        } catch (_: Throwable) {
-            null
-        }
     }
 
     companion object {
