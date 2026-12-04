@@ -8,19 +8,14 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.core.model.SortConstants
-import com.mohammadjafari.sortview.data.AppConfigStore
-import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.data.Category
-import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.fs.Paths
-import com.mohammadjafari.sortview.fs.TransferHub
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
-import com.mohammadjafari.sortview.media.ThumbnailEngine
 import com.mohammadjafari.sortview.media.groupForExtension
-import com.mohammadjafari.sortview.scan.ScanCache
 import com.mohammadjafari.sortview.transfer.TransferService
 import com.mohammadjafari.sortview.ui.controller.AppSettings
 import com.mohammadjafari.sortview.ui.controller.CategoryController
@@ -56,53 +51,41 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(SortUiState())
     val state: StateFlow<SortUiState> = _state
 
-    // ---------------- controller wiring (v1.5.3 refactor — docs/REFACTOR_PLAN.md) ----------------
-    // Part 1 moved config.json ownership into AppSettings; part 2 moved the
-    // scan + disk scan cache into ScanController — the ScanPort below is
-    // the real controller now, no longer an adapter.
+    private val graph = app.appGraph
+
     private val scan = ScanController(
         scope = viewModelScope,
         state = _state,
-        scanCache = ScanCache(File(app.cacheDir, "scan")),
-        thumbs = ThumbEnginePort(ThumbnailEngine(app)),
-        thumbsDir = File(app.cacheDir, "thumbs"),
+        scanCache = graph.scanCache,
+        thumbs = ThumbEnginePort(graph.thumbnailEngine),
+        thumbsDir = graph.thumbsDir,
         undoActive = { undoCtl.isActive },
     )
 
-    // v1.5.3 refactor part 3: the transfer pipeline + the undo round
-    // machinery live in UndoController; the engine arrives through the
-    // TransferPort adapter below.
     private val undoCtl: UndoController = UndoController(
         scope = viewModelScope,
         state = _state,
-        transfer = TransferEnginePort(TransferHub.engine(app)),
+        transfer = TransferEnginePort(graph.transferCoordinator.engine),
         scan = scan,
         scanMediaPaths = { paths ->
             MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
         },
         startTransferService = { TransferService.start(app) },
+        hub = graph.transferCoordinator,
     )
 
     private val settings = AppSettings(
         scope = viewModelScope,
         state = _state,
-        store = AppConfigStore(app),
+        store = graph.appConfigStore,
         deviceLanguage = {
             app.resources.configuration.locales.get(0).language
         },
         scan = scan,
     )
 
-    // v1.1.0: Android-only feed preferences (quick dock pins, swipe
-    // targets) — they live in filesDir/android_prefs.json via [AndroidPrefs],
-    // NEVER in config.json: the desktop normalize drops unknown keys
-    // (contract #1) and would erase them on the next desktop save.
-    // v1.5.3 refactor part 5: the prefs FLOW lives in FeedController; the
-    // facade only wires the file I/O lambdas.
-    private val androidPrefs = AndroidPrefs(app)
+    private val androidPrefs = graph.androidPrefs
 
-    // v1.5.3 refactor part 5: the feed domain + android_prefs.json
-    // ownership live in FeedController (single owner of FeedPrefs).
     private val feed: FeedController = FeedController(
         scope = viewModelScope,
         state = _state,
@@ -112,12 +95,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         undo = undoCtl,
     )
 
-    // v1.5.3 refactor part 4: the category domain (CRUD, dialogs, sets,
-    // avatars pipeline, grid sends) lives in CategoryController.
     private val category: CategoryController = CategoryController(
         scope = viewModelScope,
         state = _state,
-        sets = CategorySetsStore(CategorySets(app)),
+        sets = CategorySetsStore(graph.categorySets),
         app = app,
         config = settings,
         undo = undoCtl,

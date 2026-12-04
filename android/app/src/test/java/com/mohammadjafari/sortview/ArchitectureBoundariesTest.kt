@@ -8,12 +8,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Automated architecture boundary guard across all Gradle modules
- * (Modularization Phases 1 & 2).
+ * Automated architecture boundary guard across all 6 Gradle modules
+ * (Modularization Phases 1–3).
  *
- * Scans Kotlin source imports across `:core:model`, `:core:probe`, `:core:scan`,
- * `:data:store`, and `:app` and fails unit tests immediately if any forbidden
- * upward, cross-layer, or Android-SDK dependency is introduced.
+ * Scans Kotlin sources across `:core:model`, `:core:probe`, `:core:scan`,
+ * `:core:transfer`, `:data:store`, and `:app` and fails unit tests immediately
+ * if any forbidden upward, cross-layer, Android-SDK, or global-singleton
+ * dependency is introduced.
  */
 class ArchitectureBoundariesTest {
 
@@ -115,6 +116,22 @@ class ArchitectureBoundariesTest {
     }
 
     @Test
+    fun coreTransferNeverDependsOnDataUiTransferServiceScanAndroidOrAppRoot() {
+        assertNoForbiddenImports(
+            relativeDir = "core/transfer/src/main/kotlin",
+            forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.data",
+                "com.mohammadjafari.sortview.ui",
+                "com.mohammadjafari.sortview.transfer",
+                "com.mohammadjafari.sortview.scan",
+                "com.mohammadjafari.sortview.MainActivity",
+                "com.mohammadjafari.sortview.SortViewApp",
+                "android",
+            ),
+        )
+    }
+
+    @Test
     fun dataStoreNeverDependsOnUiTransferScanAndroidOrAppRoot() {
         assertNoForbiddenImports(
             relativeDir = "data/store/src/main/kotlin",
@@ -170,6 +187,60 @@ class ArchitectureBoundariesTest {
         }
         assertTrue(
             "Forbidden `ui` imports in `ui/controller`:\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun uiIntegrityNeverConstructsConcreteStoresOrDelegatesDirectly() {
+        assertNoForbiddenImports(
+            relativeDir = "app/src/main/java/com/mohammadjafari/sortview/ui/integrity",
+            forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.data.integrity",
+                "com.mohammadjafari.sortview.media.probe.DefaultAndroidProbeDelegate",
+            ),
+        )
+    }
+
+    /**
+     * Phase 3 Rule #9: No global mutable singletons (`object` holding mutable
+     * state or process-wide flows/queues) anywhere in `:app` outside the
+     * explicit wiring root (`SortViewApp` / `AppGraph`).
+     */
+    @Test
+    fun noGlobalMutableSingletonsOutsideWiringRoot() {
+        val appSrc = File(androidRoot(), "app/src/main/java/com/mohammadjafari/sortview")
+        val allowedRoots = setOf("SortViewApp.kt", "AppGraph.kt")
+        val objectDecl = Regex("""^\s*(?:internal\s+|private\s+)?object\s+(\w+)""")
+        val mutableField = Regex(
+            """^\s*(?:@Volatile\s+)?(?:private\s+|internal\s+)?(?:var\s+|val\s+\w+\s*=\s*(?:MutableStateFlow|MutableSharedFlow|ConcurrentLinkedQueue|ConcurrentHashMap))""",
+        )
+        val violations = mutableListOf<String>()
+        appSrc.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name !in allowedRoots }
+            .forEach { file ->
+                var currentObject: String? = null
+                var braceDepth = 0
+                for ((idx, raw) in file.readLines().withIndex()) {
+                    val line = raw.substringBefore("//").trim()
+                    if (currentObject == null) {
+                        val m = objectDecl.find(line)
+                        if (m != null && !line.contains("companion object")) {
+                            currentObject = m.groupValues[1]
+                            braceDepth = line.count { it == '{' } - line.count { it == '}' }
+                            if (braceDepth <= 0) currentObject = null
+                        }
+                    } else {
+                        if (braceDepth == 1 && mutableField.containsMatchIn(line)) {
+                            violations += "${file.relativeTo(androidRoot()).path}:${idx + 1} in object $currentObject -> $line"
+                        }
+                        braceDepth += line.count { it == '{' } - line.count { it == '}' }
+                        if (braceDepth <= 0) currentObject = null
+                    }
+                }
+            }
+        assertTrue(
+            "Global mutable singleton(s) found outside wiring root:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }

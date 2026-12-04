@@ -7,9 +7,10 @@ import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
 import com.mohammadjafari.sortview.fs.Filters
+import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
-import com.mohammadjafari.sortview.fs.TransferHub
+import com.mohammadjafari.sortview.fs.TransferHubPort
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,55 +49,33 @@ class UndoController(
     private val startTransferService: () -> Unit,
     private val undoCoordinator: UndoCoordinator = UndoCoordinator(),
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val hub: TransferHubPort = NoOpTransferHubPort,
 ) {
-
     private val undo = undoCoordinator
 
-    // ---------------- engine wiring (SortViewModel init, v1.5.3 part 3) ----------------
-
-    /**
-     * The three engine collectors the facade used to run in its init —
-     * same order, same bodies. Call once from the ViewModel init.
-     */
     fun attach() {
         scope.launch {
             transfer.events.collect { ev ->
-                // Retire pairs a live collector sees so the hub backlog
-                // cannot double-record them (TransferHub.acknowledge).
                 if (ev is TransferEvent.Finished) {
-                    TransferHub.acknowledge(ev.src, ev.newPath)
+                    hub.acknowledge(ev.src, ev.newPath)
                 }
                 onEngineEvent(ev)
             }
         }
-        // v1.0.2: queue counters ride TransferHub.progress — a lossless
-        // StateFlow fed synchronously by the engine (the old QueueUpdated
-        // events shared a finite DROP_OLDEST buffer with the per-item
-        // outcomes and could silently drop, stalling the undo seal).
         scope.launch {
-            TransferHub.progress.collect { p ->
+            hub.progress.collect { p ->
                 state.update {
                     it.copy(queued = p.queued, active = p.active, busy = !p.idle)
                 }
                 if (p.idle) {
-                    // Queue drained — seal the open undo batch only when
-                    // every expected file reported back (desktop L3737-3745).
-                    // reconcile first: a Finished event that ever overflowed
-                    // the bounded flow is still in the hub backlog, so the
-                    // bookkeeping self-heals instead of locking Undo.
                     reconcileOrphanedTransfers()
                     if (undo.sealIfQueueIdle()) refreshUndoState()
                 }
             }
         }
-        // v1.0.2: files dropped by the notification Stop action reach the
-        // undo bookkeeping IMMEDIATELY while this ViewModel is alive —
-        // previously only a fresh ViewModel attach (takeDropped in init)
-        // or a UI-side cancel reconciled them, so a Stop pressed on the
-        // notification locked the current batch forever.
         scope.launch {
-            TransferHub.droppedVersion.collect {
-                val dropped = TransferHub.takeDropped()
+            hub.droppedVersion.collect {
+                val dropped = hub.takeDropped()
                 if (dropped > 0) {
                     undo.openBatchIfClosed()
                     undo.adjustDropped(dropped)
@@ -228,8 +207,8 @@ class UndoController(
      * record() dedups against the pairs the live event already booked.
      */
     fun reconcileOrphanedTransfers() {
-        val orphans = TransferHub.drainCompleted()
-        val dropped = TransferHub.takeDropped()
+        val orphans = hub.drainCompleted()
+        val dropped = hub.takeDropped()
         if (orphans.isEmpty() && dropped == 0) return
         val batchWasOpen = undo.hasOpenBatch
         undo.openBatchIfClosed()
@@ -333,7 +312,7 @@ class UndoController(
     }
 
     fun cancelTransfers() {
-        val dropped = transfer.cancelAll() + TransferHub.takeDropped()
+        val dropped = transfer.cancelAll() + hub.takeDropped()
         // Dropped files never started and will never report back.
         undo.adjustDropped(dropped)
         // cancel_all() emitted queue_updated(0, 0) before the expected count

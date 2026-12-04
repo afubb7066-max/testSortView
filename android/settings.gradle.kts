@@ -20,5 +20,6 @@ include(
     ":core:model",
     ":core:probe",
     ":core:scan",
+    ":core:transfer",
     ":data:store",
 )

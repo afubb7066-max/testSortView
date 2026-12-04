@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
      * system language (desktop app_i18n.load_saved_language parity).
      */
     override fun attachBaseContext(newBase: Context) {
-        val lang = AndroidPrefs.peekLanguage(newBase)
+        val lang = AndroidPrefs.peekLanguage(newBase.filesDir)
         val base = if (lang.isEmpty()) newBase else {
             val cfg = Configuration(newBase.resources.configuration)
             cfg.setLocale(Locale(lang))

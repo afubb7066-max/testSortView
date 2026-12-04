@@ -1,6 +1,5 @@
 package com.mohammadjafari.sortview.media
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -60,9 +59,9 @@ import java.util.zip.ZipFile
  * a low-memory phone — an Error, which the inner Exception-only guards do
  * not cover. Failing back to the type card always beats crashing the app.
  */
-class ThumbnailEngine(context: Context) {
+class ThumbnailEngine(cacheRootDir: File) {
 
-    private val cacheDir: File = File(context.applicationContext.cacheDir, "thumbs")
+    private val cacheDir: File = File(cacheRootDir, "thumbs")
 
     private val memory = object : LruCache<String, Bitmap>(MEMORY_KB) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)

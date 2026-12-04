@@ -1,0 +1,60 @@
+package com.mohammadjafari.sortview
+
+import com.mohammadjafari.sortview.fs.TransferCoordinator
+import com.mohammadjafari.sortview.fs.TransferMessages
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/**
+ * Pure-JVM tests for [TransferCoordinator] (Phase 3 replacement for global TransferHub).
+ */
+class TransferCoordinatorTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    @Test
+    fun completedMovesEnterBacklogUntilDrainedAndAcknowledgePreventsDuplicates() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val coordinator = TransferCoordinator(TransferMessages(), scope)
+            assertTrue(coordinator.isIdle())
+
+            val srcDir = tmp.newFolder("src")
+            val dstDir = tmp.newFolder("dst")
+            val a = File(srcDir, "a.jpg").apply { writeText("hello") }
+            val b = File(srcDir, "b.jpg").apply { writeText("world") }
+
+            // Pre-acknowledge 'a' as if a live UI collector observed it.
+            coordinator.acknowledge(a.absolutePath, File(dstDir, "a.jpg").absolutePath)
+
+            coordinator.engine.enqueue(a.absolutePath, dstDir.absolutePath)
+            coordinator.engine.enqueue(b.absolutePath, dstDir.absolutePath)
+
+            // Wait until both moves settle and collector processes events
+            val deadline = System.currentTimeMillis() + 5_000L
+            while ((!coordinator.isIdle() || !File(dstDir, "b.jpg").exists()) && System.currentTimeMillis() < deadline) {
+                delay(15)
+            }
+            delay(50)
+
+            val drained = coordinator.drainCompleted()
+            assertEquals(1, drained.size)
+            assertEquals(b.absolutePath, drained[0].first)
+            assertEquals(File(dstDir, "b.jpg").absolutePath, drained[0].second)
+            assertTrue(coordinator.drainCompleted().isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+}
