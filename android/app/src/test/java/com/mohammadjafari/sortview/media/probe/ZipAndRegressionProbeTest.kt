@@ -224,15 +224,17 @@ class ZipAndRegressionProbeTest {
     }
 
     @Test
-    fun probeVersionIs2AndInvalidatesV1CacheEntries() {
-        assertEquals(2, PROBE_VERSION)
-        val cacheFile = File(tmp.root, "legacy_v1_cache.json")
-        val legacyKey = "abc123"
+    fun probeVersionIs3AndInvalidatesV1AndV2CacheEntries() {
+        assertEquals(3, PROBE_VERSION)
+        val cacheFile = File(tmp.root, "legacy_v1_v2_cache.json")
+        val legacyV1 = "abc123"
+        val legacyV2 = "def456"
         cacheFile.writeText(
-            """{"schemaVersion":1,"entries":{"$legacyKey":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1}}}""",
+            """{"schemaVersion":2,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2}}}""",
         )
         val cache = ProbeCache(cacheFile)
-        assertNull(cache.get(legacyKey))
+        assertNull(cache.get(legacyV1))
+        assertNull(cache.get(legacyV2))
     }
 
     companion object {

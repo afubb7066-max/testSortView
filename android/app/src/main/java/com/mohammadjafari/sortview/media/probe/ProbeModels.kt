@@ -76,4 +76,4 @@ data class ProbeResult(
 )
 
 /** Bump whenever walker/sniffer rules change to invalidate stale cache entries. */
-const val PROBE_VERSION: Int = 2
+const val PROBE_VERSION: Int = 3

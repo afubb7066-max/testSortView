@@ -27,6 +27,10 @@ object RiffWalker {
         val tag = String(hdr, 0, 4, Charsets.US_ASCII)
         val riffSize = u32le(hdr, 4)
         val form = String(hdr, 8, 4, Charsets.US_ASCII)
+        // EBU Tech 3306 RF64 (>4 GB broadcast WAV) uses "RF64" + 0xFFFFFFFF + "WAVE" (rule R7).
+        if (expectedForm == "WAVE" && tag == "RF64" && form == "WAVE") {
+            return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
+        }
         if (tag != "RIFF" || form != expectedForm) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.INVALID_RIFF_STRUCTURE)
         }
