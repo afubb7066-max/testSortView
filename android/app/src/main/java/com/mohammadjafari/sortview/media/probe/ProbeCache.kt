@@ -68,25 +68,31 @@ class ProbeCache(
         entries[key]
     }
 
-    fun put(key: String, result: ProbeResult, flushNow: Boolean = false) = synchronized(lock) {
-        ensureLoaded()
-        entries[key] = result
-        trimToMax()
-        dirtyCount++
-        if (flushNow || dirtyCount >= FLUSH_BATCH_SIZE) {
-            flushLocked()
+    fun put(key: String, result: ProbeResult, flushNow: Boolean = false) {
+        synchronized(lock) {
+            ensureLoaded()
+            entries[key] = result
+            trimToMax()
+            dirtyCount++
+            if (flushNow || dirtyCount >= FLUSH_BATCH_SIZE) {
+                flushLocked()
+            }
         }
     }
 
-    fun flush() = synchronized(lock) {
-        if (loaded && dirtyCount > 0) flushLocked()
+    fun flush() {
+        synchronized(lock) {
+            if (loaded && dirtyCount > 0) flushLocked()
+        }
     }
 
-    fun clear() = synchronized(lock) {
-        entries.clear()
-        loaded = true
-        dirtyCount = 0
-        runCatching { store.updateAndFlush { ProbeCacheDoc() } }
+    fun clear() {
+        synchronized(lock) {
+            entries.clear()
+            loaded = true
+            dirtyCount = 0
+            runCatching { store.updateAndFlush { ProbeCacheDoc() } }
+        }
     }
 
     fun size(): Int = synchronized(lock) {
