@@ -64,7 +64,27 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
     private const val MAX_DEEP_SAMPLES = 50_000
     private const val MAX_DEEP_VIDEO_MS = 10_000L
 
+    /** Cached lowercase video decoder MIME types supported by this device. */
+    private val supportedVideoMimes: Set<String> by lazy {
+        runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .filterNot { it.isEncoder }
+                .flatMap { it.supportedTypes.asIterable() }
+                .map { it.lowercase() }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
+
     override fun probeImage(file: File, depth: ProbeDepth): ImagePlatformOutcome {
+        val ext = file.extension.lowercase()
+        // Older Android builds lack native HEIC (< API 28) / AVIF (< API 31) decoders;
+        // trust the structural walker instead of raising false SUSPECT noise.
+        if ((ext == "heic" || ext == "heif") && Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return ImagePlatformOutcome(ok = true)
+        }
+        if (ext == "avif" && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return ImagePlatformOutcome(ok = true)
+        }
         return try {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, opts)
@@ -78,31 +98,38 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
             }
             // Deep image decode check with partial-image detection on API 28+.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                var partial = false
-                val src = ImageDecoder.createSource(file)
-                val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
-                    // Downscale huge images so deep scan stays OOM-safe.
-                    val maxDim = maxOf(info.size.width, info.size.height)
-                    if (maxDim > 512) {
-                        val scale = 512f / maxDim.toFloat()
-                        decoder.setTargetSize(
-                            maxOf(1, (info.size.width * scale).toInt()),
-                            maxOf(1, (info.size.height * scale).toInt()),
-                        )
+                try {
+                    val src = ImageDecoder.createSource(file)
+                    val bmp = ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                        // Downscale huge images so deep scan stays OOM-safe.
+                        val maxDim = maxOf(info.size.width, info.size.height)
+                        if (maxDim > 512) {
+                            val scale = 512f / maxDim.toFloat()
+                            decoder.setTargetSize(
+                                maxOf(1, (info.size.width * scale).toInt()),
+                                maxOf(1, (info.size.height * scale).toInt()),
+                            )
+                        }
+                        // Returning false forces DecodeException on truncated/partial image streams.
+                        decoder.setOnPartialImageListener { _ -> false }
                     }
-                    decoder.setOnPartialImageListener { _ ->
-                        partial = true
-                        false
-                    }
+                    bmp.recycle()
+                    ImagePlatformOutcome(
+                        ok = true,
+                        width = w,
+                        height = h,
+                        partialOrFailed = false,
+                        checkedCompleteDecode = true,
+                    )
+                } catch (_: ImageDecoder.DecodeException) {
+                    ImagePlatformOutcome(
+                        ok = false,
+                        width = w,
+                        height = h,
+                        partialOrFailed = true,
+                        checkedCompleteDecode = true,
+                    )
                 }
-                bmp.recycle()
-                ImagePlatformOutcome(
-                    ok = !partial,
-                    width = w,
-                    height = h,
-                    partialOrFailed = partial,
-                    checkedCompleteDecode = true,
-                )
             } else {
                 val sample = maxOf(1, maxOf(w, h) / 512)
                 val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
@@ -118,11 +145,7 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 )
             }
         } catch (_: Throwable) {
-            ImagePlatformOutcome(
-                ok = false,
-                partialOrFailed = true,
-                checkedCompleteDecode = depth == ProbeDepth.DEEP && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
-            )
+            ImagePlatformOutcome(ok = false, partialOrFailed = true, checkedCompleteDecode = false)
         }
     }
 
@@ -131,7 +154,9 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
         var width: Int? = null
         var height: Int? = null
         var durationMs: Long? = null
+        var videoTrackIdx = -1
         var videoMime: String? = null
+        var isHdrVideo = false
         try {
             extractor.setDataSource(file.absolutePath)
             val trackCount = extractor.trackCount
@@ -143,12 +168,25 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 )
             }
             for (i in 0 until trackCount) {
-                val mime = runCatching { extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) }.getOrNull()
+                val fmt = runCatching { extractor.getTrackFormat(i) }.getOrNull() ?: continue
+                val mime = fmt.getString(MediaFormat.KEY_MIME)
                 if (mime != null && mime.startsWith("video/")) {
+                    videoTrackIdx = i
                     videoMime = mime
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                        fmt.containsKey(MediaFormat.KEY_COLOR_TRANSFER)
+                    ) {
+                        val transfer = runCatching { fmt.getInteger(MediaFormat.KEY_COLOR_TRANSFER) }.getOrNull()
+                        isHdrVideo = transfer == MediaFormat.COLOR_TRANSFER_ST2084 ||
+                            transfer == MediaFormat.COLOR_TRANSFER_HLG
+                    }
                     break
                 }
             }
+            val selectedTrack = if (videoTrackIdx >= 0) videoTrackIdx else 0
+            extractor.selectTrack(selectedTrack)
+            val hasReadableSample = extractor.sampleTime >= 0L
+
             var deepFrameFailed = false
             val mmr = MediaMetadataRetriever()
             try {
@@ -156,11 +194,12 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 width = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                 height = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-                // Deep mode: decode one midpoint sync frame (or start frame) ONLY when the device
-                // has a decoder for the video codec so unsupported codecs never cause false SUSPECT.
+                // Deep mode: decode one midpoint sync frame ONLY when the device supports the
+                // codec and video is non-HDR (10-bit HDR often returns null on mid-range MMR).
                 if (depth == ProbeDepth.DEEP &&
                     videoMime != null &&
-                    isVideoCodecSupported(videoMime) &&
+                    !isHdrVideo &&
+                    videoMime.lowercase() in supportedVideoMimes &&
                     durationMs != null &&
                     durationMs > 0L
                 ) {
@@ -179,7 +218,9 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 runCatching { mmr.release() }
             }
 
-            if (durationMs != null && durationMs <= 0L && file.length() > 1024L) {
+            // Screen recordings / Live Photos sometimes report durationMs == 0 while still holding
+            // valid media samples; flag ZERO_DURATION only when no readable sample exists either.
+            if (durationMs != null && durationMs <= 0L && file.length() > 1024L && !hasReadableSample) {
                 return MediaPlatformOutcome(
                     ok = false,
                     hasTracks = true,
@@ -202,7 +243,6 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
             }
 
             if (depth == ProbeDepth.DEEP) {
-                extractor.selectTrack(0)
                 val startMs = System.currentTimeMillis()
                 var samples = 0
                 while (samples < MAX_DEEP_SAMPLES &&
@@ -237,6 +277,8 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     reason = ProbeReason.CONTAINER_NO_TRACKS,
                 )
             }
+            extractor.selectTrack(0)
+            val hasReadableSample = extractor.sampleTime >= 0L
             val mmr = MediaMetadataRetriever()
             var durationMs: Long? = null
             try {
@@ -247,7 +289,7 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
             } finally {
                 runCatching { mmr.release() }
             }
-            if (durationMs != null && durationMs <= 0L && file.length() > 1024L) {
+            if (durationMs != null && durationMs <= 0L && file.length() > 1024L && !hasReadableSample) {
                 return MediaPlatformOutcome(
                     ok = false,
                     durationMs = durationMs,
@@ -265,37 +307,35 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
     override fun probePdf(file: File): PdfPlatformOutcome = probePdf(file, ProbeDepth.QUICK)
 
     override fun probePdf(file: File, depth: ProbeDepth): PdfPlatformOutcome {
+        val pfd = try {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (_: Throwable) {
+            return PdfPlatformOutcome.RENDER_FAILED
+        }
         return try {
-            val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            try {
-                val renderer = PdfRenderer(pfd)
-                try {
-                    val pages = renderer.pageCount
-                    if (pages <= 0) return PdfPlatformOutcome.RENDER_FAILED
-                    if (depth == ProbeDepth.DEEP) {
-                        renderer.openPage(0).close()
-                        if (pages > 1) {
-                            renderer.openPage(pages - 1).close()
-                        }
-                    }
-                    PdfPlatformOutcome.OK
-                } finally {
-                    runCatching { renderer.close() }
-                }
-            } finally {
-                runCatching { pfd.close() }
+            val renderer = try {
+                PdfRenderer(pfd)
+            } catch (_: SecurityException) {
+                // PdfRenderer(pfd) throws SecurityException specifically when password-protected (R7).
+                return PdfPlatformOutcome.PASSWORD_PROTECTED
             }
-        } catch (_: SecurityException) {
-            // Password-protected PDF is NEVER corrupt (rule R7).
-            PdfPlatformOutcome.PASSWORD_PROTECTED
+            try {
+                val pages = renderer.pageCount
+                if (pages <= 0) return PdfPlatformOutcome.RENDER_FAILED
+                if (depth == ProbeDepth.DEEP) {
+                    renderer.openPage(0).close()
+                    if (pages > 1) {
+                        renderer.openPage(pages - 1).close()
+                    }
+                }
+                PdfPlatformOutcome.OK
+            } finally {
+                runCatching { renderer.close() }
+            }
         } catch (_: Throwable) {
             PdfPlatformOutcome.RENDER_FAILED
+        } finally {
+            runCatching { pfd.close() }
         }
     }
-
-    private fun isVideoCodecSupported(mime: String): Boolean = runCatching {
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
-            !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
-        }
-    }.getOrDefault(false)
 }

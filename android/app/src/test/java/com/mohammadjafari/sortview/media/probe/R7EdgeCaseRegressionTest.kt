@@ -205,6 +205,94 @@ class R7EdgeCaseRegressionTest {
         assertEquals(IntegrityStatus.SUSPECT, deepProbe.probe(pdf, ProbeDepth.DEEP).status)
     }
 
+    @Test
+    fun heicHeifAvifStructuralValidationDistinguishesHealthyFromTruncated() {
+        val ftypHeic = mp4Box("ftyp", "heic\u0000\u0000\u0000\u0000mif1heic".toByteArray(Charsets.US_ASCII))
+        val ftypAvif = mp4Box("ftyp", "avif\u0000\u0000\u0000\u0000mif1avif".toByteArray(Charsets.US_ASCII))
+        val meta = mp4Box("meta", ByteArray(24) { 0x11 })
+        val mdat = mp4Box("mdat", ByteArray(48) { 0x22 })
+
+        val okHeic = tmp.newFile("ok.heic").apply { writeBytes(ftypHeic + meta + mdat) }
+        assertEquals(IntegrityStatus.OK, probe.probe(okHeic, ProbeDepth.QUICK).status)
+
+        val okAvifWithTrailer = tmp.newFile("ok.avif").apply {
+            writeBytes(ftypAvif + meta + mdat + byteArrayOf(0x88.toByte(), 0x99.toByte(), 0xAA.toByte()))
+        }
+        assertEquals(IntegrityStatus.OK, probe.probe(okAvifWithTrailer, ProbeDepth.QUICK).status)
+
+        val noMetaHeic = tmp.newFile("no_meta.heic").apply { writeBytes(ftypHeic + mdat) }
+        assertEquals(IntegrityStatus.DEFINITELY_CORRUPT, probe.probe(noMetaHeic, ProbeDepth.QUICK).status)
+
+        val truncMdat = (ftypHeic + meta + mdat).copyOf(ftypHeic.size + meta.size + 16)
+        val truncHeic = tmp.newFile("trunc_mdat.heic").apply { writeBytes(truncMdat) }
+        assertEquals(IntegrityStatus.DEFINITELY_CORRUPT, probe.probe(truncHeic, ProbeDepth.QUICK).status)
+    }
+
+    @Test
+    fun gifValidationChecksDimensionsGctAndSoftTrailer() {
+        // Valid GIF89a (2x2, 2-color GCT = 6 bytes, image data, 0x3B trailer) -> OK
+        val validGif = "GIF89a".toByteArray() +
+            byteArrayOf(2, 0, 2, 0, 0x80.toByte(), 0, 0) +
+            ByteArray(6) { 0x22 } +
+            byteArrayOf(0x2C, 0, 0, 0, 0, 2, 0, 2, 0, 0, 0x02, 0x00, 0x3B)
+        assertEquals(
+            IntegrityStatus.OK,
+            probe.probeSource(ByteArrayProbeSource(validGif), "gif").status,
+        )
+
+        // Valid GIF missing 0x3B trailer -> SUSPECT (never DEFINITELY_CORRUPT, R7)
+        val noTrailer = validGif.copyOf(validGif.size - 1)
+        assertEquals(
+            IntegrityStatus.SUSPECT,
+            probe.probeSource(ByteArrayProbeSource(noTrailer), "gif").status,
+        )
+
+        // Truncated inside Global Color Table (256-color GCT = 768 bytes, file only 40 bytes) -> DEFINITELY_CORRUPT
+        val truncGct = "GIF89a".toByteArray() +
+            byteArrayOf(10, 0, 10, 0, 0x87.toByte(), 0, 0) +
+            ByteArray(27) { 0x11 }
+        assertEquals(
+            IntegrityStatus.DEFINITELY_CORRUPT,
+            probe.probeSource(ByteArrayProbeSource(truncGct), "gif").status,
+        )
+    }
+
+    @Test
+    fun wavRejectsBare12ByteStubAndMarksFmtWithoutDataSuspect() {
+        val bareStub = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray(Charsets.US_ASCII))
+            putInt(0)
+            put("WAVE".toByteArray(Charsets.US_ASCII))
+        }.array()
+        assertEquals(
+            IntegrityStatus.DEFINITELY_CORRUPT,
+            probe.probeSource(ByteArrayProbeSource(bareStub), "wav").status,
+        )
+
+        val fmtOnly = ByteBuffer.allocate(36).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray(Charsets.US_ASCII))
+            putInt(28)
+            put("WAVE".toByteArray(Charsets.US_ASCII))
+            put("fmt ".toByteArray(Charsets.US_ASCII))
+            putInt(16)
+            put(ByteArray(16) { 1 })
+        }.array()
+        assertEquals(
+            IntegrityStatus.SUSPECT,
+            probe.probeSource(ByteArrayProbeSource(fmtOnly), "wav").status,
+        )
+    }
+
+    @Test
+    fun scannerDefersSlightFutureClockSkewButNotFarFutureTimestamps() {
+        val f = tmp.newFile("skew.jpg").apply { writeBytes(ByteArray(16) { 1 }) }
+        val now = f.lastModified()
+        // File modified 3s in the future (minor clock skew) -> deferred
+        assertEquals(true, IntegrityScanner.isDeferredInProgress(f, now - 3_000L))
+        // File with broken timestamp 10 minutes in the future -> NOT permanently deferred
+        assertEquals(false, IntegrityScanner.isDeferredInProgress(f, now - 600_000L))
+    }
+
     private fun fakeImageDelegate(outcome: ImagePlatformOutcome) = object : PlatformProbeDelegate {
         override fun probeImage(file: java.io.File, depth: ProbeDepth) = outcome
         override fun probeVideo(file: java.io.File, depth: ProbeDepth) = MediaPlatformOutcome(ok = true)

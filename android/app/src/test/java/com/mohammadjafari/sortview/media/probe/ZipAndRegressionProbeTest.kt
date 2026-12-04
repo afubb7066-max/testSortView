@@ -224,19 +224,19 @@ class ZipAndRegressionProbeTest {
     }
 
     @Test
-    fun probeVersionIs5AndInvalidatesLegacyCacheEntries() {
-        assertEquals(5, PROBE_VERSION)
-        val cacheFile = File(tmp.root, "legacy_v1_to_v4_cache.json")
+    fun probeVersionIs6AndInvalidatesLegacyCacheEntries() {
+        assertEquals(6, PROBE_VERSION)
+        val cacheFile = File(tmp.root, "legacy_v1_to_v5_cache.json")
         val legacyV1 = "abc123"
         val legacyV2 = "def456"
-        val legacyV4 = "jkl012"
+        val legacyV5 = "mno345"
         cacheFile.writeText(
-            """{"schemaVersion":4,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2},"$legacyV4":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"TRUNCATED_JPEG","probeVersion":4}}}""",
+            """{"schemaVersion":5,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2},"$legacyV5":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"TRUNCATED_JPEG","probeVersion":5}}}""",
         )
         val cache = ProbeCache(cacheFile)
         assertNull(cache.get(legacyV1))
         assertNull(cache.get(legacyV2))
-        assertNull(cache.get(legacyV4))
+        assertNull(cache.get(legacyV5))
     }
 
     companion object {
@@ -249,11 +249,17 @@ class ZipAndRegressionProbeTest {
         }
 
         private fun buildWavWithRawRiffSize(riffSize: Long, actualPayload: Int): ByteArray {
-            val bb = ByteBuffer.allocate(12 + actualPayload).order(ByteOrder.LITTLE_ENDIAN)
+            val dataLen = maxOf(0, actualPayload - 32)
+            val bb = ByteBuffer.allocate(12 + 24 + 8 + dataLen).order(ByteOrder.LITTLE_ENDIAN)
             bb.put("RIFF".toByteArray(Charsets.US_ASCII))
             bb.putInt(riffSize.toInt())
             bb.put("WAVE".toByteArray(Charsets.US_ASCII))
-            bb.put(ByteArray(actualPayload) { 0x44 })
+            bb.put("fmt ".toByteArray(Charsets.US_ASCII))
+            bb.putInt(16)
+            bb.put(ByteArray(16) { 1 })
+            bb.put("data".toByteArray(Charsets.US_ASCII))
+            bb.putInt(dataLen)
+            bb.put(ByteArray(dataLen) { 0x44 })
             return bb.array()
         }
 

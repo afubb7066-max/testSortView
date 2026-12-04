@@ -51,12 +51,23 @@ class FileProbeAndScannerTest {
         assertEquals(IntegrityStatus.UNSUPPORTED, pdfRes.status)
         assertEquals(ProbeReason.PASSWORD_PROTECTED_PDF, pdfRes.reason)
 
-        // HEIC -> UNSUPPORTED (never corrupt!)
+        // Valid HEIC with failing platform decoder -> SUSPECT (never DEFINITELY_CORRUPT!)
         val heic = tmp.newFile("iphone.heic").apply {
-            writeBytes(byteArrayOf(0, 0, 0, 24) + "ftypheic\u0000\u0000\u0000\u0000mif1heic".toByteArray())
+            writeBytes(
+                byteArrayOf(0, 0, 0, 24) + "ftypheic\u0000\u0000\u0000\u0000mif1heic".toByteArray() +
+                    byteArrayOf(0, 0, 0, 16) + "meta\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000".toByteArray() +
+                    byteArrayOf(0, 0, 0, 16) + "mdat\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008".toByteArray(),
+            )
         }
         val heicRes = probe.probe(heic, ProbeDepth.QUICK)
-        assertEquals(IntegrityStatus.UNSUPPORTED, heicRes.status)
+        assertEquals(IntegrityStatus.SUSPECT, heicRes.status)
+
+        // RAW DNG -> UNSUPPORTED (never corrupt!)
+        val rawDng = tmp.newFile("photo.dng").apply {
+            writeBytes(byteArrayOf(0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00) + ByteArray(32) { 1 })
+        }
+        val dngRes = probe.probe(rawDng, ProbeDepth.QUICK)
+        assertEquals(IntegrityStatus.UNSUPPORTED, dngRes.status)
     }
 
     @Test

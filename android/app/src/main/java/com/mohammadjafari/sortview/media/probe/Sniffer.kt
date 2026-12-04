@@ -17,6 +17,7 @@ object Sniffer {
     /** Extensions with mandatory binary headers where 0 bytes or all-zero header is impossible. */
     val KNOWN_STRUCTURED_EXTS: Set<String> = setOf(
         "jpg", "jpeg", "png", "webp", "bmp", "gif",
+        "heic", "heif", "avif",
         "mp4", "m4v", "mov", "3gp", "mkv", "webm",
         "mp3", "m4a", "aac", "ogg", "wav", "flac",
         "pdf",
@@ -25,7 +26,7 @@ object Sniffer {
 
     /** Media/archive extensions where deep validation is not done or codec may be missing. */
     val UNSUPPORTED_OR_TYPE_ONLY_EXTS: Set<String> = setOf(
-        "heic", "heif", "avif", "raw", "dng", "cr2", "nef", "arw",
+        "raw", "dng", "cr2", "nef", "arw",
         "avi", "wmv", "flv", "rmvb", "wma",
         "rar", "7z", "tar", "gz", "tgz",
     )
@@ -173,6 +174,7 @@ object Sniffer {
         "webp" -> detected == "webp"
         "gif" -> detected == "gif"
         "bmp" -> detected == "bmp"
+        "heic", "heif", "avif" -> detected == "heic"
         "wav" -> detected == "wav"
         "pdf" -> detected == "pdf"
         "mkv", "webm" -> detected == "mkv"

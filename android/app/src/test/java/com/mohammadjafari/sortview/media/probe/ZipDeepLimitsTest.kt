@@ -105,13 +105,19 @@ class ZipDeepLimitsTest {
 
     @Test
     fun rf64BroadcastWavIsHealthyNeverCorrupt() {
-        val rf64 = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN).apply {
+        val rf64 = ByteBuffer.allocate(96).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RF64".toByteArray(Charsets.US_ASCII))
             putInt(-1) // 0xFFFFFFFF size sentinel per EBU Tech 3306
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("ds64".toByteArray(Charsets.US_ASCII))
             putInt(28)
-            put(ByteArray(44))
+            put(ByteArray(28))
+            put("fmt ".toByteArray(Charsets.US_ASCII))
+            putInt(16)
+            put(ByteArray(16) { 1 })
+            put("data".toByteArray(Charsets.US_ASCII))
+            putInt(-1)
+            put(ByteArray(16) { 0x22 })
         }.array()
         val f = tmp.newFile("broadcast_4gb.wav").apply { writeBytes(rf64) }
         val quick = probe.probe(f, ProbeDepth.QUICK)

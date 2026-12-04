@@ -223,7 +223,8 @@ class IntegrityScanner(
         fun isDeferredInProgress(file: File, nowMs: Long): Boolean {
             if (file.extension.lowercase() in IN_PROGRESS_EXTS) return true
             val ageMs = nowMs - file.lastModified()
-            return ageMs in 0L until RECENT_MODIFICATION_WINDOW_MS
+            // Allow up to 5s of minor clock skew without permanently deferring far-future timestamps.
+            return ageMs in -5_000L until RECENT_MODIFICATION_WINDOW_MS
         }
     }
 }
