@@ -1,15 +1,11 @@
-package com.mohammadjafari.sortview.ui.controller
+package com.mohammadjafari.sortview.core.controller
 
-import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.net.Uri
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.CategoryMenuAction
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
-import com.mohammadjafari.sortview.data.Category
+import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.normalizeCategories
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,26 +13,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.IOException
 
 /**
  * v1.5.3 refactor part 4: the category domain extracted from SortViewModel
  * (structure-only move — docs/REFACTOR_PLAN.md).
  *
- * Owns category CRUD/dialog/menu state, reorder and grid-send guards, saved
- * sets and avatar bookkeeping. Config writes go through [ConfigPort], enqueue
- * through [UndoController], and set I/O through [CategorySetsPort]. Android
- * avatar decoding remains here until the controller-module extraction moves
- * it behind an app port. Removal asks the feed side (via [forgetCategory]) to
- * drop avatar, quick-dock and swipe references; android_prefs.json stays single-owner.
+ * Owns category CRUD/dialog/menu state, reorder and grid-send guards. Config
+ * writes go through [ConfigPort], enqueue through [UndoController], and Android
+ * avatar decoding through [AvatarImagePort]. Category-set workflows live in
+ * [CategorySetController]. Removal asks the feed side to drop its preferences.
  */
 class CategoryController(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<SortUiState>,
-    private val sets: CategorySetsPort,
-    private val app: Application,
+    private val avatarsDir: File,
+    private val avatarImages: AvatarImagePort,
     private val defaultCategoryName: () -> String,
     private val config: ConfigPort,
     private val undo: UndoController,
@@ -268,200 +259,20 @@ class CategoryController(
         }
     }
 
-    // ---------------- category sets (main.py L2728-2781) ----------------
-
-    fun startSaveCategorySet() {
-        state.update { it.copy(setSaveDialog = true) }
-    }
-
-    fun dismissSaveCategorySet() {
-        state.update { it.copy(setSaveDialog = false) }
-    }
-
-    /**
-     * save_category_set (L2728): writes filesDir/category_sets/<stem>.json
-     * with the SAME JSON shape the desktop writes (contract #3); the saved
-     * file name is reported in the status like the desktop message.
-     */
-    fun saveCategorySet(name: String) {
-        val clean = name.trim()
-        if (clean.isEmpty()) {
-            state.update { it.copy(setSaveDialog = false) }
-            return
-        }
-        try {
-            val fp = sets.save(clean, state.value.categories)
-            state.update {
-                it.copy(
-                    setSaveDialog = false,
-                    status = statusOf(MsgKey.MSG_SET_SAVED, "name" to fp.name),
-                )
-            }
-        } catch (e: Exception) {
-            state.update {
-                it.copy(
-                    setSaveDialog = false,
-                    status = statusOf(MsgKey.ERR_SET_SAVE, "e" to (e.message ?: e.toString())),
-                )
-            }
-        }
-    }
-
-    /**
-     * load_category_set opening step (L2738-2744): no saved sets -> the
-     * "No saved category sets found." message; otherwise the picker opens.
-     */
-    fun startLoadCategorySet() {
-        val files = sets.list()
-        if (files.isEmpty()) {
-            state.update { it.copy(status = statusOf(MsgKey.ERR_NO_SETS)) }
-            return
-        }
-        state.update { it.copy(setLoadDialog = true, setFiles = files) }
-    }
-
-    fun dismissLoadCategorySet() {
-        state.update { it.copy(setLoadDialog = false, pendingLoadSet = null) }
-    }
-
-    /** A set was chosen — next comes "Replace existing categories or merge?" (L2750-2751). */
-    fun chooseCategorySet(fileName: String) {
-        state.update { it.copy(pendingLoadSet = fileName) }
-    }
-
-    fun cancelReplaceMerge() {
-        state.update { it.copy(pendingLoadSet = null) }
-    }
-
-    /**
-     * load_category_set apply step (L2746-2757): normalize decides validity,
-     * then Replace (list swap) or Merge (normalize(existing + new)); the
-     * result is persisted like the desktop _save_config.
-     */
-    fun applyCategorySet(replace: Boolean) {
-        val st = state.value
-        val fileName = st.pendingLoadSet ?: return
-        try {
-            val newCats = sets.read(fileName)
-            if (newCats.isEmpty()) {
-                state.update {
-                    it.copy(
-                        pendingLoadSet = null,
-                        setLoadDialog = false,
-                        status = statusOf(MsgKey.ERR_SET_NO_VALID),
-                    )
-                }
-                return
-            }
-            val merged = if (replace) newCats else normalizeCategories(st.categories + newCats)
-            state.update {
-                it.copy(
-                    categories = merged,
-                    pendingLoadSet = null,
-                    setLoadDialog = false,
-                    status = statusOf(MsgKey.MSG_SET_LOADED),
-                )
-            }
-            config.saveConfig()
-        } catch (e: Exception) {
-            state.update {
-                it.copy(
-                    pendingLoadSet = null,
-                    setLoadDialog = false,
-                    status = statusOf(MsgKey.ERR_SET_LOAD, "e" to (e.message ?: e.toString())),
-                )
-            }
-        }
-    }
-
-    /** export_category_set_to_file (L2761): SAF CREATE_DOCUMENT target. */
-    fun exportCategorySetTo(uri: Uri) {
-        try {
-            sets.exportTo(uri, state.value.categories)
-            val name = uri.lastPathSegment ?: uri.toString()
-            state.update { it.copy(status = statusOf(MsgKey.MSG_EXPORTED_TO, "path" to name)) }
-        } catch (e: Exception) {
-            state.update {
-                it.copy(status = statusOf(MsgKey.ERR_SET_EXPORT, "e" to (e.message ?: e.toString())))
-            }
-        }
-    }
-
-    /**
-     * import_category_set_from_file (L2771): always MERGES into the current
-     * list (normalize(existing + imported)) — desktop parity.
-     */
-    fun importCategorySetFrom(uri: Uri) {
-        try {
-            val newCats = sets.importFrom(uri)
-            if (newCats.isEmpty()) {
-                state.update { it.copy(status = statusOf(MsgKey.ERR_SET_NO_VALID_FILE)) }
-                return
-            }
-            val merged = normalizeCategories(state.value.categories + newCats)
-            state.update {
-                it.copy(
-                    categories = merged,
-                    status = statusOf(MsgKey.MSG_IMPORTED_N, "n" to newCats.size),
-                )
-            }
-            config.saveConfig()
-        } catch (e: Exception) {
-            state.update { it.copy(status = statusOf(MsgKey.ERR_SET_IMPORT, "e" to (e.message ?: e.toString()))) }
-        }
-    }
-
     // ---------------- category avatars (v1.3.0) ----------------
 
-    /**
-     * v1.3.0: store a user-picked profile picture for a category. The
-     * gallery [uri] is decoded on IO, centre-cropped to a square and
-     * re-encoded at 256×256 into filesDir/category_avatars/ — an app-
-     * private copy, so the original being deleted or moved in the gallery
-     * can never blank the avatar. The path -> file mapping lives in
-     * FeedPrefs.categoryAvatars (android_prefs.json — NEVER config.json,
-     * contract #1); the previous picture file is deleted when replaced.
-     *
-     * The one documented Android exception in the controller layer: the
-     * decode/re-encode pipeline is BitmapFactory/ContentResolver work and
-     * cannot run without them (docs/REFACTOR_PLAN.md §4).
-     */
-    fun setCategoryAvatarImage(categoryPath: String, uri: Uri) {
+    /** Save a private, scaled avatar copy; Android decoding stays behind the port. */
+    fun setCategoryAvatarImage(categoryPath: String, uri: String) {
         if (categoryPath.isBlank()) return
         scope.launch(Dispatchers.IO) {
-            val out = avatarFileFor(categoryPath, app)
+            val out = avatarFileFor(categoryPath)
             val ok = try {
-                val cr = app.contentResolver
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw IOException("not an image")
-                var sample = 1
-                var w = bounds.outWidth
-                var h = bounds.outHeight
-                while (w / 2 >= CATEGORY_AVATAR_PX && h / 2 >= CATEGORY_AVATAR_PX) {
-                    sample *= 2
-                    w /= 2
-                    h /= 2
-                }
-                val src = cr.openInputStream(uri)?.use {
-                    BitmapFactory.decodeStream(
-                        it,
-                        null,
-                        BitmapFactory.Options().apply { inSampleSize = sample },
-                    )
-                } ?: throw IOException("cannot open the picked image")
-                FileOutputStream(out).use { fos ->
-                    centerCropSquare(src, CATEGORY_AVATAR_PX)
-                        .compress(Bitmap.CompressFormat.JPEG, 88, fos)
-                }
-                true
+                out.parentFile?.mkdirs()
+                avatarImages.saveScaledAvatar(uri, out, CATEGORY_AVATAR_PX)
             } catch (_: Exception) {
                 false
             }
             if (ok) {
-                // The android_prefs.json bookkeeping (previous picture file
-                // deletion + the FeedPrefs.categoryAvatars write) stays with
-                // the feed side — android_prefs.json is single-owner.
                 onAvatarSaved(categoryPath, out.absolutePath)
                 state.update { it.copy(status = statusOf(MsgKey.MSG_AVATAR_SAVED)) }
             } else {
@@ -470,38 +281,12 @@ class CategoryController(
         }
     }
 
-    /** MD5-of-path file name inside filesDir/category_avatars/. */
-    private fun avatarFileFor(categoryPath: String, app: Application): File {
-        val md = java.security.MessageDigest
-            .getInstance("MD5")
+    /** MD5-of-category-path file name inside the app-private avatar directory. */
+    private fun avatarFileFor(categoryPath: String): File {
+        val md = java.security.MessageDigest.getInstance("MD5")
             .digest(categoryPath.toByteArray(Charsets.UTF_8))
         val name = md.joinToString("") { "%02x".format(it) }
-        val unique = "${name}_${System.currentTimeMillis()}"
-        return File(File(app.filesDir, "category_avatars").apply { mkdirs() }, "$unique.jpg")
-    }
-
-    /** Centre-crop [src] into a [targetPx]-square bitmap. */
-    private fun centerCropSquare(src: Bitmap, targetPx: Int): Bitmap {
-        val side = minOf(src.width, src.height)
-        val scaled = if (side > targetPx) {
-            val scale = targetPx.toFloat() / side
-            Bitmap.createScaledBitmap(
-                src,
-                (src.width * scale).toInt().coerceAtLeast(1),
-                (src.height * scale).toInt().coerceAtLeast(1),
-                true,
-            )
-        } else {
-            src
-        }
-        val s = minOf(scaled.width, scaled.height)
-        return Bitmap.createBitmap(
-            scaled,
-            (scaled.width - s) / 2,
-            (scaled.height - s) / 2,
-            s,
-            s,
-        )
+        return File(avatarsDir, "${name}_${System.currentTimeMillis()}.jpg")
     }
 
     companion object {

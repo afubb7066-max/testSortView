@@ -1,17 +1,11 @@
-package com.mohammadjafari.sortview
+package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 
-import android.app.Application
-import android.net.Uri
-import com.mohammadjafari.sortview.data.Category
-import com.mohammadjafari.sortview.ui.CategoryMenuAction
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.controller.CategoryController
-import com.mohammadjafari.sortview.ui.controller.CategorySetsPort
-import com.mohammadjafari.sortview.ui.controller.TransferPort
-import com.mohammadjafari.sortview.ui.controller.UndoController
+import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.CategoryMenuAction
+import com.mohammadjafari.sortview.core.model.SortConstants
+import com.mohammadjafari.sortview.core.model.SortUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,23 +23,16 @@ import com.mohammadjafari.sortview.fs.TransferEvent
  * v1.5.3 refactor part 4 JVM tests for [CategoryController] — the dialog
  * state machine, the add/edit/remove/reorder rules (normalize semantics),
  * the menu routing, the grid-send guards and the digit shortcuts. The
- * Context-bound category-set store is a throwing fake (none of these
- * paths touch it) and the enqueue lands in a real [UndoController] with a
- * recording [TransferPort]. The bare [Application] is never asked for a
- * framework service by these paths (app.getString fires only when the
- * submitted name is blank — covered on device, not here).
+ * Android-free avatar and transfer ports are faked; the enqueue lands in
+ * a real [UndoController] with a recording [TransferPort].
  */
 class CategoryControllerTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private class ThrowingSets : CategorySetsPort {
-        override fun save(name: String, categories: List<Category>): File = throw AssertionError("not used here")
-        override fun list(): List<String> = throw AssertionError("not used here")
-        override fun read(fileName: String): List<Category> = throw AssertionError("not used here")
-        override fun exportTo(uri: Uri, categories: List<Category>) = throw AssertionError("not used here")
-        override fun importFrom(uri: Uri): List<Category> = throw AssertionError("not used here")
+    private class NoAvatar : AvatarImagePort {
+        override suspend fun saveScaledAvatar(sourceUri: String, destination: File, maxDimPx: Int) = true
     }
 
     /** Records enqueues; the pipeline treats the queue as always idle. */
@@ -87,8 +74,8 @@ class CategoryControllerTest {
         val category = CategoryController(
             scope = CoroutineScope(Dispatchers.Unconfined + Job()),
             state = state,
-            sets = ThrowingSets(),
-            app = Application(),
+            avatarsDir = File(tmp.root, "avatars"),
+            avatarImages = NoAvatar(),
             defaultCategoryName = { "Untitled" },
             config = RecordingConfig(),
             undo = undo,
@@ -99,16 +86,16 @@ class CategoryControllerTest {
         return category to undo
     }
 
-    private class RecordingScan : com.mohammadjafari.sortview.ui.controller.ScanPort {
-        override var statusAfterRescan: com.mohammadjafari.sortview.ui.StatusMessage? = null
+    private class RecordingScan : com.mohammadjafari.sortview.core.controller.ScanPort {
+        override var statusAfterRescan: com.mohammadjafari.sortview.core.model.StatusMessage? = null
         override fun scanFolder() {}
         override fun openFolderWithCache(path: String) {}
         override fun updateFolderFingerprint() {}
-        override fun fileToSortFile(file: File): com.mohammadjafari.sortview.ui.SortFile =
-            com.mohammadjafari.sortview.ui.SortFile(file.absolutePath, file.name, com.mohammadjafari.sortview.media.groupForExtension("txt"))
+        override fun fileToSortFile(file: File): com.mohammadjafari.sortview.core.model.SortFile =
+            com.mohammadjafari.sortview.core.model.SortFile(file.absolutePath, file.name, com.mohammadjafari.sortview.media.groupForExtension("txt"))
     }
 
-    private class RecordingConfig : com.mohammadjafari.sortview.ui.controller.ConfigPort {
+    private class RecordingConfig : com.mohammadjafari.sortview.core.controller.ConfigPort {
         var saves = 0
         override fun saveConfig() {
             saves++
@@ -130,7 +117,7 @@ class CategoryControllerTest {
         val state = newState(Category("A", "/x/a"))
         val (category, _) = controller(state, RecordingEngine())
         category.startAddCategory()
-        assertEquals(SortViewModel.ADD_CATEGORY, state.value.categoryDialogFor)
+        assertEquals(SortConstants.ADD_CATEGORY, state.value.categoryDialogFor)
         assertEquals("", state.value.categoryDialogName)
         assertEquals("", state.value.categoryDialogPath)
         category.submitCategoryDialog("B", "/x/b")
@@ -226,7 +213,7 @@ class CategoryControllerTest {
         state.value = state.value.copy(
             selection = setOf(f.path),
             selectionMode = true,
-            files = listOf(com.mohammadjafari.sortview.ui.SortFile(f.path, f.name, com.mohammadjafari.sortview.media.groupForExtension("txt"))),
+            files = listOf(com.mohammadjafari.sortview.core.model.SortFile(f.path, f.name, com.mohammadjafari.sortview.media.groupForExtension("txt"))),
         )
         val engine = RecordingEngine()
         val (category, undo) = controller(state, engine)

@@ -1,12 +1,9 @@
-package com.mohammadjafari.sortview
+package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 
-import android.graphics.Bitmap
 import com.mohammadjafari.sortview.scan.ScanCache
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.controller.ScanController
-import com.mohammadjafari.sortview.ui.controller.ThumbPort
+import com.mohammadjafari.sortview.core.model.SortUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,9 +32,9 @@ class ScanControllerTest {
     val tmp = TemporaryFolder()
 
     /** The real engine is Context-bound; scan logic never decodes here. */
-    private class NoThumbs : ThumbPort {
+    private class NoThumbs : ThumbPort<String> {
         override fun invalidate() {}
-        override suspend fun thumbnailFor(path: String, ext: String, reqPx: Int): Bitmap? = null
+        override suspend fun thumbnailFor(path: String, ext: String, reqPx: Int): String? = null
     }
 
     private fun newState(root: File, tweak: SortUiState = SortUiState()): MutableStateFlow<SortUiState> =
@@ -46,12 +43,11 @@ class ScanControllerTest {
     private fun newController(
         root: File,
         state: MutableStateFlow<SortUiState>,
-    ): ScanController = ScanController(
+    ): ScanController<String> = ScanController(
         scope = CoroutineScope(Dispatchers.IO),
         state = state,
         scanCache = ScanCache(uniqueDir("cache")),
         thumbs = NoThumbs(),
-        thumbsDir = uniqueDir("thumbs"),
         undoActive = { false },
         mainDispatcher = Dispatchers.Unconfined,
     )
@@ -213,7 +209,7 @@ class ScanControllerTest {
         val root = rootWith("a.txt")
         val state = newState(root)
         val scan = newController(root, state)
-        val after = com.mohammadjafari.sortview.ui.statusOf(MsgKey.MSG_UNDONE_BACK_N, "n" to 3)
+        val after = com.mohammadjafari.sortview.core.model.statusOf(MsgKey.MSG_UNDONE_BACK_N, "n" to 3)
         scan.statusAfterRescan = after
         scan.scanFolder()
         await { !state.value.scanning && state.value.status == after }
@@ -233,14 +229,21 @@ class ScanControllerTest {
             state = state,
             scanCache = ScanCache(uniqueDir("cache-wipe")),
             thumbs = NoThumbs(),
-            thumbsDir = thumbsDir,
             undoActive = { false },
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+        val cache = ThumbnailCacheController(
+            scope = CoroutineScope(Dispatchers.IO),
+            state = state,
+            thumbs = NoThumbs(),
+            thumbsDir = thumbsDir,
+            scanFolder = scan::scanFolder,
             mainDispatcher = Dispatchers.Unconfined,
         )
         scan.scanFolder()
         await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(thumbsDir, "junk.bin").writeText("0123456789")
-        scan.clearThumbnailCache()
+        cache.clearThumbnailCache()
         // The "cleared" status flash is immediately superseded by the
         // follow-up rescan's Ready (desktop parity) — assert the EFFECTS:
         // the junk file is gone and the rescan re-landed the row.

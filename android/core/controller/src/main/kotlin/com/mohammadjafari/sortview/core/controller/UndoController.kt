@@ -1,12 +1,10 @@
-package com.mohammadjafari.sortview.ui.controller
+package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
-import com.mohammadjafari.sortview.core.model.FeedRestoreMerger
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
-import com.mohammadjafari.sortview.fs.Filters
 import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
@@ -18,13 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileInputStream
-import java.io.IOException
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
-import java.nio.file.StandardOpenOption
 
 /**
  * v1.5.3 refactor part 3: the transfer pipeline + undo rounds extracted
@@ -34,8 +26,8 @@ import java.nio.file.StandardOpenOption
  * the three engine collectors ([attach]), the orphan-drain reconciliation,
  * the safe enqueue ([doEnqueue]) shared by the grid sends and the feed
  * sends, the finished/error bookkeeping, [cancelTransfers] and the whole
- * undo machinery ([undoLastMove] / [runUndoBatch] / [restoreMove] /
- * [onUndoFinished]). A plain Kotlin class — the engine arrives through
+ * undo entry point ([undoLastMove] / [runUndoBatch]); filesystem restoration
+ * and list reconciliation are isolated in [UndoRestorer]. The engine arrives through
  * [TransferPort] and both Android touch points (MediaStore refresh, the
  * foreground-service start) through lambdas, so the JVM tests can drive
  * the whole pipeline against real temp directories.
@@ -52,6 +44,7 @@ class UndoController(
     private val hub: TransferHubPort = NoOpTransferHubPort,
 ) {
     private val undo = undoCoordinator
+    private val restorer = UndoRestorer(scope, state, scan, undo, scanMediaPaths, mainDispatcher)
 
     fun attach() {
         scope.launch {
@@ -338,137 +331,8 @@ class UndoController(
         runUndoBatch(batch)
     }
 
-    /** Shared tail of both undo entries (v1.2.0 extraction). */
-    fun runUndoBatch(batch: List<Pair<String, String>>) {
-        undo.setBusy(true)
-        refreshUndoState()
-        state.update { it.copy(status = statusOf(MsgKey.MSG_UNDOING_LAST_MOVE)) }
-        scope.launch(Dispatchers.IO) {
-            val restored = mutableListOf<Pair<String, String>>()
-            val failed = mutableListOf<Pair<String, String>>()
-            val gone = mutableListOf<Pair<String, String>>()
-            for ((src, dst) in batch) {
-                try {
-                    val dstF = File(dst)
-                    val srcF = File(src)
-                    // The file left the category folder (moved/deleted by
-                    // hand) — nothing to restore, never re-queued.
-                    if (!dstF.isFile) {
-                        gone.add(src to dst)
-                        continue
-                    }
-                    srcF.parentFile?.mkdirs()
-                    var target = srcF
-                    if (target.exists()) target = Paths.uniqueDestination(srcF)
-                    restoreMove(dstF, target)
-                    restored.add(src to target.path)
-                } catch (_: Exception) {
-                    failed.add(src to dst)
-                }
-            }
-            withContext(mainDispatcher) {
-                onUndoFinished(restored, failed, gone)
-            }
-        }
-    }
-
-    /**
-     * Move the category copy back without ever overwriting: rename first,
-     * and when rename fails (different filesystems) an exclusive copy + size
-     * check + delete, like the desktop's PermissionError fallback (L3840).
-     */
-    private fun restoreMove(dstF: File, target: File) {
-        if (dstF.renameTo(target)) return
-        try {
-            FileChannel.open(target.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { ch ->
-                FileInputStream(dstF).use { input ->
-                    val buf = ByteArray(Paths.TRANSFER_CHUNK_SIZE)
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        var w = 0
-                        while (w < n) w += ch.write(ByteBuffer.wrap(buf, w, n - w))
-                    }
-                }
-                ch.force(true)
-                if (ch.size() != dstF.length()) throw IOException("undo copy size mismatch")
-            }
-            Paths.forceUnlink(dstF)
-        } catch (e: Throwable) {
-            try {
-                if (target.exists()) Paths.forceUnlink(target)
-            } catch (_: Exception) {
-            }
-            throw e
-        }
-    }
-
-    private fun onUndoFinished(
-        restored: List<Pair<String, String>>,
-        failed: List<Pair<String, String>>,
-        gone: List<Pair<String, String>>,
-    ) {
-        undo.setBusy(false)
-        if (failed.isNotEmpty()) {
-            // Re-queue only pairs whose file is still in the category folder;
-            // gone pairs would fail forever and jam the stack (L3855-3863).
-            undo.requeueRetry(failed.filter { File(it.second).isFile() })
-        }
-        val n = restored.size
-        val m = failed.size
-        val g = gone.size
-        scan.statusAfterRescan = when {
-            n > 0 && m > 0 -> statusOf(MsgKey.MSG_UNDONE_RESTORED_KEPT, "n" to n, "m" to m)
-            n > 0 && g > 0 -> statusOf(MsgKey.MSG_UNDONE_BACK_MOVED, "n" to n, "m" to g)
-            n > 0 -> statusOf(MsgKey.MSG_UNDONE_BACK_N, "n" to n)
-            m > 0 -> statusOf(MsgKey.MSG_NOTHING_STILL_IN_CATEGORY)
-            g > 0 -> statusOf(MsgKey.MSG_NOTHING_NO_LONGER_IN_CATEGORY)
-            else -> null
-        }
-        // v1.0.2: refresh the media index for every touched folder (files
-        // reappeared in the source, vanished from the categories).
-        scanMedia((restored + failed + gone).flatMap { listOf(it.first, it.second) })
-        refreshUndoState()
-        // v1.3.1: put the restored files straight back into the live list
-        // ([FeedRestoreMerger]) instead of re-running the FULL folder scan —
-        // the scan blanked the screen for seconds on a big folder and wiped
-        // the thumbnail cache for every single restored file. The merge is
-        // gated exactly like a scan would be: only entries that really
-        // belong to the scanned folder (an undo round may predate a folder
-        // switch), filtered by the extension filter and re-sorted with the
-        // scanner's comparator, so each restored row sits where the scanner
-        // would have put it. The thumbGeneration bump re-triggers the feed
-        // scroll-back and un-hides the row (the rail Undo never un-hides by
-        // itself — only the Snackbar path does).
-        val after = scan.statusAfterRescan
-        scan.statusAfterRescan = null
-        val st = state.value
-        val exts = Filters.parseExtensionFilter(st.filterText)
-        val mode = if (st.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
-        val added = restored.mapNotNull { (_, target) ->
-            val f = File(target)
-            if (!f.isFile) return@mapNotNull null
-            if (!Paths.isInsideFolder(File(st.candidateFolder), f, st.includeSubfolders)) return@mapNotNull null
-            if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@mapNotNull null
-            scan.fileToSortFile(f)
-        }
-        if (added.isEmpty()) {
-            // Nothing to merge (all failed/gone, or the restore landed
-            // outside the scanned folder) — the status summary carries the
-            // outcome exactly like the v1.3.0 rescan did.
-            state.update { it.copy(status = after ?: it.status) }
-            scan.updateFolderFingerprint()
-            return
-        }
-        state.update {
-            it.copy(
-                files = FeedRestoreMerger.merge(it.files, added, mode),
-                thumbGeneration = it.thumbGeneration + 1,
-            )
-        }
-        state.update { it.copy(status = after ?: statusOf(MsgKey.MSG_READY)) }
-        scan.updateFolderFingerprint()
-    }
+    /** Runs the shared filesystem restore and state reconciliation workflow. */
+    fun runUndoBatch(batch: List<Pair<String, String>>) = restorer.run(batch)
 
     companion object {
         /** How long the feed undo waits for an in-flight send to seal (ms). */

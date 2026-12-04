@@ -19,6 +19,8 @@ jobs:
         uses: actions/checkout@v4
       - name: File-size guard (P0.2 — rules R1/R2)
         run: bash scripts/check-file-sizes.sh
+      - name: Module boundary guard (pure JVM core/data)
+        run: bash scripts/check-module-boundaries.sh
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:

@@ -1,4 +1,4 @@
-package com.mohammadjafari.sortview.ui.controller
+package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortConstants
@@ -43,7 +43,7 @@ class AppSettings(
      * restored (possibly empty) folder so the caller decides between
      * opening it and asking for a pick.
      */
-    internal fun applyInitialRestore(): String {
+    fun applyInitialRestore(): String {
         val (folder, userSelected) = applySavedFolderRules()
         state.update {
             it.copy(
@@ -169,7 +169,7 @@ class AppSettings(
      * folderSelectionEvent (RootApp opens the feed — including the very
      * FIRST pick) and re-open through the disk scan cache (v1.5.2).
      */
-    internal fun applySourceFolderPath(path: String) {
+    fun applySourceFolderPath(path: String) {
         val f = File(path)
         if (!f.isDirectory) {
             state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_FOLDER)) }

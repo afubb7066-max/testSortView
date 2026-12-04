@@ -76,6 +76,7 @@ dependencies {
     implementation(project(":core:probe"))
     implementation(project(":core:scan"))
     implementation(project(":core:transfer"))
+    implementation(project(":core:controller"))
     implementation(project(":data:store"))
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

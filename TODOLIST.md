@@ -3,6 +3,8 @@
 > **راهنمای اجباری برای هوش مصنوعی / توسعه‌دهنده:**
 > این فایل تنها مرجع رسمی اجرای کارها روی مخزن `afubb7066-max/testSortView` است.
 > **سیاست محصولی قطعی (Android-First):** نسخه اندروید مستقل از دسکتاپ ویندوز است؛ هیچ قیدی برای سازگاری `config.json` با دسکتاپ وجود ندارد. فقط ارتقای ایمن کاربران فعلی اندروید (`v1.5.x` / `v1.6.x`) و لایسنس GPL-3.0 / اشاره به پروژه مرجع حفظ شود.
+>
+> **به‌روزرسانی معماری:** استخراج کنترلرها به `:core:controller`، انتقال تست‌های JVM، آداپتورهای اندرویدی در `:app`، حذف baseline حجم فایل و نگهبان مرز ماژول‌ها در این شاخه پیاده‌سازی شده است؛ تأیید نهایی آن همچنان وابسته به CI سبز و بررسی 85/85 است. مرجع معماری جاری [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است؛ آمار معماری و مسیرهای قدیمی‌تر این نقشه، تاریخی‌اند.
 
 ---
 
@@ -25,23 +27,23 @@
 
 ---
 
-## ۰) مشخصات فنی واقعی مخزن (به‌روزشده با آخرین وضعیت `main`)
+## ۰) مشخصات فنی واقعی مخزن (بازبینی‌شده از سورس شاخهٔ جاری)
 
-- **شاخه `main` (مبنا):** کامیت `e0b7661` (مرج PR #1 تا PR #11) — در `build.gradle.kts` نسخه **`1.6.2`** (`versionCode = 23`)، `PROBE_VERSION = 2`، کل ۲۰۷ تست JVM سبز ✅
-- **زنجیره ابزار:** AGP `8.7.3` | Kotlin `2.0.21` | Gradle `8.10.2` | JDK `17`
-- **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`
-- **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` (مسیر اصلی برای داخلی، کارت SD و USB OTG از طریق `StorageVolumes.kt`) + پشتیبان SAF (`OpenDocumentTree` ← تبدیل به مسیر واقعی در `TreeUriResolver.kt`).
-- **معماری فعلی:** `SortViewModel.kt` (۶۲۹ خط، Facade) + ۵ کنترلر در `ui/controller/` (`AppSettings`, `CategoryController`, `FeedController`, `ScanController`, `UndoController`, `Ports`) + زیرسیستم `media/probe/` (۱۰ فایل) + `data/integrity/` (۱ فایل) + `ui/integrity/` (۴ فایل).
-- **فایل‌های بزرگ UI (قفل‌شده تحت `scripts/check-file-sizes.sh`، ۱۳ ورودی baseline):** `FeedScreen.kt` (۱۵۸۹)، `StoragePickerScreen.kt` (۱۴۹۴)، `SortScreen.kt` (۱۲۰۰)، `PreviewDialog.kt` (۸۰۰)، `HomeSetupScreen.kt` (۶۳۵)، `SortViewModel.kt` (۶۲۹).
-
+- **مبنای شاخهٔ جاری:** کامیت ادغام PR #25 به `main` یعنی `3f0350dce71ede7e95075a09f9ff1d92d48892b3`; نسخهٔ برنامه در `android/app/build.gradle.kts` برابر **`1.6.2`** (`versionCode = 23`) است.
+- **زنجیره ابزار:** AGP `8.7.3` | Kotlin `2.0.21` | Gradle `8.10.2` | JDK `17`.
+- **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
+- **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
+- **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۷۰ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
+- **نگهبان اندازه:** همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط هستند؛ `config/file-size-baseline.txt` خالی از استثناءهاست. CI علاوه بر این، با `scripts/check-module-boundaries.sh` نبودن وابستگی‌های Android/AndroidX در `android/core/**` و `android/data/**` را enforce می‌کند.
 ---
 
 ## ۰.۵) خلاصه وضعیت زنده کارها (کامل / دارای نقص باز / انجام‌نشده)
 
-- **✅ کامل‌شده و تأییدشده (۱۴ گام):** `S01`، `S02`، `S19`، `S20`، `S21`، `S22`، `S23`، `S24a`، `S24b` (رفع باگ برچسب `zipUse@` + تزریق `ZipDeepLimits` + ۴ تست `ZipDeepLimitsTest`)، `S25`، `S26`، `S27`، `S29a`، `S29b` (`ON_START` auto-resume).
+- **✅ کامل‌شده و تأییدشده در نقشهٔ محصول (۱۴ گام):** `S01`، `S02`، `S19`، `S20`، `S21`، `S22`، `S23`، `S24a`، `S24b` (رفع باگ برچسب `zipUse@` + تزریق `ZipDeepLimits` + ۴ تست `ZipDeepLimitsTest`)، `S25`، `S26`، `S27`، `S29a`، `S29b` (`ON_START` auto-resume).
   - *وضعیت تشخیص فایل خراب:* کل زیرسیستم تشخیص فایل خراب در هر دو حالت **Quick** و **Deep** بدون هیچ مثبت کاذب شناخته‌شده روی ۲۱۱+ تست JVM سبز آماده انتشار **`v1.6.2`** است.
 - **⚠️ آماده انتشار هات‌فیکس `v1.6.2` (۲ گام نهایی انتشار):** `S00` (نگهبان تگ/نسخه در `release-apk.yml`)، `S31a` (زدن تگ `v1.6.2` + تأیید `Release APK` + تست `[DEVICE]`).
-- **❌ هنوز انجام‌نشده (۴۰ گام):** `S03`، `S03b`، فاز ۱ (`S04`–`S18` شامل `S12b` و `S17b`)، باقی‌مانده فاز ۲ (`S28`، `S30` نیمه‌کامل، `S31b`)، فاز ۳ (`S32`–`S39`)، فاز ۴ (`S40`–`S47`).
+- **🛠️ ماژولارسازی کنترلرها (این شاخه):** `:core:controller`، انتقال تست‌های JVM، آداپتورهای Android در `:app`، تقسیم فایل‌های بزرگ، baseline خالی، نگهبان مرز ماژول‌ها و مستند معماری پیاده‌سازی شده‌اند؛ گیت نهایی هنوز CI سبز و بررسی reviewer برابر 85/85 است.
+- **❌ هنوز انجام‌نشده در نقشهٔ محصول (۴۰ گام):** `S03`، `S03b`، فاز ۱ (`S04`–`S18` شامل `S12b` و `S17b`)، باقی‌مانده فاز ۲ (`S28`، `S30` نیمه‌کامل، `S31b`)، فاز ۳ (`S32`–`S39`)، فاز ۴ (`S40`–`S47`).
 
 ---
 
@@ -95,7 +97,7 @@
 
 - [x] **S01 — نگهبان حجم فایل در CI (`P0.2`)**
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.
-  - **انجام شد (PR #7، مرج در `main`):** اسکریپت نگهبان حجم فایل (سقف ۴۰۰ خط برای فایل‌های جدید و ۱۳ ورودی baseline برای فایل‌های قدیمی) همراه با مستثنی کردن `*/build/*` و `*/.gradle/*` و حذف `\r` پیاده‌سازی، به CI متصل و در `main` مرج شد.
+  - **انجام شد (PR #7؛ به‌روزرسانی در شاخهٔ جاری):** اسکریپت نگهبان ۴۰۰ خطی در CI است؛ پس از تقسیم فایل‌های بزرگ، baseline اکنون بدون هیچ ورودی استثناء باقی مانده است.
 
 - [x] **S02 — ذخیره‌ساز اتمی (`P0.3`)**
   - **فایل‌ها:** `data/store/AtomicJsonStore.kt`، `AtomicJsonStoreTest.kt`.

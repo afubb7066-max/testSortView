@@ -4,12 +4,12 @@ import com.mohammadjafari.sortview.core.model.MsgKey
 
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.groupForExtension
-import com.mohammadjafari.sortview.ui.SortFile
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.StatusMessage
-import com.mohammadjafari.sortview.ui.controller.ScanPort
-import com.mohammadjafari.sortview.ui.controller.TransferPort
-import com.mohammadjafari.sortview.ui.controller.UndoController
+import com.mohammadjafari.sortview.core.model.SortFile
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.StatusMessage
+import com.mohammadjafari.sortview.core.controller.ScanPort
+import com.mohammadjafari.sortview.core.controller.TransferPort
+import com.mohammadjafari.sortview.core.controller.UndoController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

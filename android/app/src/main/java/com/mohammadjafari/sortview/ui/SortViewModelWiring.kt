@@ -2,36 +2,42 @@ package com.mohammadjafari.sortview.ui
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
 import android.media.MediaScannerConnection
 import android.net.Uri
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.transfer.TransferService
-import com.mohammadjafari.sortview.ui.controller.AppSettings
-import com.mohammadjafari.sortview.ui.controller.CategoryController
+import com.mohammadjafari.sortview.core.controller.AppSettings
+import com.mohammadjafari.sortview.core.controller.CategoryController
+import com.mohammadjafari.sortview.core.controller.CategorySetController
+import com.mohammadjafari.sortview.core.controller.FeedController
+import com.mohammadjafari.sortview.core.controller.ScanController
+import com.mohammadjafari.sortview.core.controller.ThumbnailCacheController
+import com.mohammadjafari.sortview.core.controller.TransferEnginePort
+import com.mohammadjafari.sortview.core.controller.UndoController
+import com.mohammadjafari.sortview.ui.controller.AndroidAvatarImageAdapter
 import com.mohammadjafari.sortview.ui.controller.CategorySetsStore
-import com.mohammadjafari.sortview.ui.controller.FeedController
-import com.mohammadjafari.sortview.ui.controller.ScanController
 import com.mohammadjafari.sortview.ui.controller.ThumbEnginePort
-import com.mohammadjafari.sortview.ui.controller.TransferEnginePort
-import com.mohammadjafari.sortview.ui.controller.UndoController
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Holds the five domain controllers wired to a [SortViewModel] instance. */
+/** Holds the domain controllers wired to a [SortViewModel] instance. */
 internal class SortControllerBundle(
-    val scan: ScanController,
+    val scan: ScanController<Bitmap>,
+    val thumbnailCache: ThumbnailCacheController,
     val undoCtl: UndoController,
     val settings: AppSettings,
     val feed: FeedController,
     val category: CategoryController,
+    val categorySets: CategorySetController,
 )
 
 /**
- * Constructs and wires the five domain controllers against [app]'s `AppGraph`
+ * Constructs and wires the domain controllers against [app]'s `AppGraph`
  * and Android bridges (`MediaScannerConnection`, `TransferService`).
  */
 internal fun createSortControllerBundle(
@@ -43,13 +49,20 @@ internal fun createSortControllerBundle(
     val graph = app.appGraph
     lateinit var undoCtl: UndoController
 
+    val thumbs = ThumbEnginePort(graph.thumbnailEngine)
     val scan = ScanController(
         scope = scope,
         state = state,
         scanCache = graph.scanCache,
-        thumbs = ThumbEnginePort(graph.thumbnailEngine),
-        thumbsDir = graph.thumbsDir,
+        thumbs = thumbs,
         undoActive = { undoCtl.isActive },
+    )
+    val thumbnailCache = ThumbnailCacheController(
+        scope = scope,
+        state = state,
+        thumbs = thumbs,
+        thumbsDir = graph.thumbsDir,
+        scanFolder = scan::scanFolder,
     )
 
     undoCtl = UndoController(
@@ -85,11 +98,17 @@ internal fun createSortControllerBundle(
         undo = undoCtl,
     )
 
+    val categorySets = CategorySetController(
+        state = state,
+        sets = CategorySetsStore(graph.categorySets),
+        config = settings,
+    )
+
     val category = CategoryController(
         scope = scope,
         state = state,
-        sets = CategorySetsStore(graph.categorySets),
-        app = app,
+        avatarsDir = File(app.filesDir, "category_avatars"),
+        avatarImages = AndroidAvatarImageAdapter(app.contentResolver),
         defaultCategoryName = { app.getString(R.string.untitled) },
         config = settings,
         undo = undoCtl,
@@ -100,10 +119,12 @@ internal fun createSortControllerBundle(
 
     return SortControllerBundle(
         scan = scan,
+        thumbnailCache = thumbnailCache,
         undoCtl = undoCtl,
         settings = settings,
         feed = feed,
         category = category,
+        categorySets = categorySets,
     )
 }
 

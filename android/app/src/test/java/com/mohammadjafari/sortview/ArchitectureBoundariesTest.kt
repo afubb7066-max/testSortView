@@ -8,11 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Automated architecture boundary guard across all 6 Gradle modules
- * (Modularization Phases 1–3).
+ * Automated architecture boundary guard across all 7 Gradle modules
+ * (Modularization Phases 1–4).
  *
  * Scans Kotlin sources across `:core:model`, `:core:probe`, `:core:scan`,
- * `:core:transfer`, `:data:store`, and `:app` and fails unit tests immediately
+ * `:core:transfer`, `:core:controller`, `:data:store`, and `:app` and fails unit tests immediately
  * if any forbidden upward, cross-layer, Android-SDK, or global-singleton
  * dependency is introduced.
  */
@@ -146,6 +146,16 @@ class ArchitectureBoundariesTest {
         )
     }
 
+    /** New pure-JVM controller module boundary rule (Rule #14). */
+    @Test
+    fun coreControllerImportsNoAndroidFrameworkTypes() {
+        val imports = importsIn(File(androidRoot(), "core/controller/src"))
+        val violations = imports.filter { (_, imp) ->
+            imp == "android" || imp.startsWith("android.") || imp == "androidx" || imp.startsWith("androidx.")
+        }
+        assertTrue("Android imports in :core:controller: $violations", violations.isEmpty())
+    }
+
     @Test
     fun appCoreI18nNeverDependsOnDataUiTransferScanOrAppRoot() {
         assertNoForbiddenImports(
@@ -173,7 +183,7 @@ class ArchitectureBoundariesTest {
     }
 
     @Test
-    fun uiControllersNeverDependOnUiScreensViewModelOrThemes() {
+    fun androidControllerAdaptersNeverDependOnUiScreensViewModelOrThemes() {
         val controllerDir = File(androidRoot(), "app/src/main/java/com/mohammadjafari/sortview/ui/controller")
         assertTrue(controllerDir.isDirectory)
         val violations = mutableListOf<String>()

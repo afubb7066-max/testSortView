@@ -1,6 +1,6 @@
 package com.mohammadjafari.sortview
 
-import com.mohammadjafari.sortview.ui.controller.AppSettings
+import com.mohammadjafari.sortview.core.controller.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
