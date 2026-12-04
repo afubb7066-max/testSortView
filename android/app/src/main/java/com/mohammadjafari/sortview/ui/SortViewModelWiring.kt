@@ -1,0 +1,148 @@
+package com.mohammadjafari.sortview.ui
+
+import android.app.Application
+import android.content.Intent
+import android.media.MediaScannerConnection
+import android.net.Uri
+import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
+import com.mohammadjafari.sortview.fs.TreeUriResolver
+import com.mohammadjafari.sortview.transfer.TransferService
+import com.mohammadjafari.sortview.ui.controller.AppSettings
+import com.mohammadjafari.sortview.ui.controller.CategoryController
+import com.mohammadjafari.sortview.ui.controller.CategorySetsStore
+import com.mohammadjafari.sortview.ui.controller.FeedController
+import com.mohammadjafari.sortview.ui.controller.ScanController
+import com.mohammadjafari.sortview.ui.controller.ThumbEnginePort
+import com.mohammadjafari.sortview.ui.controller.TransferEnginePort
+import com.mohammadjafari.sortview.ui.controller.UndoController
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Holds the five domain controllers wired to a [SortViewModel] instance. */
+internal class SortControllerBundle(
+    val scan: ScanController,
+    val undoCtl: UndoController,
+    val settings: AppSettings,
+    val feed: FeedController,
+    val category: CategoryController,
+)
+
+/**
+ * Constructs and wires the five domain controllers against [app]'s `AppGraph`
+ * and Android bridges (`MediaScannerConnection`, `TransferService`).
+ */
+internal fun createSortControllerBundle(
+    app: Application,
+    scope: CoroutineScope,
+    state: MutableStateFlow<SortUiState>,
+    closePreview: () -> Unit,
+): SortControllerBundle {
+    val graph = app.appGraph
+    lateinit var undoCtl: UndoController
+
+    val scan = ScanController(
+        scope = scope,
+        state = state,
+        scanCache = graph.scanCache,
+        thumbs = ThumbEnginePort(graph.thumbnailEngine),
+        thumbsDir = graph.thumbsDir,
+        undoActive = { undoCtl.isActive },
+    )
+
+    undoCtl = UndoController(
+        scope = scope,
+        state = state,
+        transfer = TransferEnginePort(graph.transferCoordinator.engine),
+        scan = scan,
+        scanMediaPaths = { paths ->
+            MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
+        },
+        startTransferService = { TransferService.start(app) },
+        hub = graph.transferCoordinator,
+    )
+
+    val settings = AppSettings(
+        scope = scope,
+        state = state,
+        store = graph.appConfigStore,
+        deviceLanguage = {
+            app.resources.configuration.locales.get(0).language
+        },
+        scan = scan,
+    )
+
+    val androidPrefs = graph.androidPrefs
+
+    val feed = FeedController(
+        scope = scope,
+        state = state,
+        loadPrefs = { androidPrefs.load() },
+        savePrefs = { androidPrefs.save(it) },
+        config = settings,
+        undo = undoCtl,
+    )
+
+    val category = CategoryController(
+        scope = scope,
+        state = state,
+        sets = CategorySetsStore(graph.categorySets),
+        app = app,
+        config = settings,
+        undo = undoCtl,
+        closePreview = closePreview,
+        forgetCategory = { path -> feed.forgetCategoryIfPresent(path) },
+        onAvatarSaved = { categoryPath, avatarFile -> feed.recordCategoryAvatar(categoryPath, avatarFile) },
+    )
+
+    return SortControllerBundle(
+        scan = scan,
+        undoCtl = undoCtl,
+        settings = settings,
+        feed = feed,
+        category = category,
+    )
+}
+
+/**
+ * Runs [SortViewModel] cold-start initialization: attaches transfer collectors,
+ * reconciles moves completed while UI was closed, restores persisted config,
+ * and opens the saved folder via disk scan cache when present.
+ */
+internal fun SortControllerBundle.bootstrap(state: MutableStateFlow<SortUiState>) {
+    undoCtl.attach()
+    undoCtl.reconcileOrphanedTransfers()
+    val folder = settings.applyInitialRestore()
+    settings.saveConfig()
+    if (folder.isNotEmpty()) {
+        scan.openFolderWithCache(folder)
+    } else {
+        state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
+    }
+}
+
+/**
+ * Resolves a SAF document-tree [uri] to a local filesystem directory and
+ * persists the read/write grant when available; reports non-local URIs in [state].
+ */
+internal fun resolveLocalTreeUri(
+    app: Application,
+    uri: Uri,
+    state: MutableStateFlow<SortUiState>,
+): File? {
+    val resolved = TreeUriResolver.resolve(app, uri)
+    if (resolved == null || !resolved.isDirectory) {
+        state.update { it.copy(status = statusOf(R.string.err_uri_not_local)) }
+        return null
+    }
+    try {
+        app.contentResolver.takePersistableUriPermission(
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+        )
+    } catch (_: Exception) {
+    }
+    return resolved
+}
