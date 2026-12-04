@@ -1,13 +1,13 @@
 package com.mohammadjafari.sortview.ui.controller
 
-import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
-import com.mohammadjafari.sortview.data.normalizeCategories
+import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.fs.Paths
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -194,7 +194,7 @@ class FeedController(
         if (!f.isFile) return
         val dst = categoryPath.trim()
         if (dst.isEmpty()) return
-        state.update { it.copy(status = statusOf(R.string.msg_preparing_transfer)) }
+        state.update { it.copy(status = statusOf(MsgKey.MSG_PREPARING_TRANSFER)) }
         val job = scope.launch {
             kotlinx.coroutines.delay(SortConstants.SEND_SETTLE_MS)
             pendingSends.remove(path)
@@ -250,7 +250,7 @@ class FeedController(
             state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
         }
         if (cancelPendingSend(path)) {
-            state.update { it.copy(status = statusOf(R.string.msg_send_cancelled)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_SEND_CANCELLED)) }
             return
         }
         if (undo.canUndoNow) {
@@ -284,7 +284,7 @@ class FeedController(
                 val batch = undo.popRoundContaining(path)
                 if (batch == null) {
                     undo.setBusyAndRefresh(false)
-                    state.update { it.copy(status = statusOf(R.string.msg_nothing_to_undo)) }
+                    state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
                 } else {
                     undo.runUndoBatch(batch)
                 }
@@ -305,7 +305,7 @@ class FeedController(
     fun undoFeedLast(): String? {
         val path = feedUndoStack.pop()
         if (path == null) {
-            state.update { it.copy(status = statusOf(R.string.msg_nothing_to_undo)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
             return null
         }
         state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
@@ -342,7 +342,7 @@ class FeedController(
         state.update {
             it.copy(
                 categories = normalizeCategories(it.categories + Category(n, dir.path)),
-                status = statusOf(R.string.msg_category_added),
+                status = statusOf(MsgKey.MSG_CATEGORY_ADDED),
             )
         }
         config.saveConfig()

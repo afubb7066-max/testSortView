@@ -314,6 +314,59 @@ class ArchitectureBoundariesTest {
         )
     }
 
+    /**
+     * Rule #13: generated Android resources stay at presentation and wiring
+     * boundaries. Domain controllers must express messages with core MsgKey,
+     * never Android's generated `R` class.
+     */
+    @Test
+    fun androidResourceReferencesStayAtUiWiringAndServiceBoundaries() {
+        val androidSrc = androidRoot()
+        val appPrefix = "app/src/main/java/com/mohammadjafari/sortview/"
+        val allowedRootFiles = setOf("MainActivity.kt", "SortViewApp.kt", "AppGraph.kt")
+        val allowedServiceFiles = setOf("transfer/TransferService.kt")
+        fun isAllowed(relativePath: String): Boolean {
+            if (!relativePath.startsWith(appPrefix)) return false
+            val local = relativePath.removePrefix(appPrefix)
+            val isUiPresentation = local.startsWith("ui/") && !local.startsWith("ui/controller/")
+            return isUiPresentation || local in allowedRootFiles || local in allowedServiceFiles
+        }
+
+        val resourceReference = Regex("""(?:\bR|\b[\w.]+\.R)\.[A-Za-z_][A-Za-z0-9_]*\b""")
+        val violations = mutableListOf<String>()
+        androidSrc.walkTopDown()
+            .filter { file ->
+                if (!file.isFile || file.extension != "kt") return@filter false
+                val rel = file.relativeTo(androidSrc).path.replace(File.separatorChar, '/')
+                "/src/main/" in "/$rel"
+            }
+            .forEach { file ->
+                val rel = file.relativeTo(androidSrc).path.replace(File.separatorChar, '/')
+                val allowed = isAllowed(rel)
+                file.readLines().forEachIndexed { index, raw ->
+                    val trimmed = raw.trimStart()
+                    if (trimmed.startsWith("*") || trimmed.startsWith("/*") || trimmed.startsWith("*/")) {
+                        return@forEachIndexed
+                    }
+                    val code = raw.substringBefore("//").trim()
+                    if (!allowed && code.startsWith("import ")) {
+                        val imp = code.removePrefix("import ").substringBefore(" as ").trim()
+                        if (imp == "R" || imp.endsWith(".R") || ".R." in imp) {
+                            violations += "$rel:${index + 1} import -> $imp"
+                        }
+                    }
+                    if (!allowed && resourceReference.containsMatchIn(code)) {
+                        violations += "$rel:${index + 1} directly references Android R"
+                    }
+                }
+            }
+        assertTrue(
+            "Android R imports/references are forbidden outside UI/wiring/service boundaries (Rule #13):\n" +
+                violations.joinToString("\n"),
+            violations.isEmpty(),
+        )
+    }
+
     @Test
     fun coreThemeKeysStayInSyncWithUiSortThemes() {
         val expected = SortConstants.KNOWN_THEMES

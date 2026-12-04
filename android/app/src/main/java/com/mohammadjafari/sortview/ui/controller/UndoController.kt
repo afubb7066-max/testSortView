@@ -1,6 +1,6 @@
 package com.mohammadjafari.sortview.ui.controller
 
-import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.FeedRestoreMerger
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.plus
@@ -166,8 +166,8 @@ class UndoController(
         }
         if (queued > 0) {
             undo.expect(queued)
-            var msg = statusOf(R.string.msg_queued_n, "n" to queued)
-            if (skipped > 0) msg = msg + statusOf(R.string.msg_skipped_n, "n" to skipped)
+            var msg = statusOf(MsgKey.MSG_QUEUED_N, "n" to queued)
+            if (skipped > 0) msg = msg + statusOf(MsgKey.MSG_SKIPPED_N, "n" to skipped)
             state.update { it.copy(status = msg) }
         } else {
             // v1.2.0: nothing was enqueued — if THIS call opened a fresh
@@ -180,9 +180,9 @@ class UndoController(
             state.update {
                 it.copy(
                     status = if (skipped > 0) {
-                        statusOf(R.string.msg_no_new_files_queued)
+                        statusOf(MsgKey.MSG_NO_NEW_FILES_QUEUED)
                     } else {
-                        statusOf(R.string.msg_no_files_queued)
+                        statusOf(MsgKey.MSG_NO_FILES_QUEUED)
                     },
                 )
             }
@@ -227,7 +227,7 @@ class UndoController(
             is TransferEvent.Started -> state.update {
                 it.copy(
                     movingPaths = it.movingPaths + e.src,
-                    status = statusOf(R.string.msg_moving_name, "name" to File(e.src).name),
+                    status = statusOf(MsgKey.MSG_MOVING_NAME, "name" to File(e.src).name),
                 )
             }
             is TransferEvent.Finished -> onTransferFinished(e.src, e.newPath)
@@ -264,9 +264,9 @@ class UndoController(
                 selectionMode = it.selectionMode && sel.isNotEmpty(),
                 movingPaths = it.movingPaths - src,
                 status = if (newName != oldName) {
-                    statusOf(R.string.msg_moved_as_name, "name" to newName)
+                    statusOf(MsgKey.MSG_MOVED_AS_NAME, "name" to newName)
                 } else {
-                    statusOf(R.string.msg_transfer_finished)
+                    statusOf(MsgKey.MSG_TRANSFER_FINISHED)
                 },
             )
         }
@@ -294,7 +294,7 @@ class UndoController(
                 failed = it.failed + 1,
                 movingPaths = it.movingPaths - src,
                 errorPaths = it.errorPaths + src,
-                status = statusOf(R.string.msg_error_moving, "name" to File(src).name, "err" to errmsg),
+                status = statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg),
             )
         }
         // v1.4.0: a failed file has reported back too — seal the round once
@@ -318,7 +318,7 @@ class UndoController(
         // cancel_all() emitted queue_updated(0, 0) before the expected count
         // was fixed up — re-run the seal check now (desktop L3747-3763).
         sealIfIdleAndRefresh()
-        state.update { it.copy(status = statusOf(R.string.msg_cancellation_requested)) }
+        state.update { it.copy(status = statusOf(MsgKey.MSG_CANCELLATION_REQUESTED)) }
     }
 
     // ---------------- undo (main.py L3766-3884) ----------------
@@ -331,7 +331,7 @@ class UndoController(
         if (undo.isActive) return
         val batch = undo.popRound()
         if (batch == null) {
-            state.update { it.copy(status = statusOf(R.string.msg_nothing_to_undo)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
             refreshUndoState()
             return
         }
@@ -342,7 +342,7 @@ class UndoController(
     fun runUndoBatch(batch: List<Pair<String, String>>) {
         undo.setBusy(true)
         refreshUndoState()
-        state.update { it.copy(status = statusOf(R.string.msg_undoing_last_move)) }
+        state.update { it.copy(status = statusOf(MsgKey.MSG_UNDOING_LAST_MOVE)) }
         scope.launch(Dispatchers.IO) {
             val restored = mutableListOf<Pair<String, String>>()
             val failed = mutableListOf<Pair<String, String>>()
@@ -418,11 +418,11 @@ class UndoController(
         val m = failed.size
         val g = gone.size
         scan.statusAfterRescan = when {
-            n > 0 && m > 0 -> statusOf(R.string.msg_undone_restored_kept, "n" to n, "m" to m)
-            n > 0 && g > 0 -> statusOf(R.string.msg_undone_back_moved, "n" to n, "m" to g)
-            n > 0 -> statusOf(R.string.msg_undone_back_n, "n" to n)
-            m > 0 -> statusOf(R.string.msg_nothing_still_in_category)
-            g > 0 -> statusOf(R.string.msg_nothing_no_longer_in_category)
+            n > 0 && m > 0 -> statusOf(MsgKey.MSG_UNDONE_RESTORED_KEPT, "n" to n, "m" to m)
+            n > 0 && g > 0 -> statusOf(MsgKey.MSG_UNDONE_BACK_MOVED, "n" to n, "m" to g)
+            n > 0 -> statusOf(MsgKey.MSG_UNDONE_BACK_N, "n" to n)
+            m > 0 -> statusOf(MsgKey.MSG_NOTHING_STILL_IN_CATEGORY)
+            g > 0 -> statusOf(MsgKey.MSG_NOTHING_NO_LONGER_IN_CATEGORY)
             else -> null
         }
         // v1.0.2: refresh the media index for every touched folder (files
@@ -466,7 +466,7 @@ class UndoController(
                 thumbGeneration = it.thumbGeneration + 1,
             )
         }
-        state.update { it.copy(status = after ?: statusOf(R.string.msg_ready)) }
+        state.update { it.copy(status = after ?: statusOf(MsgKey.MSG_READY)) }
         scan.updateFolderFingerprint()
     }
 

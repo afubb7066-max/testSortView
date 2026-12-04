@@ -1,7 +1,7 @@
 package com.mohammadjafari.sortview.ui.controller
 
 import android.graphics.Bitmap
-import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.StatusMessage
@@ -95,7 +95,7 @@ class ScanController(
                         selectionMode = false,
                         movingPaths = emptySet(),
                         errorPaths = emptySet(),
-                        status = statusOf(R.string.msg_please_select_folder),
+                        status = statusOf(MsgKey.MSG_PLEASE_SELECT_FOLDER),
                     )
                 }
                 return@launch
@@ -109,7 +109,7 @@ class ScanController(
                     movingPaths = emptySet(),
                     errorPaths = emptySet(),
                     foundCount = 0,
-                    status = statusOf(R.string.msg_scanning_folder),
+                    status = statusOf(MsgKey.MSG_SCANNING_FOLDER),
                 )
             }
             try {
@@ -125,7 +125,7 @@ class ScanController(
                     if (found % 100 == 0) {
                         // "Found: {n}" every 100 files (desktop L2893).
                         state.update { s ->
-                            s.copy(foundCount = found, status = statusOf(R.string.status_found_n, "n" to found))
+                            s.copy(foundCount = found, status = statusOf(MsgKey.STATUS_FOUND_N, "n" to found))
                         }
                     }
                     buffer.add(fileToSortFile(f))
@@ -147,21 +147,21 @@ class ScanController(
                 state.update {
                     // The list is populated in one step on Android, so the
                     // desktop's "populating..." hop collapses into Ready.
-                    it.copy(status = after ?: statusOf(R.string.msg_ready))
+                    it.copy(status = after ?: statusOf(MsgKey.MSG_READY))
                 }
             } catch (e: ScanException) {
                 state.update {
                     it.copy(
                         scanning = false,
                         status = when (e.kind) {
-                            ScanError.NOT_A_DIRECTORY -> statusOf(R.string.msg_folder_not_exist)
+                            ScanError.NOT_A_DIRECTORY -> statusOf(MsgKey.MSG_FOLDER_NOT_EXIST)
                         },
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                state.update { it.copy(scanning = false, status = statusOf(R.string.msg_scan_failed)) }
+                state.update { it.copy(scanning = false, status = statusOf(MsgKey.MSG_SCAN_FAILED)) }
             }
         }
     }
@@ -288,7 +288,7 @@ class ScanController(
      * completed scan.
      */
     private suspend fun performSilentScan(folder: String, started: Long) {
-        state.update { it.copy(status = statusOf(R.string.feed_loading_folder)) }
+        state.update { it.copy(status = statusOf(MsgKey.FEED_LOADING_FOLDER)) }
         try {
             val exts = Filters.parseExtensionFilter(state.value.filterText)
             val buffer = mutableListOf<SortFile>()
@@ -302,7 +302,7 @@ class ScanController(
             state.update {
                 it.copy(
                     files = files,
-                    status = statusOf(R.string.status_scan_ready_stats, "n" to files.size, "s" to secs),
+                    status = statusOf(MsgKey.STATUS_SCAN_READY_STATS, "n" to files.size, "s" to secs),
                 )
             }
             folderFingerprint = Paths.topLevelFingerprint(File(folder))
@@ -312,14 +312,14 @@ class ScanController(
                 it.copy(
                     scanning = false,
                     status = when (e.kind) {
-                        ScanError.NOT_A_DIRECTORY -> statusOf(R.string.msg_folder_not_exist)
+                        ScanError.NOT_A_DIRECTORY -> statusOf(MsgKey.MSG_FOLDER_NOT_EXIST)
                     },
                 )
             }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            state.update { it.copy(status = statusOf(R.string.msg_scan_failed)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_SCAN_FAILED)) }
         }
     }
 
@@ -375,9 +375,9 @@ class ScanController(
                     movingPaths = emptySet(),
                     errorPaths = emptySet(),
                     status = if (fresh) {
-                        statusOf(R.string.status_scan_ready_cache, "n" to files.size)
+                        statusOf(MsgKey.STATUS_SCAN_READY_CACHE, "n" to files.size)
                     } else {
-                        statusOf(R.string.feed_loading_folder)
+                        statusOf(MsgKey.FEED_LOADING_FOLDER)
                     },
                 )
             }
@@ -443,7 +443,7 @@ class ScanController(
                 val mb = String.format(java.util.Locale.US, "%.1f", total / (1024.0 * 1024.0))
                 withContext(mainDispatcher) {
                     state.update {
-                        it.copy(status = statusOf(R.string.msg_thumb_cleared, "n" to deleted, "mb" to mb))
+                        it.copy(status = statusOf(MsgKey.MSG_THUMB_CLEARED, "n" to deleted, "mb" to mb))
                     }
                 }
                 // Desktop reloads the list afterwards (L3913).
@@ -453,7 +453,7 @@ class ScanController(
                     state.update {
                         it.copy(
                             status = statusOf(
-                                R.string.err_thumb_clear,
+                                MsgKey.ERR_THUMB_CLEAR,
                                 "e" to (e.message ?: e.toString()),
                             ),
                         )

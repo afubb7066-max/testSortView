@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.MsgKey
+
 import android.app.Application
 import android.net.Uri
 import com.mohammadjafari.sortview.data.Category
@@ -87,6 +89,7 @@ class CategoryControllerTest {
             state = state,
             sets = ThrowingSets(),
             app = Application(),
+            defaultCategoryName = { "Untitled" },
             config = RecordingConfig(),
             undo = undo,
             closePreview = { },
@@ -136,6 +139,16 @@ class CategoryControllerTest {
     }
 
     @Test
+    fun blankCategoryNameUsesTheInjectedLocalizedDefault() {
+        val state = newState()
+        val (category, _) = controller(state, RecordingEngine())
+        category.startAddCategory()
+        category.submitCategoryDialog("  ", tmp.newFolder("untitled-category").path)
+
+        assertEquals("Untitled", state.value.categories.single().name)
+    }
+
+    @Test
     fun submitEdit_replacesTheRowInPlace() {
         val state = newState(Category("A", "/x/a"), Category("B", "/x/b"))
         val (category, _) = controller(state, RecordingEngine())
@@ -153,9 +166,9 @@ class CategoryControllerTest {
         val (category, _) = controller(state, RecordingEngine())
         category.startAddCategory()
         category.submitCategoryDialog("X", "  ")
-        assertEquals(R.string.err_path_empty, state.value.categoryDialogError?.parts?.first()?.res)
+        assertEquals(MsgKey.ERR_PATH_EMPTY, state.value.categoryDialogError?.parts?.first()?.msgKey)
         category.submitCategoryDialog("X", "relative/path")
-        assertEquals(R.string.err_path_relative, state.value.categoryDialogError?.parts?.first()?.res)
+        assertEquals(MsgKey.ERR_PATH_RELATIVE, state.value.categoryDialogError?.parts?.first()?.msgKey)
         assertTrue(state.value.categories.isEmpty())
     }
 
@@ -176,7 +189,7 @@ class CategoryControllerTest {
         val (category, _) = controller(state, RecordingEngine())
         category.removeCategory(0)
         assertEquals(listOf("B"), state.value.categories.map { it.name })
-        assertEquals(R.string.msg_category_removed, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_CATEGORY_REMOVED, state.value.status?.parts?.first()?.msgKey)
     }
 
     @Test
@@ -185,7 +198,7 @@ class CategoryControllerTest {
         val (category, _) = controller(state, RecordingEngine())
         category.moveCategoryPublic(1, -1)
         assertEquals(listOf("B", "A"), state.value.categories.map { it.name })
-        assertEquals(R.string.msg_category_order_changed, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_CATEGORY_ORDER_CHANGED, state.value.status?.parts?.first()?.msgKey)
     }
 
     @Test
@@ -220,14 +233,14 @@ class CategoryControllerTest {
         // no selection → guard message
         state.value = state.value.copy(selection = emptySet())
         category.moveSelectedToCategory(0)
-        assertEquals(R.string.msg_no_files_selected, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_NO_FILES_SELECTED, state.value.status?.parts?.first()?.msgKey)
         // invalid index → guard message
         state.value = state.value.copy(selection = setOf(f.path))
         category.moveSelectedToCategory(7)
-        assertEquals(R.string.msg_invalid_category_index, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_INVALID_CATEGORY_INDEX, state.value.status?.parts?.first()?.msgKey)
         // valid → 200 ms settle then one enqueue
         category.moveSelectedToCategory(0)
-        assertEquals(R.string.msg_preparing_transfer, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_PREPARING_TRANSFER, state.value.status?.parts?.first()?.msgKey)
         await { engine.enqueued == listOf(f.path to "/nowhere/movies") }
         // the debounce window swallows an immediate second press
         category.moveSelectedToCategory(0)
@@ -241,12 +254,12 @@ class CategoryControllerTest {
         val engine = RecordingEngine()
         val (category, _) = controller(state, engine)
         category.onDigit(9) // out of range
-        assertEquals(R.string.err_no_category_assigned, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.ERR_NO_CATEGORY_ASSIGNED, state.value.status?.parts?.first()?.msgKey)
         val f = File(tmp.newFolder("src9"), "a.txt"); f.writeText("x")
         state.value = state.value.copy(selection = setOf(f.path))
         Thread.sleep(300) // outlast the 0.25 s digit debounce
         category.onDigit(0)
-        assertEquals(R.string.msg_preparing_transfer, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_PREPARING_TRANSFER, state.value.status?.parts?.first()?.msgKey)
         await { engine.enqueued == listOf(f.path to "/x/a") }
     }
 }

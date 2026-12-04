@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.i18n.resolveStatus
+import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.volumeFreePercent
 import com.mohammadjafari.sortview.core.model.volumeUsedFraction

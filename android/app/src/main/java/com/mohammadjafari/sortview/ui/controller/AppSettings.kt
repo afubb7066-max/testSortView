@@ -1,12 +1,12 @@
 package com.mohammadjafari.sortview.ui.controller
 
-import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.SortConfig
-import com.mohammadjafari.sortview.data.normalizeCategories
+import com.mohammadjafari.sortview.core.model.normalizeCategories
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,7 +172,7 @@ class AppSettings(
     internal fun applySourceFolderPath(path: String) {
         val f = File(path)
         if (!f.isDirectory) {
-            state.update { it.copy(status = statusOf(R.string.err_invalid_folder)) }
+            state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_FOLDER)) }
             return
         }
         state.update {

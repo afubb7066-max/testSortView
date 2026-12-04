@@ -1,6 +1,5 @@
 package com.mohammadjafari.sortview.data
 
-import com.mohammadjafari.sortview.core.model.normalizeCategories as coreNormalizeCategories
 import com.mohammadjafari.sortview.fs.Paths
 import java.io.File
 import java.io.FileOutputStream
@@ -15,14 +14,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Compatibility forwarders inside `data` pointing downward to `:core:model`
- * (`data -> core:model`) so existing callers keep compiling cleanly.
- */
+/** Compatibility typealias for older app-layer callers; new code uses `:core:model`. */
 typealias Category = com.mohammadjafari.sortview.core.model.Category
-
-fun normalizeCategories(categories: List<Category>): List<Category> =
-    coreNormalizeCategories(categories)
 
 /**
  * Parsed view of config.json — the same schema the desktop writes
