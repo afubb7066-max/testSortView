@@ -62,7 +62,7 @@ The following Android integration files remain in `:app` by design: `TransferSer
 - Controller JVM tests are under `android/core/controller/src/test`; they exercise controller behavior with fakes and temporary files, without Android framework classes.
 - `android/core/scan/src/test/.../FolderScannerTest.kt` covers shallow/recursive listing and invalid roots.
 - `ArchitectureBoundariesTest` and `ModuleBoundaryTest` enforce package and module direction. Together they contain 16 architecture checks (14 in `ArchitectureBoundariesTest` plus 2 in `ModuleBoundaryTest`), including the new core/data Android-import boundary and the JVM-only controller-module rule.
-- `scripts/check-module-boundaries.sh`, run in `.github/workflows/build-apk.yml`, fails if `android/core/**` or `android/data/**` introduces Android/AndroidX source references or Gradle dependencies, or if `:core:controller` ceases to be a JVM-only, app-independent module.
+- `ModuleBoundaryTest` is part of the existing JVM unit-test job in `.github/workflows/build-apk.yml`; it fails on Android/AndroidX imports or Gradle dependencies under `android/core/**` and `android/data/**`, or if `:core:controller` ceases to be a JVM-only, app-independent module. `scripts/check-module-boundaries.sh` provides the same check for local runs.
 - `scripts/check-file-sizes.sh` enforces a 400-line maximum for every Kotlin source. `config/file-size-baseline.txt` has no file exemptions.
 
-CI runs the file-size guard, module-boundary guard, debug APK build and JVM unit tests. A modularization PR is not considered verified until CI passes and the required reviewer 85/85 check is recorded.
+CI runs the file-size guard, debug APK build and JVM unit tests (including the module-boundary tests). A modularization PR is not considered verified until CI passes and the required reviewer 85/85 check is recorded.

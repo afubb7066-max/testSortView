@@ -34,7 +34,7 @@
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
 - **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۷۰ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه:** همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط هستند؛ `config/file-size-baseline.txt` خالی از استثناءهاست. CI علاوه بر این، با `scripts/check-module-boundaries.sh` نبودن وابستگی‌های Android/AndroidX در `android/core/**` و `android/data/**` را enforce می‌کند.
+- **نگهبان اندازه:** همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط هستند؛ `config/file-size-baseline.txt` خالی از استثناءهاست. تست معماریِ اجراشده در CI، نبودن وابستگی‌های Android/AndroidX در `android/core/**` و `android/data/**` را بررسی می‌کند؛ `scripts/check-module-boundaries.sh` همان بررسی را برای اجرای محلی فراهم می‌کند.
 ---
 
 ## ۰.۵) خلاصه وضعیت زنده کارها (کامل / دارای نقص باز / انجام‌نشده)
