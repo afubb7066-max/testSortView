@@ -35,8 +35,8 @@ class ZipAndRegressionProbeTest {
 
     @Test
     fun mp4AndM4aWithTrailingBytesOrSamsungTrailerAreOk_whileTruncated70And80AreDefinitelyCorrupt() {
-        val completeMoovStart = WalkersAndSnifferTest.buildValidMp4(moovAtEnd = false)
-        val completeMoovEnd = WalkersAndSnifferTest.buildValidMp4(moovAtEnd = true)
+        val completeMoovStart = ProbeTestFixtures.buildValidMp4(moovAtEnd = false)
+        val completeMoovEnd = ProbeTestFixtures.buildValidMp4(moovAtEnd = true)
 
         // 1) Complete MP4 + 100 pseudo-random trailing bytes -> OK
         val randomTrail = ByteArray(100) { ((it * 73 + 19) and 0xFF).toByte() }

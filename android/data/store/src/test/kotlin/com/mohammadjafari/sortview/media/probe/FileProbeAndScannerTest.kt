@@ -35,12 +35,12 @@ class FileProbeAndScannerTest {
         }
         val probe = FileProbe(platform = failingPlatform, cache = null)
 
-        val validJpg = tmp.newFile("photo.jpg").apply { writeBytes(WalkersAndSnifferTest.buildMinimalJpeg()) }
+        val validJpg = tmp.newFile("photo.jpg").apply { writeBytes(ProbeTestFixtures.buildMinimalJpeg()) }
         val jpgRes = probe.probe(validJpg, ProbeDepth.QUICK)
         assertEquals(IntegrityStatus.SUSPECT, jpgRes.status)
         assertEquals(ProbeReason.DECODE_FAILED, jpgRes.reason)
 
-        val validMp4 = tmp.newFile("clip.mp4").apply { writeBytes(WalkersAndSnifferTest.buildValidMp4(false)) }
+        val validMp4 = tmp.newFile("clip.mp4").apply { writeBytes(ProbeTestFixtures.buildValidMp4(false)) }
         val mp4Res = probe.probe(validMp4, ProbeDepth.QUICK)
         assertEquals(IntegrityStatus.SUSPECT, mp4Res.status)
 
@@ -75,7 +75,7 @@ class FileProbeAndScannerTest {
     fun probeCacheHitsPersistsInvalidatesAndRecoversFromCorruptJson() {
         val cacheFile = File(tmp.root, "probe_cache.json")
         val cache1 = createDiskProbeCache(cacheFile)
-        val file = tmp.newFile("sample.jpg").apply { writeBytes(WalkersAndSnifferTest.buildMinimalJpeg()) }
+        val file = tmp.newFile("sample.jpg").apply { writeBytes(ProbeTestFixtures.buildMinimalJpeg()) }
 
         var platformCalls = 0
         val countingPlatform = object : PlatformProbeDelegate {
@@ -149,7 +149,7 @@ class FileProbeAndScannerTest {
         val oldMtime = nowMs - 10L * 60L * 1000L // 10 min ago
 
         val healthyJpg = tmp.newFile("ok.jpg").apply {
-            writeBytes(WalkersAndSnifferTest.buildMinimalJpeg())
+            writeBytes(ProbeTestFixtures.buildMinimalJpeg())
             setLastModified(oldMtime)
         }
         val emptyCorrupt = tmp.newFile("broken.jpg").apply {
@@ -161,7 +161,7 @@ class FileProbeAndScannerTest {
             setLastModified(oldMtime)
         }
         val wrongExtPng = tmp.newFile("actually_png.jpg").apply {
-            writeBytes(WalkersAndSnifferTest.buildMinimalPng(false))
+            writeBytes(ProbeTestFixtures.buildMinimalPng(false))
             setLastModified(oldMtime)
         }
         val suspectPdf = tmp.newFile("no_eof.pdf").apply {
