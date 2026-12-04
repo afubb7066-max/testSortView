@@ -346,7 +346,7 @@
     <string name="corrupt_filter_video">Videos</string>
     <string name="corrupt_filter_audio">Audio</string>
     <string name="corrupt_filter_doc">Docs &amp; Archives</string>
-    <string name="corrupt_definite_desc">Proven structural damage — pre-selected for safe move</string>
+    <string name="corrupt_definite_desc">Proven structural damage — photos &amp; videos pre-selected; docs/archives/audio manual</string>
     <string name="corrupt_suspect_desc">Unusual or undecodable — unchecked by default, review first</string>
     <string name="corrupt_select_all">Select all</string>
     <string name="corrupt_deselect_all">Clear</string>

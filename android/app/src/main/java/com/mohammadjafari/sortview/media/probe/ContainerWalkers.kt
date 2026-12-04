@@ -1,22 +1,17 @@
 package com.mohammadjafari.sortview.media.probe
 
 import com.mohammadjafari.sortview.media.MediaGroup
-import java.io.File
-import java.util.zip.ZipException
-import java.util.zip.ZipFile
 import kotlin.math.min
 
 /**
- * Pure JVM structural container walkers (S22):
- * - [RiffWalker]: WebP & WAV RIFF chunk header/length validation.
+ * Pure JVM structural container walkers (S22 / v1.6.2 R7 hardening):
+ * - [RiffWalker]: WebP & WAV RIFF chunk header/length validation (allows
+ *   streaming/recorder WAV headers with riffSize == 0 or 0xFFFFFFFF).
  * - [Mp4AtomWalker]: top-level ISO BMFF box walk (32-bit, 64-bit largesize,
- *   size==0 to EOF); requires a `moov` box (handles moov at start/end and
- *   fragmented moov+moof MP4s).
- * - [ZipTailReader]: Quick EOCD + Central Directory check; Deep ZipFile CRC
- *   verification with strict Zip-bomb guards (max entries, max uncompressed
- *   bytes, max compression ratio, max elapsed time).
- * - [PdfStructureWalker]: `%PDF-` header check (missing -> DEFINITELY_CORRUPT)
- *   and `%%EOF` tail check (missing -> SUSPECT per R7).
+ *   size==0 to EOF); tolerates trailing data / camera trailers after a
+ *   complete `moov` while still flagging truncated `mdat`/`moov`/`moof` boxes.
+ * - [PdfStructureWalker]: `%PDF-` header search within the first 1024 bytes
+ *   (per PDF 1.7 spec) and `%%EOF` tail check (missing -> SUSPECT per R7).
  */
 object RiffWalker {
 
@@ -32,11 +27,16 @@ object RiffWalker {
         val tag = String(hdr, 0, 4, Charsets.US_ASCII)
         val riffSize = u32le(hdr, 4)
         val form = String(hdr, 8, 4, Charsets.US_ASCII)
-        if (tag != "RIFF" || form != expectedForm || riffSize < 4L) {
+        if (tag != "RIFF" || form != expectedForm) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.INVALID_RIFF_STRUCTURE)
         }
+        // Streaming / non-seekable WAV writers (ffmpeg pipe, voice recorders)
+        // commonly leave riffSize unset as 0 or 0xFFFFFFFF (rule R7).
+        if (expectedForm == "WAVE" && (riffSize == 0L || riffSize == 0xFFFFFFFFL)) {
+            return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
+        }
         // Truncated RIFF container: declared size extends beyond actual file length (allow 1-byte pad).
-        if (riffSize + 8L > len + 1L) {
+        if (riffSize < 4L || riffSize + 8L > len + 1L) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.INVALID_RIFF_STRUCTURE)
         }
         return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
@@ -46,6 +46,7 @@ object RiffWalker {
 object Mp4AtomWalker {
 
     private const val MAX_TOP_LEVEL_ATOMS = 10_000
+    private val CRITICAL_MEDIA_BOXES = setOf("mdat", "moov", "moof")
 
     fun verify(src: ProbeSource, kind: MediaGroup): ProbeResult {
         val len = src.length
@@ -60,7 +61,7 @@ object Mp4AtomWalker {
 
         while (pos < len && atomCount < MAX_TOP_LEVEL_ATOMS) {
             if (pos + 8L > len) {
-                // Allow harmless trailing zero-padding (<8 bytes) ONLY if we already saw valid moov.
+                // Allow harmless trailing bytes (<8 bytes) once a complete moov was seen.
                 return if (hasMoov) {
                     ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
                 } else {
@@ -69,30 +70,48 @@ object Mp4AtomWalker {
             }
             val n = src.readAt(pos, hdr, 0, min(16L, len - pos).toInt())
             if (n < 8) {
-                return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                return if (hasMoov) {
+                    ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
+                } else {
+                    ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                }
             }
+
+            val validFourCc = isPrintableFourCc(hdr, 4)
+            if (!validFourCc) {
+                // Non-ASCII fourcc after a complete moov is trailing metadata/trailer (e.g. Samsung SEFT / random pad).
+                return if (hasMoov) {
+                    ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
+                } else {
+                    ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                }
+            }
+
             val size32 = u32be(hdr, 0)
             val boxType = String(hdr, 4, 4, Charsets.US_ASCII)
+            val isCriticalBox = boxType in CRITICAL_MEDIA_BOXES
+
             val boxSize: Long = when {
                 size32 == 0L -> len - pos // extends to EOF
                 size32 == 1L -> {
                     if (n < 16) {
-                        return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                        return trailingOrCorrupt(kind, hasMoov, isCriticalBox)
                     }
                     val large = i64be(hdr, 8)
                     if (large < 16L) {
-                        return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                        return trailingOrCorrupt(kind, hasMoov, isCriticalBox)
                     }
                     large
                 }
                 size32 < 8L -> {
-                    return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                    return trailingOrCorrupt(kind, hasMoov, isCriticalBox)
                 }
                 else -> size32
             }
 
             if (pos + boxSize > len || pos + boxSize < pos) {
-                return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
+                // Truncated mdat/moov/moof is ALWAYS DEFINITELY_CORRUPT; unknown trailing trailer after moov -> OK.
+                return trailingOrCorrupt(kind, hasMoov, isCriticalBox)
             }
             if (boxType == "ftyp") hasFtyp = true
             if (boxType == "moov") hasMoov = true
@@ -109,129 +128,31 @@ object Mp4AtomWalker {
         }
         return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
     }
-}
 
-object ZipTailReader {
-
-    private const val EOCD_MIN_SIZE = 22
-    private const val MAX_TAIL_WINDOW = 65_557 // 22 + 65535 max comment
-    private const val MAX_DEEP_ENTRIES = 5_000
-    private const val MAX_DEEP_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
-    private const val MAX_DEEP_RATIO = 100.0
-    private const val MAX_DEEP_ELAPSED_MS = 10_000L
-    private const val COPY_BUF_SIZE = 16 * 1024
-
-    fun verify(src: ProbeSource, file: File?, kind: MediaGroup, depth: ProbeDepth): ProbeResult {
-        val len = src.length
-        if (len < EOCD_MIN_SIZE.toLong()) {
-            return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_INVALID_STRUCTURE)
-        }
-
-        // 1. Quick: locate End Of Central Directory (PK\x05\x06) inside the tail window.
-        val tailLen = min(len, MAX_TAIL_WINDOW.toLong()).toInt()
-        val tailStart = len - tailLen
-        val tail = src.readBytesAt(tailStart, tailLen)
-        val eocdIdx = findEocdIndex(tail)
-        if (eocdIdx < 0) {
-            return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_INVALID_STRUCTURE)
-        }
-        val eocdOffset = tailStart + eocdIdx
-        val totalEntries = ((tail[eocdIdx + 10].toInt() and 0xFF)) or
-            ((tail[eocdIdx + 11].toInt() and 0xFF) shl 8)
-        val cdSize = u32le(tail, eocdIdx + 12)
-        val cdOffset = u32le(tail, eocdIdx + 16)
-
-        // Allow ZIP64 sentinel values (0xFFFF / 0xFFFFFFFF) without false positives.
-        val isZip64 = cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL || totalEntries == 0xFFFF
-        if (!isZip64) {
-            if (cdOffset + cdSize > eocdOffset) {
-                return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_INVALID_STRUCTURE)
-            }
-            if (totalEntries > 0) {
-                val cdSig = src.readBytesAt(cdOffset, 4)
-                if (cdSig.size < 4 ||
-                    cdSig[0].toInt() != 0x50 || cdSig[1].toInt() != 0x4B ||
-                    cdSig[2].toInt() != 0x01 || cdSig[3].toInt() != 0x02
-                ) {
-                    return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_INVALID_STRUCTURE)
-                }
-            }
-        }
-
-        if (depth == ProbeDepth.QUICK || file == null) {
-            return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
-        }
-
-        // 2. Deep: verify entries via ZipFile with strict Zip-bomb guards.
-        return verifyDeepZip(file, kind)
-    }
-
-    private fun verifyDeepZip(file: File, kind: MediaGroup): ProbeResult {
-        val startMs = System.currentTimeMillis()
-        var entriesSeen = 0
-        var totalUncompressed = 0L
-        val buf = ByteArray(COPY_BUF_SIZE)
-        try {
-            ZipFile(file).use { zf ->
-                val entries = zf.entries()
-                while (entries.hasMoreElements()) {
-                    entriesSeen++
-                    if (entriesSeen > MAX_DEEP_ENTRIES) {
-                        return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
-                    }
-                    if (System.currentTimeMillis() - startMs > MAX_DEEP_ELAPSED_MS) {
-                        return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
-                    }
-                    val entry = entries.nextElement()
-                    if (entry.isDirectory) continue
-                    val compSize = entry.compressedSize
-                    var entryBytes = 0L
-                    zf.getInputStream(entry).use { input ->
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            entryBytes += n
-                            totalUncompressed += n
-                            if (totalUncompressed > MAX_DEEP_UNCOMPRESSED_BYTES) {
-                                return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
-                            }
-                            if (compSize > 0L && entryBytes > 64L * 1024 &&
-                                entryBytes.toDouble() / compSize.toDouble() > MAX_DEEP_RATIO
-                            ) {
-                                return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
-                            }
-                        }
-                    }
-                }
-            }
-            return ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
-        } catch (_: ZipException) {
-            return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
-        } catch (_: Exception) {
-            return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_CRC_MISMATCH)
+    private fun trailingOrCorrupt(
+        kind: MediaGroup,
+        hasMoov: Boolean,
+        isCriticalBox: Boolean,
+    ): ProbeResult {
+        return if (hasMoov && !isCriticalBox) {
+            ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
+        } else {
+            ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.MP4_INVALID_ATOM)
         }
     }
 
-    private fun findEocdIndex(tail: ByteArray): Int {
-        var i = tail.size - EOCD_MIN_SIZE
-        while (i >= 0) {
-            if (tail[i].toInt() == 0x50 &&
-                tail[i + 1].toInt() == 0x4B &&
-                tail[i + 2].toInt() == 0x05 &&
-                tail[i + 3].toInt() == 0x06
-            ) {
-                val commentLen = (tail[i + 20].toInt() and 0xFF) or
-                    ((tail[i + 21].toInt() and 0xFF) shl 8)
-                if (i + EOCD_MIN_SIZE + commentLen == tail.size) return i
-            }
-            i--
+    private fun isPrintableFourCc(buf: ByteArray, offset: Int): Boolean {
+        for (i in offset until offset + 4) {
+            val c = buf[i].toInt() and 0xFF
+            if (c !in 0x20..0x7E) return false
         }
-        return -1
+        return true
     }
 }
 
 object PdfStructureWalker {
 
+    private const val HEADER_SCAN_BYTES = 1024
     private const val TAIL_SCAN_BYTES = 2048
 
     fun verify(src: ProbeSource): ProbeResult {
@@ -239,9 +160,11 @@ object PdfStructureWalker {
         if (len < 8L) {
             return ProbeResult(MediaGroup.DOC, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.PDF_MISSING_HEADER)
         }
-        val head = src.readBytesAt(0L, 16)
-        val headStr = String(head, Charsets.US_ASCII)
-        if (!headStr.startsWith("%PDF-")) {
+        val headLen = min(len, HEADER_SCAN_BYTES.toLong()).toInt()
+        val head = src.readBytesAt(0L, headLen)
+        val headStr = String(head, Charsets.ISO_8859_1)
+        val pdfIdx = headStr.indexOf("%PDF-")
+        if (pdfIdx < 0) {
             return ProbeResult(MediaGroup.DOC, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.PDF_MISSING_HEADER)
         }
         val tailLen = min(len, TAIL_SCAN_BYTES.toLong()).toInt()
