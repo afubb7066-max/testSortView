@@ -1,5 +1,6 @@
 package com.mohammadjafari.sortview.data
 
+import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.fs.Paths
 import java.io.File
 import java.io.FileOutputStream

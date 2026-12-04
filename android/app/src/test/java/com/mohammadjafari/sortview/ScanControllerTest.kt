@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.MsgKey
+
 import android.graphics.Bitmap
 import com.mohammadjafari.sortview.scan.ScanCache
 import com.mohammadjafari.sortview.ui.SortUiState
@@ -81,7 +83,7 @@ class ScanControllerTest {
         scan.scanFolder()
         // Ready is written one update AFTER the rows land — awaiting the
         // status makes the test race-free (and proves the scan finished).
-        await { state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         assertEquals(listOf("a.txt", "b.jpg", "c9.png", "c10.png"), state.value.files.map { it.name })
     }
 
@@ -134,11 +136,11 @@ class ScanControllerTest {
         scan.scanFolder()
         // Ready is written AFTER the disk cache entry lands — waiting for it
         // removes the write/cache race from the test.
-        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         // Nothing changed on disk — the cached listing is fresh: the open
         // reports the cache status and NEVER flips scanning back on.
         scan.openFolderWithCache(root.path)
-        await { state.value.status?.parts?.first()?.res == R.string.status_scan_ready_cache }
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.STATUS_SCAN_READY_CACHE }
         assertEquals(listOf("a.txt", "b.jpg"), state.value.files.map { it.name })
         assertFalse(state.value.scanning)
     }
@@ -149,14 +151,14 @@ class ScanControllerTest {
         val state = newState(root)
         val scan = newController(root, state)
         scan.scanFolder()
-        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(root, "late.jpg").writeText("x")
         scan.openFolderWithCache(root.path)
         // The cached (stale) listing appears immediately, then one silent
         // rescan replaces it — the new file shows up without a scan flag.
         await { state.value.files.map { it.name } == listOf("a.txt", "late.jpg") }
         assertFalse(state.value.scanning)
-        assertEquals(R.string.status_scan_ready_stats, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.STATUS_SCAN_READY_STATS, state.value.status?.parts?.first()?.msgKey)
     }
 
     @Test
@@ -165,7 +167,7 @@ class ScanControllerTest {
         val state = newState(root)
         val scan = newController(root, state) // fresh empty cache dir, no entry
         scan.openFolderWithCache(root.path)
-        await { state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         assertEquals(2, state.value.files.size)
     }
 
@@ -177,7 +179,7 @@ class ScanControllerTest {
         val state = newState(root)
         val scan = newController(root, state)
         scan.scanFolder()
-        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(root, "new.bin").writeText("x")
         scan.refreshIfFolderChanged()
         await { state.value.files.map { it.name } == listOf("a.txt", "new.bin") }
@@ -197,7 +199,7 @@ class ScanControllerTest {
             mainDispatcher = Dispatchers.Unconfined,
         )
         scan.scanFolder()
-        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(root, "new.bin").writeText("x")
         scan.refreshIfFolderChanged()
         Thread.sleep(300) // the guarded check must NOT schedule a rescan
@@ -211,7 +213,7 @@ class ScanControllerTest {
         val root = rootWith("a.txt")
         val state = newState(root)
         val scan = newController(root, state)
-        val after = com.mohammadjafari.sortview.ui.statusOf(R.string.msg_undone_back_n, "n" to 3)
+        val after = com.mohammadjafari.sortview.ui.statusOf(MsgKey.MSG_UNDONE_BACK_N, "n" to 3)
         scan.statusAfterRescan = after
         scan.scanFolder()
         await { !state.value.scanning && state.value.status == after }
@@ -236,7 +238,7 @@ class ScanControllerTest {
             mainDispatcher = Dispatchers.Unconfined,
         )
         scan.scanFolder()
-        await { !state.value.scanning && state.value.status?.parts?.first()?.res == R.string.msg_ready }
+        await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(thumbsDir, "junk.bin").writeText("0123456789")
         scan.clearThumbnailCache()
         // The "cleared" status flash is immediately superseded by the
@@ -245,10 +247,10 @@ class ScanControllerTest {
         await {
             !File(thumbsDir, "junk.bin").exists() &&
                 !state.value.scanning &&
-                state.value.status?.parts?.first()?.res == R.string.msg_ready
+                state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY
         }
         assertFalse(state.value.confirmClearThumbs)
         assertEquals(listOf("a.txt"), state.value.files.map { it.name })
-        assertEquals(R.string.msg_ready, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_READY, state.value.status?.parts?.first()?.msgKey)
     }
 }

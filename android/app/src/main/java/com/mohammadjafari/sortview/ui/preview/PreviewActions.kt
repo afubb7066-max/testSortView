@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.i18n.resolveStatus
+import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.SystemPlayer

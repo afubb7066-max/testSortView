@@ -90,6 +90,7 @@ internal fun createSortControllerBundle(
         state = state,
         sets = CategorySetsStore(graph.categorySets),
         app = app,
+        defaultCategoryName = { app.getString(R.string.untitled) },
         config = settings,
         undo = undoCtl,
         closePreview = closePreview,

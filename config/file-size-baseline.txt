@@ -16,7 +16,7 @@
 # Format: <repo-relative path>=<line count>
 # ============================================================================
 
-android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/CategoryController.kt=517
+android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/CategoryController.kt=514
 android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/UndoController.kt=477
 android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/ScanController.kt=475
 android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/FeedController.kt=421

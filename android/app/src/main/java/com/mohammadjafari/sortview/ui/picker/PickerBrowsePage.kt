@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.i18n.resolveStatus
+import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.PickerCrumb

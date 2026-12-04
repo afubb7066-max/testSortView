@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.MsgKey
+
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.ui.SortUiState
 import com.mohammadjafari.sortview.ui.controller.ConfigPort
@@ -328,7 +330,7 @@ class FeedControllerTest {
         val prefs = FakePrefs()
         val feed = feed(state, RecordingEngine(), prefs)
         feed.undoFeedSend("/never/sent")
-        await { state.value.status?.parts?.first()?.res == R.string.msg_nothing_to_undo }
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_NOTHING_TO_UNDO }
     }
 
     @Test
@@ -337,7 +339,7 @@ class FeedControllerTest {
         val prefs = FakePrefs()
         val feed = feed(state, RecordingEngine(), prefs)
         assertNull(feed.undoFeedLast())
-        assertEquals(R.string.msg_nothing_to_undo, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_NOTHING_TO_UNDO, state.value.status?.parts?.first()?.msgKey)
     }
 
     // ---------------- category-removal cleanup + avatars ----------------

@@ -4,13 +4,13 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.CategoryMenuAction
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.Category
-import com.mohammadjafari.sortview.data.normalizeCategories
+import com.mohammadjafari.sortview.core.model.normalizeCategories
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,22 +25,19 @@ import java.io.IOException
  * v1.5.3 refactor part 4: the category domain extracted from SortViewModel
  * (structure-only move — docs/REFACTOR_PLAN.md).
  *
- * Owns the category CRUD + dialog + menu state, the reorder logic, the
- * grid send path (category bar taps / 0-9 shortcuts with their debounces),
- * the category-set save/load/apply/import/export flows and the category
- * avatars. A plain Kotlin class — config writes go through [ConfigPort],
- * the actual enqueue through [UndoController]; the avatar pipeline is the
- * one documented Android exception ([Application] for BitmapFactory /
- * ContentResolver; the Context-bound category-set store arrives through
- * [CategorySetsPort]). Removing a category asks the feed side (via
- * [forgetCategory]) to drop its avatar file, quick-dock pin and swipe
- * targets — android_prefs.json stays single-owner.
+ * Owns category CRUD/dialog/menu state, reorder and grid-send guards, saved
+ * sets and avatar bookkeeping. Config writes go through [ConfigPort], enqueue
+ * through [UndoController], and set I/O through [CategorySetsPort]. Android
+ * avatar decoding remains here until the controller-module extraction moves
+ * it behind an app port. Removal asks the feed side (via [forgetCategory]) to
+ * drop avatar, quick-dock and swipe references; android_prefs.json stays single-owner.
  */
 class CategoryController(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<SortUiState>,
     private val sets: CategorySetsPort,
     private val app: Application,
+    private val defaultCategoryName: () -> String,
     private val config: ConfigPort,
     private val undo: UndoController,
     private val closePreview: () -> Unit,
@@ -104,17 +101,17 @@ class CategoryController(
     fun submitCategoryDialog(name: String, path: String) {
         val st = state.value
         val idx = st.categoryDialogFor ?: return
-        val n = name.trim().ifEmpty { app.getString(R.string.untitled) }
+        val n = name.trim().ifEmpty { defaultCategoryName() }
         val p = path.trim()
         if (p.isEmpty()) {
-            state.update { it.copy(categoryDialogError = statusOf(R.string.err_path_empty)) }
+            state.update { it.copy(categoryDialogError = statusOf(MsgKey.ERR_PATH_EMPTY)) }
             return
         }
         // Only absolute paths are accepted, or a relative path would scatter
         // files who knows where (desktop L2659-2667).
         if (!File(p).isAbsolute) {
             state.update {
-                it.copy(categoryDialogError = statusOf(R.string.err_path_relative, "example" to SortConstants.ABSOLUTE_EXAMPLE))
+                it.copy(categoryDialogError = statusOf(MsgKey.ERR_PATH_RELATIVE, "example" to SortConstants.ABSOLUTE_EXAMPLE))
             }
             return
         }
@@ -133,7 +130,7 @@ class CategoryController(
                 categoryDialogError = null,
                 categoryDialogName = null,
                 categoryDialogPath = null,
-                status = statusOf(if (idx == SortConstants.ADD_CATEGORY) R.string.msg_category_added else R.string.msg_category_edited),
+                status = statusOf(if (idx == SortConstants.ADD_CATEGORY) MsgKey.MSG_CATEGORY_ADDED else MsgKey.MSG_CATEGORY_EDITED),
             )
         }
         config.saveConfig()
@@ -146,7 +143,7 @@ class CategoryController(
         state.update {
             it.copy(
                 categories = it.categories.filterIndexed { i, _ -> i != idx },
-                status = statusOf(R.string.msg_category_removed),
+                status = statusOf(MsgKey.MSG_CATEGORY_REMOVED),
             )
         }
         config.saveConfig()
@@ -169,7 +166,7 @@ class CategoryController(
         state.update {
             it.copy(
                 categories = normalizeCategories(list),
-                status = statusOf(R.string.msg_category_order_changed),
+                status = statusOf(MsgKey.MSG_CATEGORY_ORDER_CHANGED),
             )
         }
         config.saveConfig()
@@ -198,7 +195,7 @@ class CategoryController(
         val st = state.value
         val f = File(path)
         if (!f.isDirectory) {
-            state.update { it.copy(status = statusOf(R.string.err_invalid_folder)) }
+            state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_FOLDER)) }
             return
         }
         state.update {
@@ -223,11 +220,11 @@ class CategoryController(
     fun moveSelectedToCategory(idx: Int) {
         val st = state.value
         if (st.selection.isEmpty()) {
-            state.update { it.copy(status = statusOf(R.string.msg_no_files_selected)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_NO_FILES_SELECTED)) }
             return
         }
         if (idx < 0 || idx >= st.categories.size) {
-            state.update { it.copy(status = statusOf(R.string.msg_invalid_category_index)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_INVALID_CATEGORY_INDEX)) }
             return
         }
         // One-shot: ignore hold/repeat and a second press while enqueueing.
@@ -237,11 +234,11 @@ class CategoryController(
         lastMoveRequestAt = now
         val dst = st.categories[idx].path.trim()
         if (dst.isEmpty()) {
-            state.update { it.copy(status = statusOf(R.string.msg_category_path_empty)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_CATEGORY_PATH_EMPTY)) }
             return
         }
         moveEnqueuePending = true
-        state.update { it.copy(status = statusOf(R.string.msg_preparing_transfer)) }
+        state.update { it.copy(status = statusOf(MsgKey.MSG_PREPARING_TRANSFER)) }
         // Desktop L3615-3635: snapshot the selection FIRST — it may change
         // during the short release delay — close the preview so the media
         // player drops the file handle, then wait 200 ms before enqueueing
@@ -267,7 +264,7 @@ class CategoryController(
         } else {
             // The desktop shows an information dialog here; on a phone the
             // status line is the equivalent surface.
-            state.update { it.copy(status = statusOf(R.string.err_no_category_assigned, "k" to k)) }
+            state.update { it.copy(status = statusOf(MsgKey.ERR_NO_CATEGORY_ASSIGNED, "k" to k)) }
         }
     }
 
@@ -297,14 +294,14 @@ class CategoryController(
             state.update {
                 it.copy(
                     setSaveDialog = false,
-                    status = statusOf(R.string.msg_set_saved, "name" to fp.name),
+                    status = statusOf(MsgKey.MSG_SET_SAVED, "name" to fp.name),
                 )
             }
         } catch (e: Exception) {
             state.update {
                 it.copy(
                     setSaveDialog = false,
-                    status = statusOf(R.string.err_set_save, "e" to (e.message ?: e.toString())),
+                    status = statusOf(MsgKey.ERR_SET_SAVE, "e" to (e.message ?: e.toString())),
                 )
             }
         }
@@ -317,7 +314,7 @@ class CategoryController(
     fun startLoadCategorySet() {
         val files = sets.list()
         if (files.isEmpty()) {
-            state.update { it.copy(status = statusOf(R.string.err_no_sets)) }
+            state.update { it.copy(status = statusOf(MsgKey.ERR_NO_SETS)) }
             return
         }
         state.update { it.copy(setLoadDialog = true, setFiles = files) }
@@ -351,7 +348,7 @@ class CategoryController(
                     it.copy(
                         pendingLoadSet = null,
                         setLoadDialog = false,
-                        status = statusOf(R.string.err_set_no_valid),
+                        status = statusOf(MsgKey.ERR_SET_NO_VALID),
                     )
                 }
                 return
@@ -362,7 +359,7 @@ class CategoryController(
                     categories = merged,
                     pendingLoadSet = null,
                     setLoadDialog = false,
-                    status = statusOf(R.string.msg_set_loaded),
+                    status = statusOf(MsgKey.MSG_SET_LOADED),
                 )
             }
             config.saveConfig()
@@ -371,7 +368,7 @@ class CategoryController(
                 it.copy(
                     pendingLoadSet = null,
                     setLoadDialog = false,
-                    status = statusOf(R.string.err_set_load, "e" to (e.message ?: e.toString())),
+                    status = statusOf(MsgKey.ERR_SET_LOAD, "e" to (e.message ?: e.toString())),
                 )
             }
         }
@@ -382,10 +379,10 @@ class CategoryController(
         try {
             sets.exportTo(uri, state.value.categories)
             val name = uri.lastPathSegment ?: uri.toString()
-            state.update { it.copy(status = statusOf(R.string.msg_exported_to, "path" to name)) }
+            state.update { it.copy(status = statusOf(MsgKey.MSG_EXPORTED_TO, "path" to name)) }
         } catch (e: Exception) {
             state.update {
-                it.copy(status = statusOf(R.string.err_set_export, "e" to (e.message ?: e.toString())))
+                it.copy(status = statusOf(MsgKey.ERR_SET_EXPORT, "e" to (e.message ?: e.toString())))
             }
         }
     }
@@ -398,19 +395,19 @@ class CategoryController(
         try {
             val newCats = sets.importFrom(uri)
             if (newCats.isEmpty()) {
-                state.update { it.copy(status = statusOf(R.string.err_set_no_valid_file)) }
+                state.update { it.copy(status = statusOf(MsgKey.ERR_SET_NO_VALID_FILE)) }
                 return
             }
             val merged = normalizeCategories(state.value.categories + newCats)
             state.update {
                 it.copy(
                     categories = merged,
-                    status = statusOf(R.string.msg_imported_n, "n" to newCats.size),
+                    status = statusOf(MsgKey.MSG_IMPORTED_N, "n" to newCats.size),
                 )
             }
             config.saveConfig()
         } catch (e: Exception) {
-            state.update { it.copy(status = statusOf(R.string.err_set_import, "e" to (e.message ?: e.toString()))) }
+            state.update { it.copy(status = statusOf(MsgKey.ERR_SET_IMPORT, "e" to (e.message ?: e.toString()))) }
         }
     }
 
@@ -466,9 +463,9 @@ class CategoryController(
                 // deletion + the FeedPrefs.categoryAvatars write) stays with
                 // the feed side — android_prefs.json is single-owner.
                 onAvatarSaved(categoryPath, out.absolutePath)
-                state.update { it.copy(status = statusOf(R.string.msg_avatar_saved)) }
+                state.update { it.copy(status = statusOf(MsgKey.MSG_AVATAR_SAVED)) }
             } else {
-                state.update { it.copy(status = statusOf(R.string.err_avatar_failed)) }
+                state.update { it.copy(status = statusOf(MsgKey.ERR_AVATAR_FAILED)) }
             }
         }
     }

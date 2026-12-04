@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.MsgKey
+
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.ui.SortFile
@@ -103,7 +105,7 @@ class UndoControllerTest {
         val undo = controller(state, engine, scan)
         undo.doEnqueue(listOf(f.path), src.path)
         assertTrue(engine.enqueued.isEmpty())
-        assertEquals(R.string.msg_no_new_files_queued, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_NO_NEW_FILES_QUEUED, state.value.status?.parts?.first()?.msgKey)
         assertFalse(undo.canUndoNow) // the v1.2.0 empty-batch seal
     }
 
@@ -116,7 +118,7 @@ class UndoControllerTest {
         val undo = controller(state, engine, scan)
         undo.doEnqueue(listOf(f.path), dst.path)
         assertEquals(listOf(f.path to dst.path), engine.enqueued)
-        assertEquals(R.string.msg_queued_n, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_QUEUED_N, state.value.status?.parts?.first()?.msgKey)
         // The batch is open with done < expected — Undo must stay locked
         // until the file reports back (the v1.1.0 device bug contract).
         assertFalse(undo.canUndoNow)
@@ -149,7 +151,7 @@ class UndoControllerTest {
         await { state.value.files.map { it.name } == listOf("a.txt") }
         assertTrue(File(src, "a.txt").isFile)
         assertFalse(moved.exists())
-        assertEquals(R.string.msg_undone_back_n, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_UNDONE_BACK_N, state.value.status?.parts?.first()?.msgKey)
     }
 
     @Test
@@ -157,7 +159,7 @@ class UndoControllerTest {
         val state = MutableStateFlow(SortUiState())
         val undo = controller(state, FakeEngine(), FakeScan())
         undo.undoLastMove()
-        assertEquals(R.string.msg_nothing_to_undo, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_NOTHING_TO_UNDO, state.value.status?.parts?.first()?.msgKey)
         assertFalse(state.value.canUndo)
     }
 
@@ -166,7 +168,7 @@ class UndoControllerTest {
         val state = MutableStateFlow(SortUiState())
         val undo = controller(state, FakeEngine(), FakeScan())
         undo.runUndoBatch(listOf("/nowhere/a.txt" to "/nowhere/dst/a.txt"))
-        await { state.value.status?.parts?.first()?.res == R.string.msg_nothing_no_longer_in_category }
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_NOTHING_NO_LONGER_IN_CATEGORY }
         assertFalse(undo.isActive)
     }
 
@@ -180,7 +182,7 @@ class UndoControllerTest {
         engine.enqueued.add("x" to "y"); engine.enqueued.add("p" to "q")
         undo.cancelTransfers()
         assertEquals(2, engine.cancelled)
-        assertEquals(R.string.msg_cancellation_requested, state.value.status?.parts?.first()?.res)
+        assertEquals(MsgKey.MSG_CANCELLATION_REQUESTED, state.value.status?.parts?.first()?.msgKey)
         assertFalse(state.value.canUndo)
     }
 }
