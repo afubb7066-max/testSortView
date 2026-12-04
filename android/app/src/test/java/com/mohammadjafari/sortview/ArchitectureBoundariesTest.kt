@@ -8,30 +8,34 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Automated architecture boundary guard (Modularization Phase 1).
+ * Automated architecture boundary guard across all Gradle modules
+ * (Modularization Phases 1 & 2).
  *
- * Scans Kotlin source imports across `src/main/java/com/mohammadjafari/sortview`
- * and fails unit tests immediately if any forbidden upward or cross-layer
- * dependency is reintroduced.
+ * Scans Kotlin source imports across `:core:model`, `:core:probe`, `:core:scan`,
+ * `:data:store`, and `:app` and fails unit tests immediately if any forbidden
+ * upward, cross-layer, or Android-SDK dependency is introduced.
  */
 class ArchitectureBoundariesTest {
 
-    private fun mainSourceRoot(): File {
+    private fun androidRoot(): File {
         val candidates = listOf(
-            File("src/main/java/com/mohammadjafari/sortview"),
-            File("android/app/src/main/java/com/mohammadjafari/sortview"),
+            File(".."),      // when Gradle runs tests with cwd = android/app
+            File("android"), // when run from repo root
+            File("."),
         )
-        return candidates.firstOrNull { it.isDirectory }
-            ?: error("Could not locate main source root from ${File(".").absolutePath}")
+        return candidates.firstOrNull {
+            File(it, "settings.gradle.kts").isFile && File(it, "app").isDirectory
+        } ?: error("Could not locate android root from ${File(".").absolutePath}")
     }
 
     private fun importsIn(dir: File): List<Pair<String, String>> {
         if (!dir.isDirectory) return emptyList()
+        val base = androidRoot()
         val out = mutableListOf<Pair<String, String>>()
         dir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
             .forEach { file ->
-                val rel = file.relativeTo(mainSourceRoot()).path
+                val rel = file.relativeTo(base).path
                 file.readLines().forEach { raw ->
                     val line = raw.trim()
                     if (line.startsWith("import ")) {
@@ -43,42 +47,44 @@ class ArchitectureBoundariesTest {
     }
 
     private fun assertNoForbiddenImports(
-        layerPath: String,
+        relativeDir: String,
         forbiddenPrefixes: List<String>,
     ) {
-        val root = mainSourceRoot()
-        val layerDir = File(root, layerPath)
-        assertTrue("Layer directory must exist: ${layerDir.path}", layerDir.isDirectory)
+        val target = File(androidRoot(), relativeDir)
+        assertTrue("Directory must exist: ${target.path}", target.isDirectory)
         val violations = mutableListOf<String>()
-        for ((rel, imp) in importsIn(layerDir)) {
+        for ((rel, imp) in importsIn(target)) {
             if (forbiddenPrefixes.any { prefix -> imp == prefix || imp.startsWith("$prefix.") }) {
                 violations += "$rel -> $imp"
             }
         }
         assertTrue(
-            "Forbidden imports in `$layerPath`:\n${violations.joinToString("\n")}",
+            "Forbidden imports in `$relativeDir`:\n${violations.joinToString("\n")}",
             violations.isEmpty(),
         )
     }
 
     @Test
-    fun coreNeverDependsOnUiTransferScanOrAppRoot() {
+    fun coreModelNeverDependsOnDataUiTransferScanAndroidOrSerialization() {
         assertNoForbiddenImports(
-            layerPath = "core",
+            relativeDir = "core/model/src/main/kotlin",
             forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.data",
                 "com.mohammadjafari.sortview.ui",
                 "com.mohammadjafari.sortview.transfer",
                 "com.mohammadjafari.sortview.scan",
                 "com.mohammadjafari.sortview.MainActivity",
                 "com.mohammadjafari.sortview.SortViewApp",
+                "android",
+                "kotlinx.serialization",
             ),
         )
     }
 
     @Test
-    fun mediaProbeNeverDependsOnDataUiTransferScanFsOrSerialization() {
+    fun coreProbeNeverDependsOnDataUiTransferScanFsAndroidOrSerialization() {
         assertNoForbiddenImports(
-            layerPath = "media/probe",
+            relativeDir = "core/probe/src/main/kotlin",
             forbiddenPrefixes = listOf(
                 "com.mohammadjafari.sortview.data",
                 "com.mohammadjafari.sortview.ui",
@@ -87,7 +93,53 @@ class ArchitectureBoundariesTest {
                 "com.mohammadjafari.sortview.fs",
                 "com.mohammadjafari.sortview.MainActivity",
                 "com.mohammadjafari.sortview.SortViewApp",
+                "android",
                 "kotlinx.serialization",
+            ),
+        )
+    }
+
+    @Test
+    fun coreScanNeverDependsOnDataUiTransferAndroidOrAppRoot() {
+        assertNoForbiddenImports(
+            relativeDir = "core/scan/src/main/kotlin",
+            forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.data",
+                "com.mohammadjafari.sortview.ui",
+                "com.mohammadjafari.sortview.transfer",
+                "com.mohammadjafari.sortview.MainActivity",
+                "com.mohammadjafari.sortview.SortViewApp",
+                "android",
+            ),
+        )
+    }
+
+    @Test
+    fun dataStoreNeverDependsOnUiTransferScanAndroidOrAppRoot() {
+        assertNoForbiddenImports(
+            relativeDir = "data/store/src/main/kotlin",
+            forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.ui",
+                "com.mohammadjafari.sortview.transfer",
+                "com.mohammadjafari.sortview.scan",
+                "com.mohammadjafari.sortview.MainActivity",
+                "com.mohammadjafari.sortview.SortViewApp",
+                "android",
+            ),
+        )
+    }
+
+    @Test
+    fun appCoreI18nNeverDependsOnDataUiTransferScanOrAppRoot() {
+        assertNoForbiddenImports(
+            relativeDir = "app/src/main/java/com/mohammadjafari/sortview/core",
+            forbiddenPrefixes = listOf(
+                "com.mohammadjafari.sortview.data",
+                "com.mohammadjafari.sortview.ui",
+                "com.mohammadjafari.sortview.transfer",
+                "com.mohammadjafari.sortview.scan",
+                "com.mohammadjafari.sortview.MainActivity",
+                "com.mohammadjafari.sortview.SortViewApp",
             ),
         )
     }
@@ -95,7 +147,7 @@ class ArchitectureBoundariesTest {
     @Test
     fun transferNeverDependsOnUiOrMainActivity() {
         assertNoForbiddenImports(
-            layerPath = "transfer",
+            relativeDir = "app/src/main/java/com/mohammadjafari/sortview/transfer",
             forbiddenPrefixes = listOf(
                 "com.mohammadjafari.sortview.ui",
                 "com.mohammadjafari.sortview.MainActivity",
@@ -105,8 +157,7 @@ class ArchitectureBoundariesTest {
 
     @Test
     fun uiControllersNeverDependOnUiScreensViewModelOrThemes() {
-        val root = mainSourceRoot()
-        val controllerDir = File(root, "ui/controller")
+        val controllerDir = File(androidRoot(), "app/src/main/java/com/mohammadjafari/sortview/ui/controller")
         assertTrue(controllerDir.isDirectory)
         val violations = mutableListOf<String>()
         for ((rel, imp) in importsIn(controllerDir)) {

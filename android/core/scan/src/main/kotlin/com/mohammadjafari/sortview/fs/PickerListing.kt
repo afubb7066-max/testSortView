@@ -75,7 +75,7 @@ object PickerListing {
         showHidden: Boolean,
         sort: PickerSort,
     ): PickerDirListing {
-        val locked = StorageVolumes.isOsLockedDir(dir)
+        val locked = Paths.isOsLockedDir(dir)
         val kids = try {
             dir.listFiles()
         } catch (_: Exception) {

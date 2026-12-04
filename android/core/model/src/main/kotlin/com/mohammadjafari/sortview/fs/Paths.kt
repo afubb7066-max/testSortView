@@ -15,6 +15,18 @@ import java.math.BigInteger
  */
 object Paths {
 
+    /**
+     * Android/data and Android/obb are kernel-locked on Android 11+ for every
+     * non-root app; pure path check shared by [PickerListing] and StorageVolumes.
+     */
+    fun isOsLockedDir(dir: File): Boolean {
+        val p = dir.absolutePath.trimEnd('/').lowercase()
+        val parts = p.split('/')
+        val idx = parts.indexOfLast { it == "android" }
+        if (idx < 0 || idx + 1 >= parts.size) return false
+        return parts[idx + 1] == "data" || parts[idx + 1] == "obb"
+    }
+
     /** Same chunking as the desktop (TRANSFER_CHUNK_SIZE, main.py L330): 2 MiB. */
     const val TRANSFER_CHUNK_SIZE: Int = 2 * 1024 * 1024
 

@@ -20,7 +20,7 @@ import java.io.File
  *     before writing to [ProbeCache] so files modified mid-probe are never cached.
  */
 class FileProbe(
-    private val platform: PlatformProbeDelegate = DefaultAndroidProbeDelegate,
+    private val platform: PlatformProbeDelegate = NoOpPlatformProbeDelegate,
     private val cache: ProbeCache? = null,
 ) {
     fun probe(

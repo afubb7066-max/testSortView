@@ -196,13 +196,7 @@ object StorageVolumes {
      * The browser shows the dedicated explanation instead of an empty
      * list. Pure path check, JVM-testable.
      */
-    fun isOsLockedDir(dir: File): Boolean {
-        val p = dir.absolutePath.trimEnd('/').lowercase()
-        val parts = p.split('/')
-        val idx = parts.indexOfLast { it == "android" }
-        if (idx < 0 || idx + 1 >= parts.size) return false
-        return parts[idx + 1] == "data" || parts[idx + 1] == "obb"
-    }
+    fun isOsLockedDir(dir: File): Boolean = Paths.isOsLockedDir(dir)
 
     /**
      * Device-side discovery feeding [dedupeRoots]/[classifyVolume]:

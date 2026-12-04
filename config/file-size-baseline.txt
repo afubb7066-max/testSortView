@@ -28,4 +28,4 @@ android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/UndoControll
 android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/ScanController.kt=475
 android/app/src/main/java/com/mohammadjafari/sortview/media/ThumbnailEngine.kt=441
 android/app/src/main/java/com/mohammadjafari/sortview/ui/controller/FeedController.kt=421
-android/app/src/main/java/com/mohammadjafari/sortview/fs/TransferEngine.kt=419
+android/core/scan/src/main/kotlin/com/mohammadjafari/sortview/fs/TransferEngine.kt=419
