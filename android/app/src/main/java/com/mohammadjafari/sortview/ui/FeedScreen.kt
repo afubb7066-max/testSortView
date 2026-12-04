@@ -324,12 +324,12 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             onDismiss = { actionCat = null },
             onSetSwipeRight = { vm.setSwipeRightCategory(it) },
             onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
-            onTogglePin = vm::toggleQuickCategory,
+            onTogglePin = { vm.toggleQuickCategory(it) },
             onPickAvatar = { path ->
                 pendingAvatarCat = path
                 avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
-            onClearAvatar = vm::clearCategoryAvatar,
+            onClearAvatar = { vm.clearCategoryAvatar(it) },
         )
     }
     confirmExePath?.let { path ->
@@ -353,14 +353,14 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             prefs = prefs,
             categories = st.categories,
             onDismiss = { showSettings = false },
-            onSetSoundOn = vm::setFeedSoundOn,
-            onSetAutoplay = vm::setFeedAutoplay,
-            onSetLoop = vm::setFeedLoop,
-            onSetShowQuickDock = vm::setShowQuickDock,
-            onSetTypeFilter = vm::setFeedTypeFilter,
-            onToggleQuickCategory = vm::toggleQuickCategory,
-            onSetSwipeLeft = vm::setSwipeLeftCategory,
-            onSetSwipeRight = vm::setSwipeRightCategory,
+            onSetSoundOn = { vm.setFeedSoundOn(it) },
+            onSetAutoplay = { vm.setFeedAutoplay(it) },
+            onSetLoop = { vm.setFeedLoop(it) },
+            onSetShowQuickDock = { vm.setShowQuickDock(it) },
+            onSetTypeFilter = { vm.setFeedTypeFilter(it) },
+            onToggleQuickCategory = { vm.toggleQuickCategory(it) },
+            onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
+            onSetSwipeRight = { vm.setSwipeRightCategory(it) },
         )
     }
     st.previewPath?.let { p ->

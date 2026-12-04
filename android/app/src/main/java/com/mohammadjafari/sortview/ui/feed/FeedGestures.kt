@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import com.mohammadjafari.sortview.core.model.Category
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** Double-tap seek step (YouTube-style). */
 internal const val FEED_SEEK_STEP_S = 10

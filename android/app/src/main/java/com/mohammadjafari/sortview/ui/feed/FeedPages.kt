@@ -107,8 +107,8 @@ internal fun FeedPagerViewport(
                 .feedMediaGestures(
                     currentIsMedia = currentIsMedia,
                     zoomed = zoomed,
-                    onTogglePlay = playerState::togglePlay,
-                    onSeek = playerState::seekBy,
+                    onTogglePlay = { playerState.togglePlay() },
+                    onSeek = { playerState.seekBy(it) },
                     onSeekHint = onSeekHint,
                     onSpeed2xChange = onSpeed2xChange,
                 )
@@ -125,24 +125,26 @@ internal fun FeedPagerViewport(
             beyondViewportPageCount = 1,
             key = { idx -> feedFiles.getOrNull(idx)?.path ?: "idx-$idx" },
         ) { idx ->
-            val f = feedFiles.getOrNull(idx) ?: return@VerticalPager
-            val active = pagerState.settledPage == idx &&
-                playerState.playingPath == f.path && !playerState.playerFailed
-            val internalPreview = f.group == MediaGroup.DOC || f.group == MediaGroup.SUB ||
-                f.group == MediaGroup.CODE || f.ext.lowercase() in TEXT_PREVIEW_EXTS
-            when {
-                f.group == MediaGroup.IMAGE -> FeedImagePage(f, onZoomChange = onZoomChange)
-                f.group == MediaGroup.VIDEO && playsAsMediaVideo(f) ->
-                    FeedVideoSurface(playerState.player, active, f, vm, thumbGeneration)
-                f.group == MediaGroup.AUDIO -> FeedAudioCard(f)
-                f.group == MediaGroup.VIDEO ->
-                    FeedPoster(f, vm, thumbGeneration, onOpenPreview = { vm.openPreview(f.path) })
-                else -> FeedPoster(
-                    f,
-                    vm,
-                    thumbGeneration,
-                    onOpenPreview = if (internalPreview) ({ vm.openPreview(f.path) }) else null,
-                )
+            val f = feedFiles.getOrNull(idx)
+            if (f != null) {
+                val active = pagerState.settledPage == idx &&
+                    playerState.playingPath == f.path && !playerState.playerFailed
+                val internalPreview = f.group == MediaGroup.DOC || f.group == MediaGroup.SUB ||
+                    f.group == MediaGroup.CODE || f.ext.lowercase() in TEXT_PREVIEW_EXTS
+                when {
+                    f.group == MediaGroup.IMAGE -> FeedImagePage(f, onZoomChange = onZoomChange)
+                    f.group == MediaGroup.VIDEO && playsAsMediaVideo(f) ->
+                        FeedVideoSurface(playerState.player, active, f, vm, thumbGeneration)
+                    f.group == MediaGroup.AUDIO -> FeedAudioCard(f)
+                    f.group == MediaGroup.VIDEO ->
+                        FeedPoster(f, vm, thumbGeneration, onOpenPreview = { vm.openPreview(f.path) })
+                    else -> FeedPoster(
+                        f,
+                        vm,
+                        thumbGeneration,
+                        onOpenPreview = if (internalPreview) ({ vm.openPreview(f.path) }) else null,
+                    )
+                }
             }
         }
     }
