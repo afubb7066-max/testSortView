@@ -138,14 +138,14 @@ internal fun ScanInfoBanner(wrongExtCount: Int, deferredCount: Int) {
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        val notes = buildList {
-            if (wrongExtCount > 0) {
-                add(stringResource(R.string.corrupt_wrong_ext_note, wrongExtCount))
-            }
-            if (deferredCount > 0) {
-                add(stringResource(R.string.corrupt_deferred_note, deferredCount))
-            }
-        }.joinToString(" • ")
+        val parts = mutableListOf<String>()
+        if (wrongExtCount > 0) {
+            parts.add(stringResource(R.string.corrupt_wrong_ext_note, wrongExtCount))
+        }
+        if (deferredCount > 0) {
+            parts.add(stringResource(R.string.corrupt_deferred_note, deferredCount))
+        }
+        val notes = parts.joinToString(" • ")
         Text(
             text = notes,
             style = MaterialTheme.typography.bodySmall,

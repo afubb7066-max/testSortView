@@ -1,8 +1,6 @@
 package com.mohammadjafari.sortview.media.probe
 
-import com.mohammadjafari.sortview.media.MediaGroup
 import java.io.ByteArrayOutputStream
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32

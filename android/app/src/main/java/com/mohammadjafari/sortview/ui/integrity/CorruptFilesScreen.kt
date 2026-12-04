@@ -60,6 +60,7 @@ import com.mohammadjafari.sortview.media.probe.ProbeCache
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -306,9 +307,12 @@ fun CorruptFilesScreen(
                                 }
                             },
                             onIgnore = {
-                                ignoreStore.ignore(File(finding.path))
-                                scanner.removePaths(setOf(finding.path))
-                                selectedPaths = selectedPaths - finding.path
+                                val targetPath = finding.path
+                                scanner.removePaths(setOf(targetPath))
+                                selectedPaths = selectedPaths - targetPath
+                                scope.launch(Dispatchers.IO) {
+                                    ignoreStore.ignore(File(targetPath))
+                                }
                             },
                         )
                     }

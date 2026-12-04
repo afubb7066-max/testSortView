@@ -382,8 +382,8 @@
     <string name="corrupt_reason_zip_invalid">Damaged or truncated ZIP archive</string>
     <string name="corrupt_reason_zip_crc">ZIP archive CRC mismatch</string>
     <string name="corrupt_reason_zip_bomb">Archive exceeded deep-scan safety limit</string>
-    <string name="corrupt_reason_pdf_header" formatted="false">Missing %PDF- header</string>
-    <string name="corrupt_reason_pdf_eof" formatted="false">PDF missing %%EOF tail marker</string>
+    <string name="corrupt_reason_pdf_header">Missing PDF header</string>
+    <string name="corrupt_reason_pdf_eof">PDF missing EOF tail marker</string>
     <string name="corrupt_reason_pdf_render">Android PDF renderer could not open file</string>
     <string name="corrupt_reason_decode_failed">Device could not decode this media</string>
     <string name="corrupt_reason_no_tracks">Container has no playable tracks</string>

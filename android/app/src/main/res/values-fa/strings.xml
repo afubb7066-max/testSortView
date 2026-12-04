@@ -382,8 +382,8 @@
     <string name="corrupt_reason_zip_invalid">آرشیو ZIP ناقص یا خراب است</string>
     <string name="corrupt_reason_zip_crc">خطای CRC در محتوای ZIP</string>
     <string name="corrupt_reason_zip_bomb">آرشیو از سقف ایمنی اسکن عمیق فراتر رفت</string>
-    <string name="corrupt_reason_pdf_header" formatted="false">هدر %PDF- وجود ندارد</string>
-    <string name="corrupt_reason_pdf_eof" formatted="false">نشانگر پایان %%EOF در PDF یافت نشد</string>
+    <string name="corrupt_reason_pdf_header">هدر PDF وجود ندارد</string>
+    <string name="corrupt_reason_pdf_eof">نشانگر پایان EOF در PDF یافت نشد</string>
     <string name="corrupt_reason_pdf_render">رندر PDF اندروید نتوانست فایل را باز کند</string>
     <string name="corrupt_reason_decode_failed">دستگاه نتوانست این رسانه را رمزگشایی کند</string>
     <string name="corrupt_reason_no_tracks">هیچ ترک قابل‌پخشی در فایل یافت نشد</string>
