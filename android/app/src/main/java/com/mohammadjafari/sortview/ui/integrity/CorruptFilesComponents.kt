@@ -50,7 +50,7 @@ import com.mohammadjafari.sortview.media.probe.ProbeDepth
 internal fun ScanControlHeader(
     selectedDepth: ProbeDepth,
     scanState: IntegrityScanState,
-    hasFiles: Boolean,
+    hasSourceFolder: Boolean,
     onStart: (ProbeDepth) -> Unit,
     onTogglePause: () -> Unit,
 ) {
@@ -71,12 +71,12 @@ internal fun ScanControlHeader(
             ) {
                 FilterChip(
                     selected = selectedDepth == ProbeDepth.QUICK,
-                    onClick = { if (hasFiles) onStart(ProbeDepth.QUICK) },
+                    onClick = { if (hasSourceFolder) onStart(ProbeDepth.QUICK) },
                     label = { Text(stringResource(R.string.corrupt_mode_quick)) },
                 )
                 FilterChip(
                     selected = selectedDepth == ProbeDepth.DEEP,
-                    onClick = { if (hasFiles) onStart(ProbeDepth.DEEP) },
+                    onClick = { if (hasSourceFolder) onStart(ProbeDepth.DEEP) },
                     label = { Text(stringResource(R.string.corrupt_mode_deep)) },
                 )
                 Spacer(Modifier.weight(1f))
@@ -90,7 +90,7 @@ internal fun ScanControlHeader(
                             },
                         )
                     }
-                } else if (hasFiles) {
+                } else if (hasSourceFolder) {
                     OutlinedButton(onClick = { onStart(selectedDepth) }) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
@@ -102,20 +102,36 @@ internal fun ScanControlHeader(
             if (scanState.running || scanState.done) {
                 val frac = if (scanState.total > 0) {
                     (scanState.scanned.toFloat() / scanState.total.toFloat()).coerceIn(0f, 1f)
+                } else if (scanState.running) {
+                    0f
                 } else {
                     1f
                 }
                 if (scanState.running) {
-                    LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                    if (scanState.discovering) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                    }
                 }
                 Text(
-                    text = stringResource(
-                        R.string.corrupt_progress_summary,
-                        scanState.scanned,
-                        scanState.total,
-                        scanState.definitelyCorrupt.size,
-                        scanState.suspect.size,
-                    ),
+                    text = if (scanState.running && scanState.discovering) {
+                        stringResource(
+                            R.string.corrupt_discovery_summary,
+                            scanState.discovered,
+                            scanState.scanned,
+                            scanState.definitelyCorrupt.size,
+                            scanState.suspect.size,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.corrupt_progress_summary,
+                            scanState.scanned,
+                            scanState.total,
+                            scanState.definitelyCorrupt.size,
+                            scanState.suspect.size,
+                        )
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -125,8 +141,15 @@ internal fun ScanControlHeader(
 }
 
 @Composable
-internal fun ScanInfoBanner(wrongExtCount: Int, deferredCount: Int) {
-    if (wrongExtCount <= 0 && deferredCount <= 0) return
+internal fun ScanInfoBanner(
+    wrongExtCount: Int,
+    deferredCount: Int,
+    ignoredCount: Int,
+    unsupportedCount: Int,
+    failed: Boolean,
+) {
+    if (!failed && wrongExtCount <= 0 && deferredCount <= 0 && ignoredCount <= 0 && unsupportedCount <= 0) return
+    val noteColor = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,23 +158,29 @@ internal fun ScanInfoBanner(wrongExtCount: Int, deferredCount: Int) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            Icons.Filled.Info,
+            if (failed) Icons.Filled.Warning else Icons.Filled.Info,
             contentDescription = null,
             modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = noteColor,
         )
         val parts = mutableListOf<String>()
+        if (failed) parts.add(stringResource(R.string.corrupt_scan_failed))
         if (wrongExtCount > 0) {
             parts.add(stringResource(R.string.corrupt_wrong_ext_note, wrongExtCount))
         }
         if (deferredCount > 0) {
             parts.add(stringResource(R.string.corrupt_deferred_note, deferredCount))
         }
-        val notes = parts.joinToString(" • ")
+        if (ignoredCount > 0) {
+            parts.add(stringResource(R.string.corrupt_ignored_note, ignoredCount))
+        }
+        if (unsupportedCount > 0) {
+            parts.add(stringResource(R.string.corrupt_unsupported_note, unsupportedCount))
+        }
         Text(
-            text = notes,
+            text = parts.joinToString(" • "),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = noteColor,
         )
     }
 }

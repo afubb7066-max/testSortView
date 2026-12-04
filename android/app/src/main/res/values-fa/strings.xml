@@ -337,8 +337,13 @@
     <string name="corrupt_pause">توقف موقت</string>
     <string name="corrupt_resume">ادامه</string>
     <string name="corrupt_progress_summary">بررسی %1$d از %2$d • %3$d قطعاً خراب • %4$d مشکوک</string>
+    <string name="corrupt_discovery_summary">%1$d مسیر پیدا شد • %2$d بررسی شد • %3$d قطعی • %4$d مشکوک</string>
+    <string name="corrupt_scan_failed">اسکن کامل نشد. دسترسی پوشه را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="corrupt_scan_cancelled">اسکن لغو شد.</string>
     <string name="corrupt_wrong_ext_note">%1$d فایل سالم با پسوند اشتباه</string>
     <string name="corrupt_deferred_note">%1$d فایل در حال دانلود/تازه‌تغییر رد شد</string>
+    <string name="corrupt_ignored_note">%1$d فایل نادیده‌گرفته‌شده رد شد</string>
+    <string name="corrupt_unsupported_note">%1$d فایل با قالب پشتیبانی‌نشده کنار گذاشته شد</string>
     <string name="corrupt_tab_definite">قطعاً خراب (%1$d)</string>
     <string name="corrupt_tab_suspect">مشکوک (%1$d)</string>
     <string name="corrupt_filter_all">همه</string>

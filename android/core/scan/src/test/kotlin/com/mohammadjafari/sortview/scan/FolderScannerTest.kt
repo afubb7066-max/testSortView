@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.scan
 
 import java.io.File
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +48,22 @@ class FolderScannerTest {
         } catch (error: ScanException) {
             assertEquals(ScanError.NOT_A_DIRECTORY, error.kind)
         }
+    }
+
+    @Test
+    fun callbackMaySuspendWhileConsumingDiscoveredFiles() = runBlocking {
+        val root = tmp.newFolder("streaming")
+        File(root, "one.txt").writeText("one")
+        File(root, "two.txt").writeText("two")
+        val found = mutableListOf<String>()
+
+        FolderScanner().scan(root, recursive = false) { file ->
+            delay(1L)
+            found += file.name
+        }
+
+        assertEquals(setOf("one.txt", "two.txt"), found.toSet())
+        assertEquals(2, found.size)
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.mohammadjafari.sortview.media.probe.DefaultAndroidProbeDelegate
 import com.mohammadjafari.sortview.media.probe.FileProbe
 import com.mohammadjafari.sortview.media.probe.IntegrityScanner
 import com.mohammadjafari.sortview.media.probe.ProbeCache
+import com.mohammadjafari.sortview.scan.FolderScanner
 import com.mohammadjafari.sortview.scan.ScanCache
 import java.io.File
 
@@ -73,6 +74,15 @@ class AppGraph(private val app: Application) {
         ignoreStore = integrityIgnoreStore,
         cache = probeCache,
     )
+
+    /** Keeps concrete folder traversal in the application wiring layer, not UI screens. */
+    suspend fun scanIntegrityCandidates(
+        folder: File,
+        recursive: Boolean,
+        onFound: suspend (File) -> Unit,
+    ) {
+        FolderScanner().scan(folder, recursive, onFound)
+    }
 }
 
 /** Resolves the process-scoped [AppGraph] from any Android [Context]. */
