@@ -326,4 +326,70 @@
     <string name="picker_root_warn_body">With \u201cInclude subfolder files\u201d on, scanning the entire storage can be very slow. Continue, or turn subfolders off first?</string>
     <string name="picker_root_warn_continue">Continue</string>
     <string name="picker_root_warn_disable">Turn off subfolders</string>
+
+    <!-- Corrupt File Detection & Safe Move -->
+    <string name="setup_find_corrupt">Find corrupt files</string>
+    <string name="corrupt_screen_title">Corrupt files</string>
+    <string name="corrupt_rescan">Scan again</string>
+    <string name="corrupt_mode_quick">Quick scan</string>
+    <string name="corrupt_mode_deep">Deep scan</string>
+    <string name="corrupt_start_scan">Scan</string>
+    <string name="corrupt_pause">Pause</string>
+    <string name="corrupt_resume">Resume</string>
+    <string name="corrupt_progress_summary">Checked %1$d of %2$d • %3$d definite • %4$d suspect</string>
+    <string name="corrupt_wrong_ext_note">%1$d healthy files with mismatched extension</string>
+    <string name="corrupt_deferred_note">%1$d active/recent downloads skipped</string>
+    <string name="corrupt_tab_definite">Corrupt (%1$d)</string>
+    <string name="corrupt_tab_suspect">Suspect (%1$d)</string>
+    <string name="corrupt_filter_all">All</string>
+    <string name="corrupt_filter_image">Images</string>
+    <string name="corrupt_filter_video">Videos</string>
+    <string name="corrupt_filter_audio">Audio</string>
+    <string name="corrupt_filter_doc">Docs &amp; Archives</string>
+    <string name="corrupt_definite_desc">Proven structural damage — pre-selected for safe move</string>
+    <string name="corrupt_suspect_desc">Unusual or undecodable — unchecked by default, review first</string>
+    <string name="corrupt_select_all">Select all</string>
+    <string name="corrupt_deselect_all">Clear</string>
+    <string name="corrupt_pick_folder_first">Select a source folder with files first.</string>
+    <string name="corrupt_empty_definite">No definitely corrupt files found.</string>
+    <string name="corrupt_empty_suspect">No suspect files found.</string>
+    <string name="corrupt_ignore_btn">It\u2019s fine</string>
+    <string name="corrupt_move_selected_btn">Move %1$d files to category…</string>
+    <string name="corrupt_moved_snackbar">Moved %1$d files to %2$s</string>
+    <string name="corrupt_undo_btn">Undo</string>
+    <string name="corrupt_default_category_name">Corrupt files</string>
+    <string name="corrupt_move_sheet_title">Move %1$d files to…</string>
+    <string name="corrupt_move_sheet_hint">Files are moved safely (never deleted) and can be undone.</string>
+    <string name="corrupt_quick_create_cat">Create “Corrupt files” category</string>
+    <string name="corrupt_new_cat_label">Category name</string>
+    <string name="corrupt_create_btn">Create</string>
+    <string name="corrupt_no_categories">No categories yet — create one above to move files into it.</string>
+    <string name="corrupt_confirm_title">Move selected files?</string>
+    <string name="corrupt_confirm_body">Move %1$d selected files to “%2$s”? You can undo right after.</string>
+    <string name="corrupt_confirm_move_btn">Move</string>
+
+    <string name="corrupt_reason_ok">Healthy</string>
+    <string name="corrupt_reason_zero_bytes">Empty file (0 bytes)</string>
+    <string name="corrupt_reason_all_zero">File header is all zeros</string>
+    <string name="corrupt_reason_html_in_binary">HTML or text saved as binary file</string>
+    <string name="corrupt_reason_truncated_jpeg">Truncated JPEG image (missing EOI)</string>
+    <string name="corrupt_reason_invalid_png">Invalid PNG signature or header</string>
+    <string name="corrupt_reason_missing_png_iend">Incomplete PNG image (missing IEND)</string>
+    <string name="corrupt_reason_bad_png_crc">PNG checksum mismatch</string>
+    <string name="corrupt_reason_invalid_riff">Truncated or invalid RIFF container</string>
+    <string name="corrupt_reason_mp4_missing_moov">Incomplete video (missing moov atom)</string>
+    <string name="corrupt_reason_mp4_invalid_atom">Damaged MP4/MOV atom structure</string>
+    <string name="corrupt_reason_zip_invalid">Damaged or truncated ZIP archive</string>
+    <string name="corrupt_reason_zip_crc">ZIP archive CRC mismatch</string>
+    <string name="corrupt_reason_zip_bomb">Archive exceeded deep-scan safety limit</string>
+    <string name="corrupt_reason_pdf_header" formatted="false">Missing %PDF- header</string>
+    <string name="corrupt_reason_pdf_eof" formatted="false">PDF missing %%EOF tail marker</string>
+    <string name="corrupt_reason_pdf_render">Android PDF renderer could not open file</string>
+    <string name="corrupt_reason_decode_failed">Device could not decode this media</string>
+    <string name="corrupt_reason_no_tracks">Container has no playable tracks</string>
+    <string name="corrupt_reason_zero_duration">Media reports zero duration</string>
+    <string name="corrupt_reason_wrong_ext">Healthy file with mismatched extension</string>
+    <string name="corrupt_reason_unsupported">Format not natively verifiable</string>
+    <string name="corrupt_reason_pdf_protected">Password-protected PDF</string>
+    <string name="corrupt_reason_unreadable">File could not be read</string>
 </resources>

@@ -50,6 +50,7 @@ import com.mohammadjafari.sortview.ui.FeedScreen
 import com.mohammadjafari.sortview.ui.HomeSetupScreen
 import com.mohammadjafari.sortview.ui.SortScreen
 import com.mohammadjafari.sortview.ui.SortViewModel
+import com.mohammadjafari.sortview.ui.integrity.CorruptFilesScreen
 import com.mohammadjafari.sortview.ui.theme.SortViewTheme
 import java.util.Locale
 
@@ -113,10 +114,11 @@ fun hasStorageAccess(context: Context): Boolean =
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     }
 
-/** Root navigation surfaces (v1.2.0). */
+/** Root navigation surfaces (v1.2.0+). */
 private const val SURFACE_SETUP = 0
 private const val SURFACE_FEED = 1
 private const val SURFACE_GRID = 2
+private const val SURFACE_CORRUPT = 3
 
 @Composable
 fun RootApp(vm: SortViewModel = viewModel()) {
@@ -207,10 +209,15 @@ fun RootApp(vm: SortViewModel = viewModel()) {
                 onOpenFeed = { surface = SURFACE_FEED },
                 onBackToSetup = { surface = SURFACE_SETUP },
             )
+            SURFACE_CORRUPT -> CorruptFilesScreen(
+                vm,
+                onBack = { surface = SURFACE_SETUP },
+            )
             else -> HomeSetupScreen(
                 vm,
                 onOpenFeed = { surface = SURFACE_FEED },
                 onOpenGrid = { surface = SURFACE_GRID },
+                onOpenCorrupt = { surface = SURFACE_CORRUPT },
             )
         }
     } else {

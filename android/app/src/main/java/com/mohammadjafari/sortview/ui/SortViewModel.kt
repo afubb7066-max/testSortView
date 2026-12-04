@@ -520,10 +520,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun moveSelectedToCategory(idx: Int) = category.moveSelectedToCategory(idx)
 
-    // v1.5.3 refactor part 3: doEnqueue, onEngineEvent, onTransferFinished,
-    // onTransferError, scanMedia and cancelTransfers — the whole transfer
-    // pipeline bound to the UndoCoordinator batch lifecycle — moved to
-    // UndoController (docs/REFACTOR_PLAN.md §4.1).
+    /** Safe batch move of explicit paths (e.g. corrupt files) to a category with Undo. */
+    fun movePathsToCategory(paths: List<String>, categoryPath: String) =
+        undoCtl.doEnqueue(paths, categoryPath)
 
     /** Notification Stop action parity: cancel the whole queue. */
     fun cancelTransfers() = undoCtl.cancelTransfers()
