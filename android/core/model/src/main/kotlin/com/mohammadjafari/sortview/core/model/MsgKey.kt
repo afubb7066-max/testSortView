@@ -9,6 +9,7 @@ package com.mohammadjafari.sortview.core.model
 enum class MsgKey(val resourceName: String) {
     ERR_AVATAR_FAILED("err_avatar_failed"),
     ERR_INVALID_FOLDER("err_invalid_folder"),
+    ERR_INVALID_CATEGORY_DESTINATION("err_invalid_category_destination"),
     ERR_NO_CATEGORY_ASSIGNED("err_no_category_assigned"),
     ERR_NO_SETS("err_no_sets"),
     ERR_PATH_EMPTY("err_path_empty"),
@@ -33,6 +34,7 @@ enum class MsgKey(val resourceName: String) {
     MSG_FOLDER_NOT_EXIST("msg_folder_not_exist"),
     MSG_IMPORTED_N("msg_imported_n"),
     MSG_INVALID_CATEGORY_INDEX("msg_invalid_category_index"),
+    MSG_INVALID_DESTINATION_TRANSFER("msg_invalid_destination_transfer"),
     MSG_MOVED_AS_NAME("msg_moved_as_name"),
     MSG_MOVING_NAME("msg_moving_name"),
     MSG_NO_FILES_QUEUED("msg_no_files_queued"),

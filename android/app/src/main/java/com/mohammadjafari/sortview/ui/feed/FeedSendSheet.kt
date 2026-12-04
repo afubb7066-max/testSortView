@@ -44,26 +44,41 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.core.model.sortFeedCategories
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.ui.CategoryAvatar
+import com.mohammadjafari.sortview.ui.QuickCategoryDestinationField
 
 /** Instagram-style send sheet: search bar, 4-column avatar grid, and inline category creation. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedSendSheet(
     categories: List<Category>,
-    candidateFolder: String,
+    destinationPath: String,
+    onDestinationPathChange: (String) -> Unit,
     prefs: FeedPrefs,
     onDismiss: () -> Unit,
     onSend: (Category) -> Unit,
     onLongPressCategory: (Category) -> Unit,
-    onQuickAddCategory: (String) -> Boolean,
+    onQuickAddCategory: (String, String) -> QuickCategoryAddResult,
+    onOpenSystemPicker: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         var query by remember { mutableStateOf("") }
         var newCatName by remember { mutableStateOf("") }
+        var createResult by remember { mutableStateOf<QuickCategoryAddResult?>(null) }
         val newCatFocus = remember { FocusRequester() }
+        fun createQuickCategory() {
+            val result = onQuickAddCategory(newCatName, destinationPath)
+            if (result == QuickCategoryAddResult.ADDED) {
+                newCatName = ""
+                onDestinationPathChange("")
+                createResult = null
+            } else {
+                createResult = result
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -113,11 +128,7 @@ internal fun FeedSendSheet(
                                 .fillMaxWidth()
                                 .combinedClickable(
                                     onClick = {
-                                        if (newCatName.isNotBlank() && candidateFolder.isNotEmpty()) {
-                                            if (onQuickAddCategory(newCatName)) newCatName = ""
-                                        } else {
-                                            newCatFocus.requestFocus()
-                                        }
+                                        if (newCatName.isBlank()) newCatFocus.requestFocus() else createQuickCategory()
                                     },
                                 )
                                 .padding(vertical = 8.dp, horizontal = 2.dp),
@@ -151,17 +162,41 @@ internal fun FeedSendSheet(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = newCatName,
-                    onValueChange = { newCatName = it },
+                    onValueChange = { newCatName = it; createResult = null },
                     label = { Text(stringResource(R.string.feed_new_category_name)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f).focusRequester(newCatFocus),
                 )
                 Spacer(Modifier.width(8.dp))
                 TextButton(
-                    onClick = { if (onQuickAddCategory(newCatName)) newCatName = "" },
-                    enabled = newCatName.isNotBlank() && candidateFolder.isNotEmpty(),
+                    onClick = { createQuickCategory() },
+                    enabled = newCatName.isNotBlank(),
                 ) {
                     Text(stringResource(R.string.feed_create_category))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            QuickCategoryDestinationField(
+                value = destinationPath,
+                onValueChange = { onDestinationPathChange(it); createResult = null },
+                onOpenSystemPicker = onOpenSystemPicker,
+                isError = createResult == QuickCategoryAddResult.EMPTY_DESTINATION ||
+                    createResult == QuickCategoryAddResult.INVALID_DESTINATION,
+            )
+            createResult?.let { result ->
+                val errorRes = when (result) {
+                    QuickCategoryAddResult.EMPTY_NAME -> R.string.quick_category_name_required
+                    QuickCategoryAddResult.EMPTY_DESTINATION -> R.string.quick_category_destination_required
+                    QuickCategoryAddResult.INVALID_DESTINATION -> R.string.err_invalid_category_destination
+                    QuickCategoryAddResult.DUPLICATE -> R.string.quick_category_duplicate
+                    QuickCategoryAddResult.ADDED -> null
+                }
+                if (errorRes != null) {
+                    Text(
+                        text = stringResource(errorRes),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))

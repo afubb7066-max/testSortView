@@ -1,7 +1,9 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferEngine
 import com.mohammadjafari.sortview.fs.TransferEvent
+import com.mohammadjafari.sortview.fs.TransferFailureKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,12 +44,18 @@ class TransferEngineTest {
     @get:Rule
     val tmp = TemporaryFolder()
 
-    private fun newEngine(): TransferEngine = TransferEngine(
+    private fun newEngine(
+        destinationValidator: DestinationPathValidator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = destination.isAbsolute
+        },
+    ): TransferEngine = TransferEngine(
         CoroutineScope(Dispatchers.IO),
         msgCancelled = "cancelled",
         msgSourceMissing = "source missing",
         msgAlreadyInDestination = "already in destination",
         msgSizeMismatch = "size mismatch",
+        msgInvalidDestination = "invalid destination",
+        destinationValidator = destinationValidator,
     )
 
     /** Block until the queue drained, then give the event collector a beat. */
@@ -179,5 +187,37 @@ class TransferEngineTest {
             assertEquals("payload-$i", dst.readText())
         }
         assertEquals(0, srcDir.listFiles()?.size ?: -1)
+    }
+
+    @Test
+    fun `invalid destination is classified before mkdir and source is preserved`() = runBlocking {
+        val srcDir = tmp.newFolder("invalid-destination-src")
+        val src = File(srcDir, "keep.txt").apply { writeText("original") }
+        val dst = File(tmp.root, "invalid-destination")
+        val validator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = false
+        }
+        val engine = newEngine(validator)
+        val errors = java.util.Collections.synchronizedList(mutableListOf<TransferEvent.Error>())
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.IO) {
+            engine.events
+                .onSubscription { subscribed.complete(Unit) }
+                .collect { if (it is TransferEvent.Error) errors += it }
+        }
+        try {
+            subscribed.await()
+            engine.enqueue(src.absolutePath, dst.absolutePath)
+            awaitIdle(engine)
+        } finally {
+            collector.cancelAndJoin()
+        }
+
+        assertEquals(1, errors.size)
+        assertEquals(TransferFailureKind.INVALID_DESTINATION, errors.single().kind)
+        assertEquals("invalid destination", errors.single().message)
+        assertFalse(dst.exists())
+        assertTrue(src.isFile)
+        assertEquals("original", src.readText())
     }
 }

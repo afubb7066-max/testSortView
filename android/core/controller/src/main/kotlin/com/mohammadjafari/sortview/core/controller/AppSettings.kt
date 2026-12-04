@@ -7,12 +7,55 @@ import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.SortConfig
 import com.mohammadjafari.sortview.core.model.normalizeCategories
+import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+
+/** Result of validating and narrowly migrating config-backed category paths. */
+data class CategoryDestinationMigration(
+    val categories: List<com.mohammadjafari.sortview.core.model.Category>,
+    val invalidPaths: List<String>,
+    val changed: Boolean,
+)
+
+/** Pure path migration, parameterized by the app-supplied mounted-volume policy. */
+fun migrateCategoryDestinations(
+    categories: List<com.mohammadjafari.sortview.core.model.Category>,
+    validator: DestinationPathValidator,
+): CategoryDestinationMigration {
+    val original = normalizeCategories(categories)
+    var migratedAny = original != categories
+    val migrated = original.map { category ->
+        val path = File(category.path)
+        if (validator.isValidDestination(path)) {
+            category
+        } else {
+            val repaired = validator.repairMalformedDestination(path, category.name)
+            if (repaired != null && validator.isValidDestination(repaired)) {
+                val repairedPath = try {
+                    repaired.canonicalPath
+                } catch (_: Exception) {
+                    repaired.absolutePath
+                }
+                if (repairedPath != category.path) migratedAny = true
+                category.copy(path = repairedPath)
+            } else {
+                category
+            }
+        }
+    }
+    val normalized = normalizeCategories(migrated)
+    if (normalized != categories) migratedAny = true
+    val invalid = normalized
+        .filterNot { validator.isValidDestination(File(it.path)) }
+        .map { it.path }
+    return CategoryDestinationMigration(normalized, invalid, migratedAny)
+}
 
 /**
  * v1.5.3 refactor part 1: the config.json owner extracted from
@@ -32,6 +75,7 @@ class AppSettings(
     private val store: AppConfigStore,
     private val deviceLanguage: () -> String,
     private val scan: ScanPort,
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) : ConfigPort {
 
     private var rawConfig: kotlinx.serialization.json.JsonObject = store.load()
@@ -45,17 +89,20 @@ class AppSettings(
      */
     fun applyInitialRestore(): String {
         val (folder, userSelected) = applySavedFolderRules()
+        val categoryMigration = migrateCategoryDestinations(cfg.categories, destinationValidator)
         state.update {
             it.copy(
                 candidateFolder = folder,
                 folderUserSelected = userSelected,
                 lastBrowseDir = cfg.lastBrowseDir,
                 includeSubfolders = cfg.includeSubfolders,
-                categories = normalizeCategories(cfg.categories),
+                categories = categoryMigration.categories,
+                invalidCategoryPaths = categoryMigration.invalidPaths,
                 thumbSize = cfg.thumbSize.coerceIn(SortConstants.THUMB_MIN, SortConstants.THUMB_MAX),
                 theme = if (SortConstants.isKnownTheme(cfg.theme)) cfg.theme else "dark",
             )
         }
+        if (categoryMigration.changed) saveConfig()
         return folder
     }
 

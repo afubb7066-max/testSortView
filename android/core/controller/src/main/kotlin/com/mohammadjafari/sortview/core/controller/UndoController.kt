@@ -5,9 +5,12 @@ import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
+import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
+import com.mohammadjafari.sortview.fs.TransferFailureKind
 import com.mohammadjafari.sortview.fs.TransferHubPort
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +45,7 @@ class UndoController(
     private val undoCoordinator: UndoCoordinator = UndoCoordinator(),
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val hub: TransferHubPort = NoOpTransferHubPort,
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) {
     private val undo = undoCoordinator
     private val restorer = UndoRestorer(scope, state, scan, undo, scanMediaPaths, mainDispatcher)
@@ -118,8 +122,16 @@ class UndoController(
     /** v1.3.0: pop the newest sealed round that actually contains [src]. */
     fun popRoundContaining(src: String): List<Pair<String, String>>? = undo.popRoundContaining(src)
 
+    /** True only when the destination is a valid, absolute mounted-storage child. */
+    fun isValidDestination(dst: String): Boolean =
+        dst.isNotBlank() && destinationValidator.isValidDestination(File(dst))
+
     /** The shared enqueue tail — grid sends and feed sends both land here. */
-    fun doEnqueue(srcList: List<String>, dst: String) {
+    fun doEnqueue(srcList: List<String>, dst: String): Boolean {
+        if (!isValidDestination(dst)) {
+            state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
+            return false
+        }
         // Start (or re-attach) the transfer foreground service BEFORE the
         // queue fills: it must be started while the app is foregrounded
         // (Android background-start restriction) and it shows the live
@@ -180,6 +192,7 @@ class UndoController(
                 )
             }
         }
+        return queued > 0
     }
 
     /**
@@ -224,7 +237,7 @@ class UndoController(
                 )
             }
             is TransferEvent.Finished -> onTransferFinished(e.src, e.newPath)
-            is TransferEvent.Error -> onTransferError(e.src, e.message)
+            is TransferEvent.Error -> onTransferError(e.src, e.message, e.kind)
         }
     }
 
@@ -280,14 +293,18 @@ class UndoController(
         sealIfIdleAndRefresh()
     }
 
-    private fun onTransferError(src: String, errmsg: String) {
+    private fun onTransferError(src: String, errmsg: String, kind: TransferFailureKind) {
         undo.reportBackWithoutPair()
         state.update {
             it.copy(
                 failed = it.failed + 1,
                 movingPaths = it.movingPaths - src,
                 errorPaths = it.errorPaths + src,
-                status = statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg),
+                status = if (kind == TransferFailureKind.INVALID_DESTINATION) {
+                    statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
+                } else {
+                    statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
+                },
             )
         }
         // v1.4.0: a failed file has reported back too — seal the round once

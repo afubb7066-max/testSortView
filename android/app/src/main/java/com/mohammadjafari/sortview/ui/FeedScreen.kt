@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.core.model.resolveQuickCategories
 import com.mohammadjafari.sortview.core.model.typeAllowed
 import com.mohammadjafari.sortview.fs.Paths
@@ -92,6 +93,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
 
     var zoomed by remember { mutableStateOf(false) }
     var showSendSheet by remember { mutableStateOf(false) }
+    var quickCategoryDestination by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var seekHint by remember { mutableStateOf<String?>(null) }
@@ -108,6 +110,9 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         val cat = pendingAvatarCat
         pendingAvatarCat = null
         if (uri != null && cat != null) vm.setCategoryAvatarImage(cat, uri)
+    }
+    val openQuickCategoryPicker = rememberQuickCategorySystemPicker(vm) {
+        quickCategoryDestination = it
     }
     val videoVerdicts = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -174,8 +179,18 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         )
         playerState.releaseCurrentFile()
         hidden = hidden + f.path
+        if (!vm.sendPathToCategory(f.path, categoryPath)) {
+            hidden = hidden - f.path
+            sending = false
+            scope.launch {
+                snackbar.showSnackbar(
+                    message = context.getString(R.string.err_invalid_category_destination),
+                    duration = SnackbarDuration.Long,
+                )
+            }
+            return
+        }
         scope.launch {
-            vm.sendPathToCategory(f.path, categoryPath)
             val result = snackbar.showSnackbar(
                 message = context.resolveStatus(statusOf(R.string.feed_moved_to, "name" to categoryName)),
                 actionLabel = context.getString(R.string.btn_undo_move),
@@ -190,6 +205,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     }
 
     LaunchedEffect(seekHint) { if (seekHint != null) { delay(500); seekHint = null } }
+    InvalidDestinationSnackbarEffect(st.status, snackbar, includeCategoryValidation = true)
     LaunchedEffect(scrollBackTo, feedFiles.size, st.thumbGeneration) {
         val p = scrollBackTo ?: return@LaunchedEffect
         val idx = feedFiles.indexOfFirst { it.path == p }
@@ -277,7 +293,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 currentIsMedia = currentIsMedia,
                 soundOn = prefs.soundOn,
                 feedUndoDepth = st.feedUndoDepth,
-                onOpenSend = { showSendSheet = true },
+                onOpenSend = { quickCategoryDestination = ""; showSendSheet = true },
                 onUndoLast = {
                     val restored = vm.undoFeedLast()
                     if (restored != null) hidden = hidden - restored
@@ -309,12 +325,18 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     if (showSendSheet) {
         FeedSendSheet(
             categories = st.categories,
-            candidateFolder = st.candidateFolder,
+            destinationPath = quickCategoryDestination,
+            onDestinationPathChange = { quickCategoryDestination = it },
             prefs = prefs,
             onDismiss = { showSendSheet = false },
             onSend = { cat -> sendCurrent(cat.path, cat.name) },
             onLongPressCategory = { actionCat = it },
-            onQuickAddCategory = { name -> vm.quickAddCategory(name, st.candidateFolder) },
+            onQuickAddCategory = { name, destination ->
+                val result = vm.quickAddCategory(name, destination)
+                if (result == QuickCategoryAddResult.ADDED) quickCategoryDestination = ""
+                result
+            },
+            onOpenSystemPicker = openQuickCategoryPicker,
         )
     }
     actionCat?.let { cat ->

@@ -18,6 +18,8 @@ data class SortUiState(
     val lastBrowseDir: String = "",
     val includeSubfolders: Boolean = false,
     val categories: List<Category> = emptyList(),
+    /** Legacy categories kept for recovery because their paths are not mounted destinations. */
+    val invalidCategoryPaths: List<String> = emptyList(),
     // grid
     val files: List<SortFile> = emptyList(),
     val scanning: Boolean = false,

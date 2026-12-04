@@ -2,6 +2,7 @@ package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.core.model.SortFile
@@ -75,16 +76,22 @@ class UndoControllerTest {
         }
     }
 
-    private fun controller(state: MutableStateFlow<SortUiState>, engine: FakeEngine, scan: FakeScan): UndoController =
-        UndoController(
-            scope = CoroutineScope(Dispatchers.Unconfined + Job()),
-            state = state,
-            transfer = engine,
-            scan = scan,
-            scanMediaPaths = { },
-            startTransferService = { },
-            mainDispatcher = Dispatchers.Unconfined,
-        ).also { it.attach() }
+    private fun controller(
+        state: MutableStateFlow<SortUiState>,
+        engine: FakeEngine,
+        scan: FakeScan,
+        destinationValidator: DestinationPathValidator? = null,
+    ): UndoController = UndoController(
+        scope = CoroutineScope(Dispatchers.Unconfined + Job()),
+        state = state,
+        transfer = engine,
+        scan = scan,
+        scanMediaPaths = { },
+        startTransferService = { },
+        mainDispatcher = Dispatchers.Unconfined,
+        destinationValidator = destinationValidator
+            ?: com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator,
+    ).also { it.attach() }
 
     private fun await(timeoutMs: Long = 5_000, cond: () -> Boolean) {
         val deadline = System.currentTimeMillis() + timeoutMs
@@ -122,6 +129,24 @@ class UndoControllerTest {
         // The batch is open with done < expected — Undo must stay locked
         // until the file reports back (the v1.1.0 device bug contract).
         assertFalse(undo.canUndoNow)
+    }
+
+    @Test
+    fun enqueueMove_invalidDestinationIsRejectedBeforeTheEngine() {
+        val src = tmp.newFolder("invalid-src")
+        val f = File(src, "a.txt").apply { writeText("x") }
+        val state = MutableStateFlow(SortUiState(candidateFolder = src.path))
+        val engine = FakeEngine()
+        val validator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = false
+        }
+        val undo = controller(state, engine, FakeScan(), validator)
+
+        assertFalse(undo.doEnqueue(listOf(f.path), "/storage/emulated/Bad"))
+        assertTrue(engine.enqueued.isEmpty())
+        assertEquals(MsgKey.ERR_INVALID_CATEGORY_DESTINATION, state.value.status?.parts?.first()?.msgKey)
+        assertFalse(undo.hasOpenBatch)
+        assertTrue(f.isFile)
     }
 
     // ---------------- full round: enqueue → Finished → undo ----------------

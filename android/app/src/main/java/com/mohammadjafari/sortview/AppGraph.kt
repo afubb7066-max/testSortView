@@ -7,6 +7,8 @@ import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
 import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
+import com.mohammadjafari.sortview.fs.AndroidStorageDestinationValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferCoordinator
 import com.mohammadjafari.sortview.fs.TransferMessages
 import com.mohammadjafari.sortview.media.ThumbnailEngine
@@ -35,6 +37,11 @@ class AppGraph(private val app: Application) {
         AndroidPrefs(app.filesDir)
     }
 
+    /** Mounted-volume knowledge lives in the Android app and is injected into pure domain code. */
+    val destinationValidator: DestinationPathValidator by lazy {
+        AndroidStorageDestinationValidator(app)
+    }
+
     val categorySets: CategorySets by lazy {
         CategorySets(app.filesDir, app.contentResolver)
     }
@@ -57,7 +64,9 @@ class AppGraph(private val app: Application) {
                 sourceMissing = app.getString(R.string.msg_source_missing),
                 alreadyInDestination = app.getString(R.string.msg_already_in_destination),
                 sizeMismatch = app.getString(R.string.msg_copy_size_mismatch),
+                invalidDestination = app.getString(R.string.err_invalid_category_destination),
             ),
+            destinationValidator = destinationValidator,
         )
     }
 

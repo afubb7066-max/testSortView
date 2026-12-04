@@ -1,7 +1,7 @@
 package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.model.MsgKey
-
+import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.controller.ConfigPort
@@ -30,8 +30,8 @@ import java.io.File
  * v1.5.3 refactor part 5 JVM tests for [FeedController] — the
  * android_prefs.json domain: the quick-dock pin/unpin with the 6-slot cap,
  * the swipe targets, the language override with its write-before-publish
- * ordering, the send-sheet quick category creation (sibling-folder rule +
- * sanitize + duplicate guard), the category-removal cleanup, the avatar
+ * ordering, the send-sheet quick category creation (explicit mounted-volume
+ * destination + sanitize + duplicate guard), the category-removal cleanup, the avatar
  * bookkeeping and the feed send/cancel pair. The prefs "file" is an
  * in-memory fake that records every save; the enqueue lands in a real
  * [UndoController] with a recording [TransferPort].
@@ -245,11 +245,10 @@ class FeedControllerTest {
     // ---------------- quick add ----------------
 
     @Test
-    fun quickAddCategory_createsASiblingCategoryAndSavesConfig() {
+    fun quickAddCategory_usesTheExactUserDestinationAndSavesConfig() {
         val state = MutableStateFlow(SortUiState(candidateFolder = "/storage/emulated/0/Reels"))
         val prefs = FakePrefs()
         val engine = RecordingEngine()
-        val feed = feed(state, engine, prefs)
         val config = RecordingConfig()
         // Rebuild with the recording config so the save is observable.
         val undo = UndoController(
@@ -268,14 +267,21 @@ class FeedControllerTest {
             savePrefs = { prefs.recordSave(it) },
             config = config,
             undo = undo,
+            destinationValidator = MountedRootValidator(File("/storage/emulated/0")),
             mainDispatcher = Dispatchers.Unconfined,
         )
-        val ok = feed2.quickAddCategory("Reels Saved", "/storage/emulated/0/Reels")
-        assertTrue(ok)
-        // The default parent is a SIBLING of the source folder (its parent).
+        val result = feed2.quickAddCategory("Reels Saved", "/storage/emulated/0/Reels Saved")
+        assertEquals(QuickCategoryAddResult.ADDED, result)
+        // The configured root is /storage/emulated/0; its container is not a destination.
         assertEquals(1, state.value.categories.size)
         assertEquals("Reels Saved", state.value.categories[0].name)
         assertEquals("/storage/emulated/0/Reels Saved", state.value.categories[0].path)
+        assertEquals(1, config.saves)
+        assertEquals(
+            QuickCategoryAddResult.INVALID_DESTINATION,
+            feed2.quickAddCategory("Wrong root", "/storage/emulated/Wrong root"),
+        )
+        assertEquals(1, state.value.categories.size)
         assertEquals(1, config.saves)
     }
 
@@ -284,8 +290,14 @@ class FeedControllerTest {
         val state = MutableStateFlow(SortUiState(categories = listOf(com.mohammadjafari.sortview.core.model.Category("Saved", "/x/Saved"))))
         val prefs = FakePrefs()
         val feed = feed(state, RecordingEngine(), prefs)
-        assertFalse(feed.quickAddCategory("saved", "/x/whatever")) // name duplicate (case-insensitive)
-        assertFalse(feed.quickAddCategory("New", "relative/path")) // not absolute
+        assertEquals(
+            QuickCategoryAddResult.DUPLICATE,
+            feed.quickAddCategory("saved", "/x/whatever"),
+        ) // name duplicate (case-insensitive)
+        assertEquals(
+            QuickCategoryAddResult.INVALID_DESTINATION,
+            feed.quickAddCategory("New", "relative/path"),
+        ) // not absolute
         assertEquals(1, state.value.categories.size) // nothing added
     }
 
