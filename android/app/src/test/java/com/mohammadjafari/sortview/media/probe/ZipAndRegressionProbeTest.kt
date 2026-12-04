@@ -1,10 +1,12 @@
 package com.mohammadjafari.sortview.media.probe
 
+import com.mohammadjafari.sortview.media.MediaGroup
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.CRC32
+import java.util.zip.DeflaterOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
@@ -23,8 +25,7 @@ import org.junit.rules.TemporaryFolder
  * - PDF with leading prefix bytes before %PDF-
  * - ZIP trailing zeros/data, SFX prefix, empty 22-byte ZIP, 60% truncation
  * - Deep ZIP with PKWARE encryption, AES, bzip2, LZMA vs 1-byte payload corruption
- * - PROBE_VERSION == 2 cache invalidation
- */
+ * - S24b: ZIP_BOMB_LIMIT is SUSPECT (labeled-return fix), injectable deep caps; PROBE_VERSION == 2 */
 class ZipAndRegressionProbeTest {
 
     @get:Rule
@@ -224,6 +225,56 @@ class ZipAndRegressionProbeTest {
     }
 
     @Test
+    fun zipBombHighRatioDeflatedEntryIsSuspectZipBombLimit_neverDefinitelyCorrupt() {
+        // (a) 5 MB of zeros deflate to ~5 KB: ratio ~1000x. Healthy file -> SUSPECT, never corrupt.
+        val bombZip = tmp.newFile("high_ratio.zip")
+        bombZip.writeBytes(buildDeflatedSingleEntryZip("zeros.bin", ByteArray(5 * 1024 * 1024)))
+        val res = probe.probe(bombZip, ProbeDepth.DEEP)
+        assertEquals(IntegrityStatus.SUSPECT, res.status)
+        assertEquals(ProbeReason.ZIP_BOMB_LIMIT, res.reason)
+    }
+
+    @Test
+    fun zipTotalAboveInjectedCapIsSuspectZipBombLimit_whileHealthyPassesWithDefaultCap() {
+        // (b) healthy STORED archive passes with default caps, trips a tiny injected total cap.
+        val data = ByteArray(4096) { ((it * 31 + 7) and 0xFF).toByte() }
+        val zipBytes = buildSyntheticSingleEntryZip("data.bin", data, method = 0, flags = 0)
+        val healthy = tmp.newFile("healthy.zip").apply { writeBytes(zipBytes) }
+        assertEquals(IntegrityStatus.OK, probe.probe(healthy, ProbeDepth.DEEP).status)
+        val capped = ZipTailReader.verify(ByteArrayProbeSource(zipBytes), healthy, MediaGroup.ARCHIVE,
+            ProbeDepth.DEEP, maxDeepUncompressedBytes = 1024L, maxDeepRatio = 1.0E9)
+        assertEquals(IntegrityStatus.SUSPECT, capped.status)
+        assertEquals(ProbeReason.ZIP_BOMB_LIMIT, capped.reason)
+    }
+
+    @Test
+    fun zipWithOneFlippedDataByteIsDefinitelyCorruptWithExactReason() {
+        // (c) 1 flipped byte inside STORED payload -> proven corruption, exact reason.
+        val bytes = buildSyntheticSingleEntryZip("data.txt", "SortView S24b payload bytes!".toByteArray(), method = 0, flags = 0)
+        bytes[30 + "data.txt".length + 11] = (bytes[30 + "data.txt".length + 11].toInt() xor 0xFF).toByte()
+        val corrupt = tmp.newFile("s24b_flipped.zip").apply { writeBytes(bytes) }
+        val res = probe.probe(corrupt, ProbeDepth.DEEP)
+        assertEquals(IntegrityStatus.DEFINITELY_CORRUPT, res.status)
+        assertEquals(ProbeReason.ZIP_CRC_MISMATCH, res.reason)
+    }
+
+    @Test
+    fun zipWithOnlyEncryptedOrNonStandardEntriesIsExactlyUnsupported() {
+        // (d) PKWARE / AES / bzip2 / LZMA single-entry archives -> exactly UNSUPPORTED.
+        val x = "x".toByteArray()
+        val cases = listOf(
+            "pkware" to buildSyntheticSingleEntryZip("s.txt", x, method = 0, flags = 0x0001),
+            "aes" to buildSyntheticSingleEntryZip("s.txt", x, method = 99, flags = 0x0001),
+            "bzip2" to buildSyntheticSingleEntryZip("s.txt", "BZh9dummy".toByteArray(), method = 12, flags = 0),
+            "lzma" to buildSyntheticSingleEntryZip("s.txt", byteArrayOf(9, 20, 5, 0, 0x5D, 0, 0, 1, 0), method = 14, flags = 0),
+        )
+        for ((tag, bytes) in cases) {
+            val f = tmp.newFile("$tag.zip").apply { writeBytes(bytes) }
+            assertEquals("case $tag", IntegrityStatus.UNSUPPORTED, probe.probe(f, ProbeDepth.DEEP).status)
+        }
+    }
+
+    @Test
     fun probeVersionIs2AndInvalidatesV1CacheEntries() {
         assertEquals(2, PROBE_VERSION)
         val cacheFile = File(tmp.root, "legacy_v1_cache.json")
@@ -264,18 +315,20 @@ class ZipAndRegressionProbeTest {
         }
 
         /**
-         * Builds a valid minimal ZIP archive with explicit compression [method] and
-         * general-purpose bit [flags] so encrypted (PKWARE/AES) and non-standard
-         * (bzip2/LZMA) archives can be tested deterministically on the JVM.
+         * Builds a valid minimal ZIP with explicit [method]/[flags] (PKWARE/AES/bzip2/LZMA
+         * testable on the JVM). Pass [compressed] for method 8: [data] = uncompressed size+CRC,
+         * [compressed] = stored payload bytes.
          */
         private fun buildSyntheticSingleEntryZip(
             name: String,
             data: ByteArray,
             method: Int,
             flags: Int,
+            compressed: ByteArray? = null,
         ): ByteArray {
             val nameBytes = name.toByteArray(Charsets.UTF_8)
             val crc = CRC32().apply { update(data) }.value.toInt()
+            val payload = compressed ?: data
             val out = ByteArrayOutputStream()
 
             // Local File Header (30 + nameLen)
@@ -287,13 +340,13 @@ class ZipAndRegressionProbeTest {
             lfh.putShort(0) // mod time
             lfh.putShort(0) // mod date
             lfh.putInt(crc)
-            lfh.putInt(data.size) // compressed size
+            lfh.putInt(payload.size) // compressed size
             lfh.putInt(data.size) // uncompressed size
             lfh.putShort(nameBytes.size.toShort())
             lfh.putShort(0) // extra len
             lfh.put(nameBytes)
             out.write(lfh.array())
-            out.write(data)
+            out.write(payload)
 
             val cdOffset = out.size()
 
@@ -307,7 +360,7 @@ class ZipAndRegressionProbeTest {
             cdh.putShort(0) // mod time
             cdh.putShort(0) // mod date
             cdh.putInt(crc)
-            cdh.putInt(data.size)
+            cdh.putInt(payload.size)
             cdh.putInt(data.size)
             cdh.putShort(nameBytes.size.toShort())
             cdh.putShort(0) // extra len
@@ -334,6 +387,12 @@ class ZipAndRegressionProbeTest {
             out.write(eocd.array())
 
             return out.toByteArray()
+        }
+
+        /** DEFLATED (method 8) single-entry archive for the S24b ratio/zip-bomb tests. */
+        private fun buildDeflatedSingleEntryZip(name: String, raw: ByteArray): ByteArray {
+            val compressed = ByteArrayOutputStream().also { sink -> DeflaterOutputStream(sink).use { it.write(raw) } }.toByteArray()
+            return buildSyntheticSingleEntryZip(name, raw, method = 8, flags = 0, compressed = compressed)
         }
     }
 }
