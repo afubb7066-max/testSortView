@@ -108,6 +108,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         category.applyCategoryFolderPath(resolved.path)
     }
 
+    /** Resolves a tree pick for a quick-create form without changing management-dialog state. */
+    fun resolveQuickCategoryTreeUri(uri: Uri): String? =
+        resolveLocalTreeUri(getApplication(), uri, _state)?.path
+
     fun applySourcePickedPath(path: String) = settings.applySourceFolderPath(path)
 
     fun applyCategoryPickedPath(path: String) = category.applyCategoryFolderPath(path)
@@ -214,8 +218,10 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun moveSelectedToCategory(idx: Int) = category.moveSelectedToCategory(idx)
 
-    fun movePathsToCategory(paths: List<String>, categoryPath: String) =
+    fun movePathsToCategory(paths: List<String>, categoryPath: String): Boolean =
         undoCtl.doEnqueue(paths, categoryPath)
+
+    fun isValidDestination(categoryPath: String): Boolean = undoCtl.isValidDestination(categoryPath)
 
     fun cancelTransfers() = undoCtl.cancelTransfers()
 
@@ -245,7 +251,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setSwipeGuideSeen() = feed.setSwipeGuideSeen()
 
-    fun sendPathToCategory(path: String, categoryPath: String) = feed.sendPathToCategory(path, categoryPath)
+    fun sendPathToCategory(path: String, categoryPath: String): Boolean =
+        feed.sendPathToCategory(path, categoryPath)
 
     fun cancelPendingSend(path: String): Boolean = feed.cancelPendingSend(path)
 
@@ -253,7 +260,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoFeedLast(): String? = feed.undoFeedLast()
 
-    fun quickAddCategory(name: String, parentDir: String): Boolean = feed.quickAddCategory(name, parentDir)
+    fun quickAddCategory(name: String, destinationPath: String) =
+        feed.quickAddCategory(name, destinationPath)
 
     fun setCategoryAvatarImage(categoryPath: String, uri: Uri) = category.setCategoryAvatarImage(categoryPath, uri.toString())
 

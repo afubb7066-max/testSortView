@@ -41,6 +41,12 @@
     <string name="chk_recursive">Include files from subfolders (recursive)</string>
     <string name="chk_recursive_hint">Checked: files inside all subfolders are listed too. Unchecked: only the files of this folder.</string>
     <string name="err_invalid_folder">Invalid folder</string>
+    <string name="err_invalid_category_destination">Choose a writable folder inside a mounted storage volume. The storage root and its parent are not valid destinations.</string>
+    <string name="quick_category_destination_folder">Destination folder</string>
+    <string name="quick_category_destination_hint">Select or enter the exact category folder (for example, /storage/emulated/0/Clips), not the storage root.</string>
+    <string name="quick_category_name_required">Enter a category name.</string>
+    <string name="quick_category_destination_required">Choose or enter a destination folder.</string>
+    <string name="quick_category_duplicate">A category with this name or destination already exists.</string>
     <string name="err_path_not_folder">Selected path is not a folder.</string>
     <string name="dlg_add_category">Add Category</string>
     <string name="dlg_edit_category">Edit Category</string>
@@ -140,6 +146,7 @@
     <string name="setup_files_n">{n} file(s) in the feed</string>
     <string name="setup_start_feed">Start sorting (Reels)</string>
     <string name="setup_no_categories">No categories yet — add the first one.</string>
+    <string name="setup_invalid_categories_warning">%1$d saved category destination(s) are invalid or unavailable. Edit each affected category and choose a writable folder inside storage before transferring.</string>
     <string name="setup_feed_hint">Pin up to 6 quick shortcuts, then optionally bind swipe-left / swipe-right targets (swipe is OFF until both are chosen here or in the feed settings).</string>
     <string name="setup_display">Display &amp; language</string>
     <string name="setup_language">App language</string>
@@ -187,6 +194,7 @@
     <string name="msg_moved_as_name">Moved as {name}</string>
     <string name="msg_transfer_finished">Transfer finished</string>
     <string name="msg_error_moving">Error moving {name}: {err}</string>
+    <string name="msg_invalid_destination_transfer">Cannot move {name}: the destination is invalid or unavailable. Edit the category folder and retry; the original file was kept.</string>
     <string name="msg_cancellation_requested">Cancellation requested for transfers</string>
     <string name="msg_cancelled">Cancelled</string>
     <string name="msg_source_missing">Source file does not exist</string>

@@ -37,17 +37,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.ui.CategoryAvatar
-import java.io.File
+import com.mohammadjafari.sortview.ui.QuickCategoryDestinationField
 
 /**
  * Instagram-style category picker sheet + confirmation dialog for safely
  * moving selected corrupt/suspect files to any user category (S27).
  *
- * Includes a one-tap quick-create helper so users who do not yet have a
- * "Corrupt Files" category can create one right inside the source folder's
- * parent directory without leaving this flow.
+ * Includes a quick-create helper for users who do not yet have a
+ * "Corrupt Files" category; it requires an explicit destination path and
+ * offers the same in-app folder picker used by category management.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,15 +56,17 @@ fun CorruptMoveSheet(
     selectedCount: Int,
     categories: List<Category>,
     avatars: Map<String, String>,
-    sourceFolder: String,
-    onQuickCreateCategory: (name: String, parentDir: String) -> Boolean,
+    destinationPath: String,
+    onDestinationPathChange: (String) -> Unit,
+    onQuickCreateCategory: (name: String, destinationPath: String) -> QuickCategoryAddResult,
+    onOpenSystemPicker: () -> Unit,
     onSelectCategory: (Category) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val defaultNewName = stringResource(R.string.corrupt_default_category_name)
     var showCreateField by remember { mutableStateOf(false) }
     var newCategoryName by remember(defaultNewName) { mutableStateOf(defaultNewName) }
-    var createError by remember { mutableStateOf(false) }
+    var createResult by remember { mutableStateOf<QuickCategoryAddResult?>(null) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -86,7 +89,7 @@ fun CorruptMoveSheet(
             // Quick-create category button / inline field
             if (!showCreateField) {
                 OutlinedButton(
-                    onClick = { showCreateField = true; createError = false },
+                    onClick = { showCreateField = true; createResult = null },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
@@ -101,27 +104,48 @@ fun CorruptMoveSheet(
                 ) {
                     OutlinedTextField(
                         value = newCategoryName,
-                        onValueChange = { newCategoryName = it; createError = false },
+                        onValueChange = { newCategoryName = it; createResult = null },
                         singleLine = true,
-                        isError = createError,
+                        isError = createResult == QuickCategoryAddResult.EMPTY_NAME,
                         label = { Text(stringResource(R.string.corrupt_new_cat_label)) },
                         modifier = Modifier.weight(1f),
                     )
                     Button(
                         onClick = {
-                            val trimmed = newCategoryName.trim()
-                            val parent = File(sourceFolder).parent ?: sourceFolder
-                            if (trimmed.isNotEmpty() && parent.isNotEmpty() &&
-                                onQuickCreateCategory(trimmed, parent)
-                            ) {
+                            val result = onQuickCreateCategory(newCategoryName, destinationPath)
+                            if (result == QuickCategoryAddResult.ADDED) {
                                 showCreateField = false
-                                createError = false
+                                onDestinationPathChange("")
+                                createResult = null
                             } else {
-                                createError = true
+                                createResult = result
                             }
                         },
                     ) {
                         Text(stringResource(R.string.corrupt_create_btn))
+                    }
+                }
+                QuickCategoryDestinationField(
+                    value = destinationPath,
+                    onValueChange = { onDestinationPathChange(it); createResult = null },
+                    onOpenSystemPicker = onOpenSystemPicker,
+                    isError = createResult == QuickCategoryAddResult.EMPTY_DESTINATION ||
+                        createResult == QuickCategoryAddResult.INVALID_DESTINATION,
+                )
+                createResult?.let { result ->
+                    val errorRes = when (result) {
+                        QuickCategoryAddResult.EMPTY_NAME -> R.string.quick_category_name_required
+                        QuickCategoryAddResult.EMPTY_DESTINATION -> R.string.quick_category_destination_required
+                        QuickCategoryAddResult.INVALID_DESTINATION -> R.string.err_invalid_category_destination
+                        QuickCategoryAddResult.DUPLICATE -> R.string.quick_category_duplicate
+                        QuickCategoryAddResult.ADDED -> null
+                    }
+                    if (errorRes != null) {
+                        Text(
+                            text = stringResource(errorRes),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
             }

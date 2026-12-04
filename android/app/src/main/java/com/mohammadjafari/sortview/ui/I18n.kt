@@ -36,6 +36,7 @@ fun Context.resolveStatus(msg: StatusMessage?): String =
 internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.ERR_AVATAR_FAILED -> R.string.err_avatar_failed
     MsgKey.ERR_INVALID_FOLDER -> R.string.err_invalid_folder
+    MsgKey.ERR_INVALID_CATEGORY_DESTINATION -> R.string.err_invalid_category_destination
     MsgKey.ERR_NO_CATEGORY_ASSIGNED -> R.string.err_no_category_assigned
     MsgKey.ERR_NO_SETS -> R.string.err_no_sets
     MsgKey.ERR_PATH_EMPTY -> R.string.err_path_empty
@@ -60,6 +61,7 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.MSG_FOLDER_NOT_EXIST -> R.string.msg_folder_not_exist
     MsgKey.MSG_IMPORTED_N -> R.string.msg_imported_n
     MsgKey.MSG_INVALID_CATEGORY_INDEX -> R.string.msg_invalid_category_index
+    MsgKey.MSG_INVALID_DESTINATION_TRANSFER -> R.string.msg_invalid_destination_transfer
     MsgKey.MSG_MOVED_AS_NAME -> R.string.msg_moved_as_name
     MsgKey.MSG_MOVING_NAME -> R.string.msg_moving_name
     MsgKey.MSG_NO_FILES_QUEUED -> R.string.msg_no_files_queued

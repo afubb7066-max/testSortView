@@ -1,6 +1,10 @@
 package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.controller.AppSettings
+import com.mohammadjafari.sortview.core.controller.migrateCategoryDestinations
+import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +55,48 @@ class AppSettingsTest {
         val (saved, selected) = AppSettings.savedFolderRules("/storage/emulated/0/to_sort", true)
         assertEquals("/storage/emulated/0/to_sort", saved)
         assertTrue(selected)
+    }
+
+    // ---------------- legacy category-path recovery ----------------
+
+    private class EmulatedRootValidator : DestinationPathValidator {
+        private val root = File("/storage/emulated/0")
+        private fun canonical(file: File): String = file.canonicalPath.trimEnd('/')
+
+        override fun isValidDestination(destination: File): Boolean {
+            val rootPath = canonical(root)
+            val targetPath = canonical(destination)
+            return destination.isAbsolute && targetPath.startsWith("$rootPath/")
+        }
+
+        override fun volumeRootFor(path: File): File? {
+            val rootPath = canonical(root)
+            val pathValue = canonical(path)
+            return if (pathValue == rootPath || pathValue.startsWith("$rootPath/")) root else null
+        }
+
+        override fun repairMalformedDestination(path: File, categoryName: String): File? {
+            if (path.parentFile == root.parentFile && path.name.equals(categoryName, ignoreCase = true)) {
+                return File(root, path.name)
+            }
+            return null
+        }
+    }
+
+    @Test
+    fun `migrateCategoryDestinations repairs the old emulated container path and flags others`() {
+        val result = migrateCategoryDestinations(
+            listOf(
+                Category("Clips", "/storage/emulated/Clips"),
+                Category("Archive", "/missing-volume/Archive"),
+            ),
+            EmulatedRootValidator(),
+        )
+
+        assertEquals("/storage/emulated/0/Clips", result.categories[0].path)
+        assertEquals("/missing-volume/Archive", result.categories[1].path)
+        assertEquals(listOf("/missing-volume/Archive"), result.invalidPaths)
+        assertTrue(result.changed)
     }
 
     // ---------------- resolveLanguage (config.json contract) ----------------

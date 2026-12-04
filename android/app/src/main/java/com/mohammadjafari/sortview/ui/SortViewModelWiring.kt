@@ -75,6 +75,7 @@ internal fun createSortControllerBundle(
         },
         startTransferService = { TransferService.start(app) },
         hub = graph.transferCoordinator,
+        destinationValidator = graph.destinationValidator,
     )
 
     val settings = AppSettings(
@@ -85,6 +86,7 @@ internal fun createSortControllerBundle(
             app.resources.configuration.locales.get(0).language
         },
         scan = scan,
+        destinationValidator = graph.destinationValidator,
     )
 
     val androidPrefs = graph.androidPrefs
@@ -96,12 +98,14 @@ internal fun createSortControllerBundle(
         savePrefs = { androidPrefs.save(it) },
         config = settings,
         undo = undoCtl,
+        destinationValidator = graph.destinationValidator,
     )
 
     val categorySets = CategorySetController(
         state = state,
         sets = CategorySetsStore(graph.categorySets),
         config = settings,
+        destinationValidator = graph.destinationValidator,
     )
 
     val category = CategoryController(
@@ -115,6 +119,7 @@ internal fun createSortControllerBundle(
         closePreview = closePreview,
         forgetCategory = { path -> feed.forgetCategoryIfPresent(path) },
         onAvatarSaved = { categoryPath, avatarFile -> feed.recordCategoryAvatar(categoryPath, avatarFile) },
+        destinationValidator = graph.destinationValidator,
     )
 
     return SortControllerBundle(

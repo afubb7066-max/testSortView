@@ -4,30 +4,24 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -55,9 +49,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
-import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
+import com.mohammadjafari.sortview.ui.InvalidDestinationSnackbarEffect
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -94,8 +88,6 @@ fun CorruptFilesScreen(
     var activeTab by remember { mutableIntStateOf(0) } // 0 = definite, 1 = suspect
     var typeFilter by remember { mutableStateOf(IntegrityTypeFilter.ALL) }
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var showMoveSheet by remember { mutableStateOf(false) }
-    var pendingConfirmCategory by remember { mutableStateOf<Category?>(null) }
     var pausedByLifecycle by remember { mutableStateOf(false) }
 
     fun startScan(depth: ProbeDepth) {
@@ -134,6 +126,8 @@ fun CorruptFilesScreen(
             startScan(ProbeDepth.QUICK)
         }
     }
+
+    InvalidDestinationSnackbarEffect(appState.status, snackbarHost)
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -204,14 +198,20 @@ fun CorruptFilesScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Button(
-                            onClick = { showMoveSheet = true },
+                        CorruptMoveActionButton(
+                            selectedPaths = selectedPaths,
+                            categories = appState.categories,
+                            avatars = feedPrefs.categoryAvatars,
+                            vm = vm,
+                            snackbarHost = snackbarHost,
+                            scope = scope,
+                            undoLabel = undoLabel,
                             modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(Icons.Filled.Send, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.corrupt_move_selected_btn, selectedPaths.size))
-                        }
+                            onMoved = { paths ->
+                                scanner.removePaths(paths.toSet())
+                                selectedPaths = emptySet()
+                            },
+                        )
                     }
                 }
             }
@@ -354,44 +354,4 @@ fun CorruptFilesScreen(
         }
     }
 
-    if (showMoveSheet) {
-        CorruptMoveSheet(
-            selectedCount = selectedPaths.size,
-            categories = appState.categories,
-            avatars = feedPrefs.categoryAvatars,
-            sourceFolder = appState.candidateFolder,
-            onQuickCreateCategory = { name, parentDir -> vm.quickAddCategory(name, parentDir) },
-            onSelectCategory = { cat ->
-                showMoveSheet = false
-                pendingConfirmCategory = cat
-            },
-            onDismiss = { showMoveSheet = false },
-        )
-    }
-
-    pendingConfirmCategory?.let { targetCat ->
-        val count = selectedPaths.size
-        CorruptMoveConfirmDialog(
-            selectedCount = count,
-            targetCategory = targetCat,
-            onConfirm = {
-                val pathsToMove = selectedPaths.toList()
-                pendingConfirmCategory = null
-                vm.movePathsToCategory(pathsToMove, targetCat.path)
-                scanner.removePaths(pathsToMove.toSet())
-                selectedPaths = emptySet()
-                scope.launch {
-                    val res = snackbarHost.showSnackbar(
-                        message = context.getString(R.string.corrupt_moved_snackbar, count, targetCat.name),
-                        actionLabel = undoLabel,
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (res == SnackbarResult.ActionPerformed) {
-                        vm.undoLastMove()
-                    }
-                }
-            },
-            onDismiss = { pendingConfirmCategory = null },
-        )
-    }
 }

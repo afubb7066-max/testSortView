@@ -3,6 +3,7 @@ package com.mohammadjafari.sortview.core.controller
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,21 @@ class CategorySetControllerTest {
         assertEquals(listOf(Category("Old", "/old"), Category("New", "/new")), state.value.categories)
         assertEquals(1, config.saves)
         assertEquals(MsgKey.MSG_IMPORTED_N, state.value.status?.parts?.first()?.msgKey)
+    }
+
+    @Test
+    fun importedInvalidDestinationsRemainListedForRecovery() {
+        val state = MutableStateFlow(SortUiState(categories = listOf(Category("Old", "/old"))))
+        val sets = Sets().apply { imported = listOf(Category("Broken", "/outside")) }
+        val validator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = destination.path != "/outside"
+        }
+        val controller = CategorySetController(state, sets, Config(), validator)
+
+        controller.importCategorySetFrom("content://provider/import")
+
+        assertEquals(listOf(Category("Old", "/old"), Category("Broken", "/outside")), state.value.categories)
+        assertEquals(listOf("/outside"), state.value.invalidCategoryPaths)
     }
 
     @Test

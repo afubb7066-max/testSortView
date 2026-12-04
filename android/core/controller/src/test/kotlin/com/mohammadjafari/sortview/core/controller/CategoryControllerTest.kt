@@ -60,7 +60,12 @@ class CategoryControllerTest {
         SortUiState(categories = cats.toList()),
     )
 
-    private fun controller(state: MutableStateFlow<SortUiState>, engine: RecordingEngine): Pair<CategoryController, UndoController> {
+    private fun controller(
+        state: MutableStateFlow<SortUiState>,
+        engine: RecordingEngine,
+        destinationValidator: com.mohammadjafari.sortview.fs.DestinationPathValidator =
+            com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator,
+    ): Pair<CategoryController, UndoController> {
         val undo = UndoController(
             scope = CoroutineScope(Dispatchers.Unconfined + Job()),
             state = state,
@@ -82,6 +87,7 @@ class CategoryControllerTest {
             closePreview = { },
             forgetCategory = { forgotten.add(it) },
             onAvatarSaved = { _, _ -> },
+            destinationValidator = destinationValidator,
         )
         return category to undo
     }
@@ -156,6 +162,24 @@ class CategoryControllerTest {
         assertEquals(MsgKey.ERR_PATH_EMPTY, state.value.categoryDialogError?.parts?.first()?.msgKey)
         category.submitCategoryDialog("X", "relative/path")
         assertEquals(MsgKey.ERR_PATH_RELATIVE, state.value.categoryDialogError?.parts?.first()?.msgKey)
+        assertTrue(state.value.categories.isEmpty())
+    }
+
+    @Test
+    fun submit_rejectsTheVolumeRootAsACategoryDestination() {
+        val state = newState()
+        val validator = object : com.mohammadjafari.sortview.fs.DestinationPathValidator {
+            private val root = "/storage/emulated/0"
+            override fun isValidDestination(destination: File): Boolean {
+                val path = destination.absolutePath.trimEnd('/')
+                return destination.isAbsolute && path.startsWith("$root/")
+            }
+        }
+        val (category, _) = controller(state, RecordingEngine(), validator)
+        category.startAddCategory()
+        category.submitCategoryDialog("Root", "/storage/emulated/0")
+
+        assertEquals(MsgKey.ERR_INVALID_CATEGORY_DESTINATION, state.value.categoryDialogError?.parts?.first()?.msgKey)
         assertTrue(state.value.categories.isEmpty())
     }
 

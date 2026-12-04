@@ -57,6 +57,7 @@ internal fun SetupCategoryRow(
     idx: Int,
     cat: Category,
     avatarPath: String?,
+    invalidDestination: Boolean = false,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     onMoveUp: () -> Unit,
@@ -92,10 +93,20 @@ internal fun SetupCategoryRow(
                 Text(
                     text = cat.path,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (invalidDestination) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (invalidDestination) {
+                    Text(
+                        text = stringResource(R.string.err_invalid_category_destination),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Box {
                 IconButton(onClick = { open = true }) {

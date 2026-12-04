@@ -7,6 +7,8 @@ import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.normalizeCategories
+import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,12 +36,16 @@ class CategoryController(
     private val closePreview: () -> Unit,
     private val forgetCategory: (String) -> Unit,
     private val onAvatarSaved: (categoryPath: String, avatarFile: String) -> Unit,
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) {
 
     // One-shot: ignore hold/repeat and a second press while enqueueing.
     private var lastMoveRequestAt = Double.NEGATIVE_INFINITY
     private var lastKeyShortcutAt = Double.NEGATIVE_INFINITY
     private var moveEnqueuePending = false
+
+    private fun invalidCategoryPaths(categories: List<Category>): List<String> =
+        categories.filterNot { destinationValidator.isValidDestination(File(it.path)) }.map { it.path }
 
     // ---------------- category dialog (main.py L2632-2783) ----------------
 
@@ -106,7 +112,18 @@ class CategoryController(
             }
             return
         }
-        val cat = Category(n, p)
+        if (!destinationValidator.isValidDestination(File(p))) {
+            state.update {
+                it.copy(categoryDialogError = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION))
+            }
+            return
+        }
+        val normalizedPath = try {
+            File(p).canonicalPath
+        } catch (_: Exception) {
+            File(p).absolutePath
+        }
+        val cat = Category(n, normalizedPath)
         val newCats: List<Category> = if (idx == SortConstants.ADD_CATEGORY) {
             normalizeCategories(st.categories + cat)
         } else {
@@ -117,6 +134,7 @@ class CategoryController(
         state.update {
             it.copy(
                 categories = newCats,
+                invalidCategoryPaths = invalidCategoryPaths(newCats),
                 categoryDialogFor = null,
                 categoryDialogError = null,
                 categoryDialogName = null,
@@ -131,9 +149,11 @@ class CategoryController(
         val st = state.value
         if (idx !in st.categories.indices) return
         val removed = st.categories[idx]
+        val remaining = st.categories.filterIndexed { i, _ -> i != idx }
         state.update {
             it.copy(
-                categories = it.categories.filterIndexed { i, _ -> i != idx },
+                categories = remaining,
+                invalidCategoryPaths = invalidCategoryPaths(remaining),
                 status = statusOf(MsgKey.MSG_CATEGORY_REMOVED),
             )
         }
@@ -154,9 +174,11 @@ class CategoryController(
         val tmp = list[idx]
         list[idx] = list[j]
         list[j] = tmp
+        val reordered = normalizeCategories(list)
         state.update {
             it.copy(
-                categories = normalizeCategories(list),
+                categories = reordered,
+                invalidCategoryPaths = invalidCategoryPaths(reordered),
                 status = statusOf(MsgKey.MSG_CATEGORY_ORDER_CHANGED),
             )
         }
@@ -226,6 +248,10 @@ class CategoryController(
         val dst = st.categories[idx].path.trim()
         if (dst.isEmpty()) {
             state.update { it.copy(status = statusOf(MsgKey.MSG_CATEGORY_PATH_EMPTY)) }
+            return
+        }
+        if (!undo.isValidDestination(dst)) {
+            state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
             return
         }
         moveEnqueuePending = true

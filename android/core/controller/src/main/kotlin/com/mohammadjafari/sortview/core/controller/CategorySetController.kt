@@ -1,9 +1,13 @@
 package com.mohammadjafari.sortview.core.controller
 
+import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.core.model.statusOf
+import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -12,7 +16,11 @@ class CategorySetController(
     private val state: MutableStateFlow<SortUiState>,
     private val sets: CategorySetsPort,
     private val config: ConfigPort,
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) {
+    private fun invalidPaths(categories: List<Category>): List<String> =
+        categories.filterNot { destinationValidator.isValidDestination(File(it.path)) }.map { it.path }
+
     fun startSaveCategorySet() {
         state.update { it.copy(setSaveDialog = true) }
     }
@@ -82,9 +90,11 @@ class CategorySetController(
                 return
             }
             val merged = if (replace) newCats else normalizeCategories(st.categories + newCats)
+            val invalidCategoryPaths = invalidPaths(merged)
             state.update {
                 it.copy(
                     categories = merged,
+                    invalidCategoryPaths = invalidCategoryPaths,
                     pendingLoadSet = null,
                     setLoadDialog = false,
                     status = statusOf(MsgKey.MSG_SET_LOADED),
@@ -123,9 +133,11 @@ class CategorySetController(
                 return
             }
             val merged = normalizeCategories(state.value.categories + newCats)
+            val invalidCategoryPaths = invalidPaths(merged)
             state.update {
                 it.copy(
                     categories = merged,
+                    invalidCategoryPaths = invalidCategoryPaths,
                     status = statusOf(MsgKey.MSG_IMPORTED_N, "n" to newCats.size),
                 )
             }

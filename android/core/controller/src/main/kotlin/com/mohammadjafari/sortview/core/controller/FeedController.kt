@@ -5,9 +5,12 @@ import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
+import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
-import com.mohammadjafari.sortview.core.model.normalizeCategories
+import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
+import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.Paths
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,7 @@ class FeedController(
     private val savePrefs: (FeedPrefs) -> Unit,
     private val config: ConfigPort,
     private val undo: UndoController,
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
 
@@ -189,16 +193,22 @@ class FeedController(
      * Snackbar Undo can cancel it instantly (Gmail-style) instead of
      * racing the 200 ms window with [undoFeedSend].
      */
-    fun sendPathToCategory(path: String, categoryPath: String) {
+    fun sendPathToCategory(path: String, categoryPath: String): Boolean {
         val f = File(path)
-        if (!f.isFile) return
+        if (!f.isFile) return false
         val dst = categoryPath.trim()
-        if (dst.isEmpty()) return
-        state.update { it.copy(status = statusOf(MsgKey.MSG_PREPARING_TRANSFER)) }
+        if (!isValidDestination(dst)) return false
+        state.update {
+            it.copy(status = statusOf(MsgKey.MSG_PREPARING_TRANSFER), errorPaths = it.errorPaths - path)
+        }
         val job = scope.launch {
             kotlinx.coroutines.delay(SortConstants.SEND_SETTLE_MS)
             pendingSends.remove(path)
-            undo.doEnqueue(listOf(path), dst)
+            val queued = undo.doEnqueue(listOf(path), dst)
+            if (!queued) {
+                state.update { it.copy(errorPaths = it.errorPaths + path) }
+                return@launch
+            }
             // v1.3.0: record the send for the rail Undo (the stack behind
             // [undoFeedLast]) and for the session counter + the send-sheet
             // "most used" sort. Push AFTER doEnqueue so a cancelled settle
@@ -210,7 +220,11 @@ class FeedController(
             }
         }
         pendingSends[path] = job
+        return true
     }
+
+    private fun isValidDestination(path: String): Boolean =
+        path.isNotBlank() && destinationValidator.isValidDestination(File(path))
 
     /**
      * Cancel a feed send that is still inside its settle delay. Returns
@@ -314,39 +328,40 @@ class FeedController(
     }
 
     /**
-     * v1.2.0: create a category right from the feed's send sheet — the
-     * name field + a default parent folder, so the user never has to
-     * leave the Reels surface to add a destination. The folder itself is
-     * created on the first transfer (reserveDestination mkdirs).
-     *
-     * v1.3.0 fixes (device-review bugs):
-     *  - the name is sanitized through [Paths.safeFilenameStem] — "/",
-     *    ".." and friends can no longer smuggle a path into the config;
-     *  - the default parent is a SIBLING of the source folder (its
-     *    parent), NOT a child of it: with "include subfolders" on, every
-     *    file sent to a child category was part of the source scan and
-     *    re-appeared in the feed on the next rescan / undo.
+     * Create a category from a quick-create surface using the exact
+     * destination path entered or picked by the user. No parent is derived
+     * from the source folder: app-layer volume validation rejects paths
+     * outside mounted storage and the volume root itself.
      */
-    fun quickAddCategory(name: String, parentDir: String): Boolean {
-        val n = Paths.safeFilenameStem(name.trim())
-        if (n.isEmpty()) return false
-        val source = parentDir.trim()
-        if (source.isEmpty() || !File(source).isAbsolute) return false
-        val parent = File(source).parentFile ?: File(source)
-        val dir = File(parent, n)
+    fun quickAddCategory(name: String, destinationPath: String): QuickCategoryAddResult {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty()) return QuickCategoryAddResult.EMPTY_NAME
+        val categoryName = Paths.safeFilenameStem(trimmedName)
+        val rawPath = destinationPath.trim()
+        if (rawPath.isEmpty()) return QuickCategoryAddResult.EMPTY_DESTINATION
+
+        val target = File(rawPath)
+        if (!destinationValidator.isValidDestination(target)) return QuickCategoryAddResult.INVALID_DESTINATION
+        val targetPath = try {
+            target.canonicalPath
+        } catch (_: Exception) {
+            target.absolutePath
+        }
+        val targetFile = File(targetPath)
         val st = state.value
         val exists = st.categories.any {
-            Paths.samePath(File(it.path), dir) || it.name.equals(n, ignoreCase = true)
+            Paths.samePath(File(it.path), targetFile) || it.name.equals(categoryName, ignoreCase = true)
         }
-        if (exists) return false
+        if (exists) return QuickCategoryAddResult.DUPLICATE
         state.update {
             it.copy(
-                categories = normalizeCategories(it.categories + Category(n, dir.path)),
+                categories = normalizeCategories(it.categories + Category(categoryName, targetPath)),
+                invalidCategoryPaths = it.invalidCategoryPaths - targetPath,
                 status = statusOf(MsgKey.MSG_CATEGORY_ADDED),
             )
         }
         config.saveConfig()
-        return true
+        return QuickCategoryAddResult.ADDED
     }
 
     // ---------------- category preference bookkeeping ----------------

@@ -27,6 +27,7 @@ data class TransferMessages(
     val sourceMissing: String = "Source file missing",
     val alreadyInDestination: String = "Already in destination",
     val sizeMismatch: String = "Copy size mismatch",
+    val invalidDestination: String = "Invalid or unavailable destination folder",
 )
 
 /**
@@ -68,6 +69,7 @@ object NoOpTransferHubPort : TransferHubPort {
 class TransferCoordinator(
     messages: TransferMessages = TransferMessages(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) : TransferHubPort {
 
     private val _progress = MutableStateFlow(TransferProgress())
@@ -88,6 +90,8 @@ class TransferCoordinator(
         msgSourceMissing = messages.sourceMissing,
         msgAlreadyInDestination = messages.alreadyInDestination,
         msgSizeMismatch = messages.sizeMismatch,
+        msgInvalidDestination = messages.invalidDestination,
+        destinationValidator = destinationValidator,
     )
 
     init {

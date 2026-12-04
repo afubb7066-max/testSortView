@@ -107,6 +107,15 @@ fun HomeSetupScreen(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth(),
         )
+        if (st.invalidCategoryPaths.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.setup_invalid_categories_warning, st.invalidCategoryPaths.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (st.scanning) {
             Spacer(Modifier.height(6.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -165,6 +174,7 @@ fun HomeSetupScreen(
                         idx = idx,
                         cat = cat,
                         avatarPath = prefs.categoryAvatars[cat.path],
+                        invalidDestination = cat.path in st.invalidCategoryPaths,
                         onEdit = { vm.startEditCategory(idx) },
                         onRemove = {
                             confirmHaptic(view)

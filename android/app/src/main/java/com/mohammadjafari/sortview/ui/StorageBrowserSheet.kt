@@ -28,6 +28,8 @@ internal fun StorageBrowserSheet(
     onPicked: (File) -> Unit,
     initialDir: String?,
     onOpenSystemPicker: () -> Unit,
+    /** Override for destination picks, which should not show source-root scan warnings. */
+    rootPickWarns: Boolean? = null,
 ) {
     val vm: SortViewModel = viewModel()
     StoragePickerScreen(
@@ -35,6 +37,6 @@ internal fun StorageBrowserSheet(
         onDismiss = onDismiss,
         onPicked = onPicked,
         onOpenSystemPicker = onOpenSystemPicker,
-        rootPickWarns = vm.state.value.categoryDialogPath == null,
+        rootPickWarns = rootPickWarns ?: (vm.state.value.categoryDialogPath == null),
     )
 }

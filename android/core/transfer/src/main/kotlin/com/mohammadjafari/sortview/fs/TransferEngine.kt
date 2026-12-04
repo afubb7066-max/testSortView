@@ -56,10 +56,9 @@ import java.nio.file.StandardOpenOption
  * com.mohammadjafari.sortview.transfer.TransferService foreground service),
  * so transfers survive the UI being closed.
  *
- * v1.2.0: the constructor takes the four status STRINGS instead of a
- * Context — the engine touches nothing else Android-specific, so plain JVM
- * unit tests (TransferEngineTest) can now drive the real queue against
- * temp folders; TransferHub hands the resolved resources in.
+ * The constructor takes localized status strings plus an app-supplied
+ * destination policy instead of a Context — the engine touches nothing else
+ * Android-specific, so JVM tests can drive the real queue against temp folders.
  */
 class TransferEngine(
     private val scope: CoroutineScope,
@@ -67,6 +66,8 @@ class TransferEngine(
     msgSourceMissing: String,
     msgAlreadyInDestination: String,
     msgSizeMismatch: String,
+    private val msgInvalidDestination: String = "Invalid or unavailable destination folder",
+    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
 ) {
 
     private val _events = kotlinx.coroutines.flow.MutableSharedFlow<TransferEvent>(
@@ -169,10 +170,7 @@ class TransferEngine(
         }
         when {
             result.isSuccess -> _events.tryEmit(TransferEvent.Finished(spec.src, result.getOrThrow()))
-            else -> {
-                val err = result.exceptionOrNull()
-                _events.tryEmit(TransferEvent.Error(spec.src, err?.message ?: err?.javaClass?.simpleName ?: "Error"))
-            }
+            else -> _events.tryEmit(result.exceptionOrNull().asTransferError(spec.src))
         }
         synchronized(lock) {
             activeCount--
@@ -198,7 +196,7 @@ class TransferEngine(
 
     /** Reserve a unique destination name for src in dstDir (desktop L1597). */
     private fun reserveDestination(src: File, dstDir: File): File {
-        dstDir.mkdirs()
+        dstDir.ensureWritableDestinationDirectory(msgInvalidDestination)
         val wanted = File(dstDir, src.name)
         return synchronized(lock) {
             val dst = Paths.uniqueDestination(wanted, reservedDestinations)
@@ -217,6 +215,7 @@ class TransferEngine(
         val srcF = File(src)
         val dstDirF = File(dstDir)
         if (!srcF.exists() || !srcF.isFile) throw TransferException(msgSourceMissing)
+        destinationValidator.requireValidDestination(dstDirF, msgInvalidDestination)
         if (Paths.samePath(srcF.parentFile, dstDirF)) throw TransferException(msgAlreadyInDestination)
         val dst = reserveDestination(srcF, dstDirF)
         try {
