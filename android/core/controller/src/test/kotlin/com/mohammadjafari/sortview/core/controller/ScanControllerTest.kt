@@ -190,7 +190,6 @@ class ScanControllerTest {
             state = state,
             scanCache = ScanCache(uniqueDir("cache-undo")),
             thumbs = NoThumbs(),
-            thumbsDir = uniqueDir("thumbs-undo"),
             undoActive = { true },
             mainDispatcher = Dispatchers.Unconfined,
         )
