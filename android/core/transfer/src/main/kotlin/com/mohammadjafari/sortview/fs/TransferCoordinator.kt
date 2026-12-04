@@ -1,0 +1,154 @@
+package com.mohammadjafari.sortview.fs
+
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/** Queue snapshot rendered by the foreground service notification and UI status. */
+data class TransferProgress(val queued: Int = 0, val active: Int = 0, val batchTotal: Int = 0) {
+    val idle: Boolean get() = queued == 0 && active == 0
+
+    /**
+     * Files already finished inside the current batch — the progress-bar
+     * numerator. batchTotal is the engine's exact per-batch enqueue count
+     * (v1.0.2) and resets at idle.
+     */
+    val batchDone: Int get() = (batchTotal - queued - active).coerceAtLeast(0)
+}
+
+/** Resolved localized error messages handed to [TransferEngine] at wiring time. */
+data class TransferMessages(
+    val cancelled: String = "Cancelled",
+    val sourceMissing: String = "Source file missing",
+    val alreadyInDestination: String = "Already in destination",
+    val sizeMismatch: String = "Copy size mismatch",
+)
+
+/**
+ * Narrow port for observing transfer progress, orphan backlog, and
+ * notification-side cancellations — lets [TransferCoordinator] be injected
+ * from the wiring root (`AppGraph`) and replaced with [NoOpTransferHubPort]
+ * in isolated JVM unit tests (no global singleton state).
+ */
+interface TransferHubPort {
+    val progress: StateFlow<TransferProgress>
+    val droppedVersion: StateFlow<Int>
+    fun acknowledge(src: String, dst: String)
+    fun drainCompleted(): List<Pair<String, String>>
+    fun takeDropped(): Int
+    fun isIdle(): Boolean
+}
+
+/** Pure no-op hub for isolated JVM unit tests that inject a fake TransferPort. */
+object NoOpTransferHubPort : TransferHubPort {
+    override val progress: StateFlow<TransferProgress> = MutableStateFlow(TransferProgress())
+    override val droppedVersion: StateFlow<Int> = MutableStateFlow(0)
+    override fun acknowledge(src: String, dst: String) = Unit
+    override fun drainCompleted(): List<Pair<String, String>> = emptyList()
+    override fun takeDropped(): Int = 0
+    override fun isIdle(): Boolean = true
+}
+
+/**
+ * Process-scoped owner of a [TransferEngine], created and wired explicitly by
+ * `AppGraph` (replacing the former global `object TransferHub` singleton).
+ *
+ * Pure JVM (zero Android SDK / Context dependencies):
+ *  - owns a single [TransferEngine] on [scope];
+ *  - mirrors [TransferEngine.queueState] losslessly into [progress];
+ *  - buffers finished `(src, dst)` pairs that no live UI collector acknowledged
+ *    so moves survive backgrounding and stay undoable via [drainCompleted];
+ *  - tracks drops from [cancelFromService] and notifies observers via [droppedVersion].
+ */
+class TransferCoordinator(
+    messages: TransferMessages = TransferMessages(),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+) : TransferHubPort {
+
+    private val _progress = MutableStateFlow(TransferProgress())
+    override val progress: StateFlow<TransferProgress> = _progress
+
+    private val _droppedVersion = MutableStateFlow(0)
+    override val droppedVersion: StateFlow<Int> = _droppedVersion
+
+    private val completedBacklog = ConcurrentLinkedQueue<Pair<String, String>>()
+    private val acknowledged = ConcurrentHashMap.newKeySet<Pair<String, String>>()
+
+    @Volatile
+    private var droppedPending = 0
+
+    val engine: TransferEngine = TransferEngine(
+        scope = scope,
+        msgCancelled = messages.cancelled,
+        msgSourceMissing = messages.sourceMissing,
+        msgAlreadyInDestination = messages.alreadyInDestination,
+        msgSizeMismatch = messages.sizeMismatch,
+    )
+
+    init {
+        scope.launch {
+            engine.queueState.collect { qs ->
+                _progress.value = TransferProgress(qs.queued, qs.active, qs.batchEnqueued)
+            }
+        }
+        scope.launch {
+            engine.events.collect { ev ->
+                if (ev is TransferEvent.Finished) backlogAdd(ev.src to ev.newPath)
+            }
+        }
+    }
+
+    private fun backlogAdd(pair: Pair<String, String>) {
+        if (!acknowledged.remove(pair)) {
+            completedBacklog.add(pair)
+            while (completedBacklog.size > BACKLOG_CAP) completedBacklog.poll()
+        }
+    }
+
+    override fun acknowledge(src: String, dst: String) {
+        val pair = src to dst
+        if (!completedBacklog.remove(pair)) {
+            acknowledged.add(pair)
+        }
+    }
+
+    override fun drainCompleted(): List<Pair<String, String>> {
+        acknowledged.clear()
+        val out = mutableListOf<Pair<String, String>>()
+        while (true) {
+            val p = completedBacklog.poll() ?: break
+            out.add(p)
+        }
+        return out
+    }
+
+    override fun takeDropped(): Int = synchronized(this) {
+        val n = droppedPending
+        droppedPending = 0
+        n
+    }
+
+    /** UI-side cancel: no backlog bookkeeping, the caller reconciles undo. */
+    fun cancelAll(): Int = engine.cancelAll()
+
+    /** Notification cancel action: buffer the dropped count for reconciliation. */
+    fun cancelFromService(): Int {
+        val dropped = engine.cancelAll()
+        if (dropped > 0) {
+            synchronized(this) { droppedPending += dropped }
+            _droppedVersion.value += 1
+        }
+        return dropped
+    }
+
+    override fun isIdle(): Boolean = engine.isIdle()
+
+    companion object {
+        private const val BACKLOG_CAP = 1024
+    }
+}

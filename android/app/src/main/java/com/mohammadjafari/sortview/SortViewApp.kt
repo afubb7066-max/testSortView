@@ -28,6 +28,9 @@ import java.util.Locale
  */
 class SortViewApp : Application(), ImageLoaderFactory {
 
+    /** Process-scoped DI wiring root (replaces global mutable singletons). */
+    val graph: AppGraph by lazy { AppGraph(this) }
+
     override fun onCreate() {
         super.onCreate()
         val previous = Thread.getDefaultUncaughtExceptionHandler()

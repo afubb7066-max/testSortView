@@ -54,13 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.data.Category
-import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
-import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
 import com.mohammadjafari.sortview.media.MediaGroup
-import com.mohammadjafari.sortview.media.probe.DefaultAndroidProbeDelegate
-import com.mohammadjafari.sortview.media.probe.FileProbe
-import com.mohammadjafari.sortview.media.probe.IntegrityScanner
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
@@ -88,19 +84,9 @@ fun CorruptFilesScreen(
     val scope = rememberCoroutineScope()
     val snackbarHost = remember { SnackbarHostState() }
 
-    val ignoreStore = remember(context) {
-        IntegrityIgnoreStore(File(context.filesDir, "integrity_ignore.json"))
-    }
-    val probeCache = remember(context) {
-        createDiskProbeCache(File(context.cacheDir, "probe_cache.json"))
-    }
-    val scanner = remember(ignoreStore, probeCache) {
-        IntegrityScanner(
-            fileProbe = FileProbe(platform = DefaultAndroidProbeDelegate, cache = probeCache),
-            ignoreStore = ignoreStore,
-            cache = probeCache,
-        )
-    }
+    val graph = remember(context) { context.appGraph }
+    val ignoreStore = graph.integrityIgnoreStore
+    val scanner = remember(graph) { graph.createIntegrityScanner() }
 
     val scanState by scanner.state.collectAsState()
     var scanJob by remember { mutableStateOf<Job?>(null) }

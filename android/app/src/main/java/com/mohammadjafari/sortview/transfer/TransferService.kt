@@ -12,9 +12,9 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.core.i18n.resolveStatus
 import com.mohammadjafari.sortview.core.model.statusOf
-import com.mohammadjafari.sortview.fs.TransferHub
 import com.mohammadjafari.sortview.fs.TransferProgress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,16 +63,17 @@ class TransferService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val hub = applicationContext.appGraph.transferCoordinator
         if (intent?.action == ACTION_CANCEL) {
-            // Counted drops are buffered in the hub; the next ViewModel
+            // Counted drops are buffered in the coordinator; the next ViewModel
             // reconciles the undo bookkeeping with them (takeDropped).
-            TransferHub.cancelFromService(applicationContext)
+            hub.cancelFromService()
         }
         // Must land within ~5 s of startForegroundService — do it first.
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification(TransferHub.progress.value),
+            buildNotification(hub.progress.value),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
         if (watchJob == null) {
@@ -88,12 +89,13 @@ class TransferService : Service() {
     }
 
     private suspend fun watchLoop() {
+        val hub = applicationContext.appGraph.transferCoordinator
         var idleTicks = 0
         while (true) {
-            val p = TransferHub.progress.value
+            val p = hub.progress.value
             updateNotification(p)
             // engine state, not just the mirrored snapshot — authoritative.
-            val idle = TransferHub.isIdle()
+            val idle = hub.isIdle()
             idleTicks = if (idle) idleTicks + 1 else 0
             // Stop after ~1.5 s of continuous idle. The grace period rides
             // out the gap between startForegroundService and the first
