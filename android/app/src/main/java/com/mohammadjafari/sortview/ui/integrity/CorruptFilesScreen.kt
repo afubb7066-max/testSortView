@@ -47,12 +47,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
+import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.probe.DefaultAndroidProbeDelegate
 import com.mohammadjafari.sortview.media.probe.FileProbe
 import com.mohammadjafari.sortview.media.probe.IntegrityScanner
@@ -115,8 +119,10 @@ fun CorruptFilesScreen(
         val volHint = appState.candidateFolder.take(24)
         scanJob = scope.launch {
             val finalState = scanner.scan(paths, depth = depth, volumeId = volHint)
-            // Pre-select DEFINITELY_CORRUPT only; SUSPECT stays unchecked by default (R7).
-            selectedPaths = finalState.definitelyCorrupt.mapTo(LinkedHashSet()) { it.path }
+            // Pre-select DEFINITELY_CORRUPT images/videos only; docs/archives/audio & SUSPECT stay manual (R7).
+            selectedPaths = finalState.definitelyCorrupt
+                .filter { it.result.kind == MediaGroup.IMAGE || it.result.kind == MediaGroup.VIDEO }
+                .mapTo(LinkedHashSet()) { it.path }
         }
     }
 
@@ -126,8 +132,18 @@ fun CorruptFilesScreen(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { scanJob?.cancel() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP && scanner.state.value.running) {
+                scanner.pause()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            scanJob?.cancel()
+        }
     }
 
     BackHandler {

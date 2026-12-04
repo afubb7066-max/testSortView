@@ -25,7 +25,7 @@ object Sniffer {
 
     /** Media/archive extensions where deep validation is not done or codec may be missing. */
     val UNSUPPORTED_OR_TYPE_ONLY_EXTS: Set<String> = setOf(
-        "heic", "heif", "avif", "raw", "dng", "cr2", "nef", "arw", "svg",
+        "heic", "heif", "avif", "raw", "dng", "cr2", "nef", "arw",
         "avi", "wmv", "flv", "rmvb", "wma",
         "rar", "7z", "tar", "gz", "tgz",
     )
@@ -79,6 +79,11 @@ object Sniffer {
             b(head, 3) == 0xAF && b(head, 4) == 0x27 && b(head, 5) == 0x1C
         ) return "7z"
         if (head.size >= 2 && b(head, 0) == 0x1F && b(head, 1) == 0x8B) return "gz"
+        // PDF 1.7 spec allows %PDF- anywhere within the first 1024 bytes (leading BOM/prefix bytes).
+        if (head.size >= 5) {
+            val pdfWindow = String(head, 0, minOf(head.size, 1024), Charsets.ISO_8859_1)
+            if (pdfWindow.contains("%PDF-")) return "pdf"
+        }
         if (looksLikeHtmlOrErrorText(head)) return "text_error"
         return null
     }
@@ -113,8 +118,9 @@ object Sniffer {
 
         val detected = detectFormat(head)
 
-        // 3. HTML / JSON / plain-text saved under a binary extension (e.g. 404 page saved as .jpg / .mp4).
-        if (detected == "text_error" && (isKnownStructured || isTypeOnly)) {
+        // 3. HTML / JSON / plain-text saved under a binary structured extension (e.g. 404 page saved as .jpg / .mp4).
+        // Never applied to text/vector formats like .svg or unsupported extensions (R7).
+        if (detected == "text_error" && isKnownStructured) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.HTML_OR_TEXT_IN_BINARY)
         }
 

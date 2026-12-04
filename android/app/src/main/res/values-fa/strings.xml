@@ -346,7 +346,7 @@
     <string name="corrupt_filter_video">ویدیو</string>
     <string name="corrupt_filter_audio">صوت</string>
     <string name="corrupt_filter_doc">سند و آرشیو</string>
-    <string name="corrupt_definite_desc">خرابی ساختاری قطعی — به‌صورت پیش‌فرض انتخاب شده‌اند</string>
+    <string name="corrupt_definite_desc">خرابی ساختاری قطعی — فقط عکس و ویدیو پیش‌انتخاب شده؛ سند/آرشیو/صوت دستی</string>
     <string name="corrupt_suspect_desc">مشکوک یا غیرقابل‌رمزگشایی — پیش‌فرض انتخاب نشده، بررسی کنید</string>
     <string name="corrupt_select_all">انتخاب همه</string>
     <string name="corrupt_deselect_all">لغو انتخاب</string>
