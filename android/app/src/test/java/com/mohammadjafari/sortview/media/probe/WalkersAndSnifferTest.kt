@@ -123,7 +123,16 @@ class WalkersAndSnifferTest {
         assertEquals(IntegrityStatus.DEFINITELY_CORRUPT, truncRes.status)
         assertEquals(ProbeReason.INVALID_RIFF_STRUCTURE, truncRes.reason)
 
-        val validWav = buildRiff("WAVE", declaredPayload = 32, actualPayload = 32)
+        val validWav = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray(Charsets.US_ASCII))
+            putInt(36)
+            put("WAVE".toByteArray(Charsets.US_ASCII))
+            put("fmt ".toByteArray(Charsets.US_ASCII))
+            putInt(16)
+            put(ByteArray(16) { 1 })
+            put("data".toByteArray(Charsets.US_ASCII))
+            putInt(0)
+        }.array()
         assertEquals(IntegrityStatus.OK, probe.probeSource(ByteArrayProbeSource(validWav), "wav").status)
     }
 

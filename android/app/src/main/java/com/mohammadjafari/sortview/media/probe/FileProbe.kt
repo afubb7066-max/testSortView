@@ -99,6 +99,7 @@ class FileProbe(
         val structural = when (ext) {
             "png" -> PngWalker.verify(src, depth)
             "webp" -> RiffWalker.verify(src, MediaGroup.IMAGE, "WEBP")
+            "heic", "heif", "avif" -> HeifAtomWalker.verify(src)
             "wav" -> RiffWalker.verify(src, MediaGroup.AUDIO, "WAVE")
             "mp4", "m4v", "mov", "3gp", "m4a" -> Mp4AtomWalker.verify(src, kind)
             "zip", "docx", "xlsx", "pptx", "epub", "apk" -> ZipTailReader.verify(src, file, kind, depth)
@@ -132,7 +133,7 @@ class FileProbe(
         structural: ProbeResult,
     ): ProbeResult {
         return when {
-            ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "gif") -> {
+            ext in setOf("jpg", "jpeg", "png", "webp", "bmp", "gif", "heic", "heif", "avif") -> {
                 val img = platform.probeImage(file, depth)
                 if (img.ok) {
                     structural.copy(width = img.width, height = img.height)
@@ -192,12 +193,33 @@ class FileProbe(
         if (src.length < 14L) {
             return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
         }
-        val head = src.readBytesAt(0L, 6)
-        val s = String(head, Charsets.US_ASCII)
-        return if (s == "GIF87a" || s == "GIF89a") {
+        val hdr = src.readBytesAt(0L, 13)
+        if (hdr.size < 13) {
+            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+        }
+        val sig = String(hdr, 0, 6, Charsets.US_ASCII)
+        if (sig != "GIF87a" && sig != "GIF89a") {
+            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+        }
+        val width = u16le(hdr, 6)
+        val height = u16le(hdr, 8)
+        if (width == 0 || height == 0) {
+            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+        }
+        val packed = hdr[10].toInt() and 0xFF
+        val hasGct = (packed and 0x80) != 0
+        val gctBytes = if (hasGct) 3L * (1L shl ((packed and 0x07) + 1)) else 0L
+        if (13L + gctBytes >= src.length) {
+            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+        }
+        // Check last 64 bytes for GIF trailer (0x3B); missing trailer alone is SUSPECT (not DEFINITELY_CORRUPT, R7).
+        val tailLen = minOf(src.length - (13L + gctBytes), 64L).toInt()
+        val tail = src.readBytesAt(src.length - tailLen, tailLen)
+        val hasTrailer = tail.any { (it.toInt() and 0xFF) == 0x3B }
+        return if (hasTrailer) {
             ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK)
         } else {
-            ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+            ProbeResult(MediaGroup.IMAGE, IntegrityStatus.SUSPECT, ProbeReason.DECODE_FAILED)
         }
     }
 

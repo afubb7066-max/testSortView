@@ -186,6 +186,10 @@ object ZipTailReader {
                 } catch (_: EOFException) {
                     return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: IOException) {
+                    // Distinguish transient storage disconnect/unmount from stream corruption (R7).
+                    if (!file.exists() || !file.canRead()) {
+                        return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.UNREADABLE_FILE)
+                    }
                     return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: Throwable) {
                     return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_CRC_MISMATCH)
