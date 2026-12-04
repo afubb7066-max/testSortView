@@ -50,6 +50,9 @@ object Sniffer {
             val s6 = ascii(head, 0, 6)
             if (s6 == "GIF87a" || s6 == "GIF89a") return "gif"
         }
+        if (head.size >= 12 && ascii(head, 0, 4) == "RF64" && ascii(head, 8, 4) == "WAVE") {
+            return "wav"
+        }
         if (head.size >= 12 && ascii(head, 0, 4) == "RIFF") {
             return when (ascii(head, 8, 4)) {
                 "WEBP" -> "webp"

@@ -8,6 +8,7 @@ import java.util.zip.CRC32
 import java.util.zip.DataFormatException
 import java.util.zip.ZipException
 import kotlin.math.min
+import org.apache.commons.compress.archivers.zip.UnsupportedZipFeatureException
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile as CommonsZipFile
 
@@ -174,6 +175,10 @@ object ZipTailReader {
                             }
                         }
                     }
+                } catch (_: UnsupportedZipFeatureException) {
+                    // UnsupportedZipFeatureException extends ZipException; never mark unsupported features corrupt (R7).
+                    skippedProtectedOrUnsupported = true
+                    continue
                 } catch (_: ZipException) {
                     return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: DataFormatException) {
