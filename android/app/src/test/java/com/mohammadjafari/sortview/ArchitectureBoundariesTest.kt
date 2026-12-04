@@ -203,6 +203,67 @@ class ArchitectureBoundariesTest {
     }
 
     /**
+     * Phase 4 Rule #12: No `@Composable` UI screen/component file may directly
+     * import or instantiate concrete `:data` stores or `:media` / `:scan` /
+     * `:transfer` engines — those must come via `SortViewModel` or `AppGraph`.
+     */
+    @Test
+    fun uiScreensNeverInstantiateConcreteDataStoresOrMediaEngines() {
+        val uiRoot = File(androidRoot(), "app/src/main/java/com/mohammadjafari/sortview/ui")
+        assertTrue(uiRoot.isDirectory)
+        val excludedFiles = setOf("SortViewModel.kt", "PickerSupport.kt")
+        val forbiddenTypes = listOf(
+            "AppConfigStore",
+            "AndroidPrefs",
+            "CategorySets",
+            "CategorySetStore",
+            "IntegrityIgnoreStore",
+            "AtomicJsonStore",
+            "AtomicProbeCacheStorage",
+            "createDiskProbeCache",
+            "ThumbnailEngine",
+            "DefaultAndroidProbeDelegate",
+            "FileProbe",
+            "ProbeCache",
+            "IntegrityScanner",
+            "ScanCache",
+            "FolderScanner",
+            "TransferEngine",
+            "TransferCoordinator",
+        )
+        val ctorPattern = Regex("""\b(${forbiddenTypes.joinToString("|")})\s*\(""")
+        val violations = mutableListOf<String>()
+        uiRoot.walkTopDown()
+            .filter { file ->
+                file.isFile &&
+                    file.extension == "kt" &&
+                    file.name !in excludedFiles &&
+                    !file.relativeTo(uiRoot).path.startsWith("controller" + File.separator)
+            }
+            .forEach { file ->
+                val rel = file.relativeTo(androidRoot()).path
+                file.readLines().forEachIndexed { idx, raw ->
+                    val line = raw.substringBefore("//").trim()
+                    if (line.startsWith("import ")) {
+                        val imp = line.removePrefix("import ").substringBefore(" as ").trim()
+                        if (forbiddenTypes.any { t -> imp.endsWith(".$t") }) {
+                            violations += "$rel:${idx + 1} import -> $imp"
+                        }
+                    } else {
+                        val match = ctorPattern.find(line)
+                        if (match != null) {
+                            violations += "$rel:${idx + 1} direct call -> ${match.groupValues[1]}("
+                        }
+                    }
+                }
+            }
+        assertTrue(
+            "UI screen(s) directly referencing concrete store/engine types:\n${violations.joinToString("\n")}",
+            violations.isEmpty(),
+        )
+    }
+
+    /**
      * Phase 3 Rule #9: No global mutable singletons (`object` holding mutable
      * state or process-wide flows/queues) anywhere in `:app` outside the
      * explicit wiring root (`SortViewApp` / `AppGraph`).
