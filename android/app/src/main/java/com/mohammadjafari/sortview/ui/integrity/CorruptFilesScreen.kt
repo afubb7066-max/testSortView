@@ -110,9 +110,11 @@ fun CorruptFilesScreen(
     var selectedPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showMoveSheet by remember { mutableStateOf(false) }
     var pendingConfirmCategory by remember { mutableStateOf<Category?>(null) }
+    var pausedByLifecycle by remember { mutableStateOf(false) }
 
     fun startScan(depth: ProbeDepth) {
         scanJob?.cancel()
+        pausedByLifecycle = false
         selectedDepth = depth
         selectedPaths = emptySet()
         val paths = appState.files.map { it.path }
@@ -135,8 +137,13 @@ fun CorruptFilesScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && scanner.state.value.running) {
+            val cur = scanner.state.value
+            if (event == Lifecycle.Event.ON_STOP && cur.running && !cur.paused) {
+                pausedByLifecycle = true
                 scanner.pause()
+            } else if (event == Lifecycle.Event.ON_START && pausedByLifecycle) {
+                pausedByLifecycle = false
+                if (cur.running && cur.paused) scanner.resume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -219,7 +226,10 @@ fun CorruptFilesScreen(
                 scanState = scanState,
                 hasFiles = appState.files.isNotEmpty(),
                 onStart = { startScan(it) },
-                onTogglePause = { if (scanState.paused) scanner.resume() else scanner.pause() },
+                onTogglePause = {
+                    pausedByLifecycle = false
+                    if (scanState.paused) scanner.resume() else scanner.pause()
+                },
             )
 
             ScanInfoBanner(

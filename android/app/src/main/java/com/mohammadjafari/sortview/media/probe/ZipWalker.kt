@@ -11,8 +11,20 @@ import kotlin.math.min
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry
 import org.apache.commons.compress.archivers.zip.ZipFile as CommonsZipFile
 
+/** Configurable safety ceilings for Deep ZIP verification (injectable in JVM tests). */
+data class ZipDeepLimits(
+    val maxEntries: Int = 5_000,
+    val maxUncompressedBytes: Long = 256L * 1024 * 1024,
+    val maxRatio: Double = 100.0,
+    val maxElapsedMs: Long = 10_000L,
+) {
+    companion object {
+        val DEFAULT = ZipDeepLimits()
+    }
+}
+
 /**
- * Pure JVM structural & deep ZIP archive verifier (S22 / v1.6.2 R7 hardening).
+ * Pure JVM structural & deep ZIP archive verifier (S24a + S24b / v1.6.2 R7).
  *
  * - **Quick**: locates EOCD (`PK\x05\x06`) allowing trailing data/zeros
  *   (`i + 22 + commentLen <= tail.size`), computes `prefix = eocdOffset - (cdOffset + cdSize)`
@@ -23,19 +35,22 @@ import org.apache.commons.compress.archivers.zip.ZipFile as CommonsZipFile
  *   to skip encrypted entries (traditional PKWARE / WinZip AES) and non-standard
  *   compression methods (bzip2 / LZMA / Deflate64 / AES). Only unencrypted
  *   STORED/DEFLATED payload corruption / CRC mismatch produces
- *   [IntegrityStatus.DEFINITELY_CORRUPT]. Zip-bomb limits remain [IntegrityStatus.SUSPECT].
+ *   [IntegrityStatus.DEFINITELY_CORRUPT]. Zip-bomb limits return
+ *   [IntegrityStatus.SUSPECT] (`ZIP_BOMB_LIMIT`) cleanly via the outer `zipUse@` label.
  */
 object ZipTailReader {
 
     private const val EOCD_MIN_SIZE = 22
     private const val MAX_TAIL_WINDOW = 131_072 // 128 KB: EOCD + max 64 KB comment + trailing data
-    private const val MAX_DEEP_ENTRIES = 5_000
-    private const val MAX_DEEP_UNCOMPRESSED_BYTES = 256L * 1024 * 1024
-    private const val MAX_DEEP_RATIO = 100.0
-    private const val MAX_DEEP_ELAPSED_MS = 10_000L
     private const val COPY_BUF_SIZE = 16 * 1024
 
-    fun verify(src: ProbeSource, file: File?, kind: MediaGroup, depth: ProbeDepth): ProbeResult {
+    fun verify(
+        src: ProbeSource,
+        file: File?,
+        kind: MediaGroup,
+        depth: ProbeDepth,
+        limits: ZipDeepLimits = ZipDeepLimits.DEFAULT,
+    ): ProbeResult {
         val len = src.length
         if (len < EOCD_MIN_SIZE.toLong()) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_INVALID_STRUCTURE)
@@ -83,11 +98,15 @@ object ZipTailReader {
         }
 
         // 2. Deep: verify unencrypted STORED/DEFLATED entries via Commons Compress.
-        return verifyDeepZip(file, kind)
+        return verifyDeepZip(file, kind, limits)
     }
 
     @Suppress("DEPRECATION")
-    private fun verifyDeepZip(file: File, kind: MediaGroup): ProbeResult {
+    internal fun verifyDeepZip(
+        file: File,
+        kind: MediaGroup,
+        limits: ZipDeepLimits = ZipDeepLimits.DEFAULT,
+    ): ProbeResult {
         val startMs = System.currentTimeMillis()
         var entriesSeen = 0
         var verifiedEntries = 0
@@ -102,15 +121,15 @@ object ZipTailReader {
             return ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_CRC_MISMATCH)
         }
 
-        return zf.use { zip ->
+        return zf.use(zipUse@{ zip ->
             val entries = zip.entries
             while (entries.hasMoreElements()) {
                 entriesSeen++
-                if (entriesSeen > MAX_DEEP_ENTRIES) {
-                    return@use ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
+                if (entriesSeen > limits.maxEntries) {
+                    return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
                 }
-                if (System.currentTimeMillis() - startMs > MAX_DEEP_ELAPSED_MS) {
-                    return@use ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
+                if (System.currentTimeMillis() - startMs > limits.maxElapsedMs) {
+                    return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
                 }
 
                 val entry = entries.nextElement()
@@ -142,35 +161,38 @@ object ZipTailReader {
                             crc.update(buf, 0, n)
                             entryBytes += n
                             totalUncompressed += n
-                            if (totalUncompressed > MAX_DEEP_UNCOMPRESSED_BYTES) {
-                                return@use ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
+                            if (totalUncompressed > limits.maxUncompressedBytes) {
+                                return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
                             }
                             if (compSize > 0L && entryBytes > 64L * 1024 &&
-                                entryBytes.toDouble() / compSize.toDouble() > MAX_DEEP_RATIO
+                                entryBytes.toDouble() / compSize.toDouble() > limits.maxRatio
                             ) {
-                                return@use ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
+                                return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
+                            }
+                            if (System.currentTimeMillis() - startMs > limits.maxElapsedMs) {
+                                return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_BOMB_LIMIT)
                             }
                         }
                     }
                 } catch (_: ZipException) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: DataFormatException) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: EOFException) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: IOException) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 } catch (_: Throwable) {
-                    return@use ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.SUSPECT, ProbeReason.ZIP_CRC_MISMATCH)
                 }
 
                 val expectedCrc = entry.crc
                 if (expectedCrc >= 0L && crc.value != expectedCrc) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 }
                 val expectedSize = entry.size
                 if (expectedSize >= 0L && entryBytes != expectedSize) {
-                    return@use ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
+                    return@zipUse ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.ZIP_CRC_MISMATCH)
                 }
                 verifiedEntries++
             }
@@ -180,7 +202,7 @@ object ZipTailReader {
             } else {
                 ProbeResult(kind, IntegrityStatus.OK, ProbeReason.OK)
             }
-        }
+        })
     }
 
     /**

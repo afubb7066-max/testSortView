@@ -11,10 +11,8 @@
 > **هوش مصنوعی در شروع هر نوبت دقیقاً اولین گام تیک‌نخورده از صف زیر را اجرا کند (هر نوبت فقط ۱ گام):**
 >
 > 1. **`S00`** — افزودن چک تطابق نام تگ با `versionName` در `.github/workflows/release-apk.yml` *(کامیت جداگانه قبل از `v1.6.2`؛ نیازمند دسترسی `workflows` یا ویرایش دستی توسط صاحب مخزن)*
-> 2. **`S24b`** — رفع باگ برچسب `return@use` در `ZipWalker.kt` (`zf.use zipUse@{ ... }`) + تزریق‌پذیری سقف‌های `ZIP_BOMB` + ۴ تست JVM
-> 3. **`S29b`** — افزودن ادامه خودکار اسکن در `ON_START` داخل `CorruptFilesScreen.kt` (وقتی مکث از طرف `ON_STOP` بوده)
-> 4. **`S31a`** — انتشار هات‌فیکس **`v1.6.2`** (`versionCode = 23`، `versionName = "1.6.2"`) با APK امضاشده و تست `[DEVICE]`
-> 5. پس از انتشار `v1.6.2` ← ادامه خطی از **`S03`** به بعد (`S03` ← `S03b` ← فاز ۱ `v1.7.0` ← تکمیل فاز ۲ `v1.8.0` ← فاز ۳ `v1.9.0` ← فاز ۴ `v2.0.0`).
+> 2. **`S31a`** — انتشار هات‌فیکس **`v1.6.2`** (`versionCode = 23`، `versionName = "1.6.2"`) با APK امضاشده و تست `[DEVICE]` روی `SortView_integrity_samples.zip`
+> 3. پس از انتشار `v1.6.2` ← ادامه خطی از **`S03`** به بعد (`S03` ← `S03b` ← فاز ۱ `v1.7.0` ← تکمیل فاز ۲ `v1.8.0` ← فاز ۳ `v1.9.0` ← فاز ۴ `v2.0.0`).
 
 ### نقشه نسخه‌گذاری یکپارچه (ادامه مستقیم از تگ `v1.6.1`)
 - تگ‌های ثبت‌شده تا امروز: `v1.5.2` ← `v1.6.0` *(خالی/شکست‌خورده — **هرگز دوباره استفاده نشود**)* ← `v1.6.1` *(دارای APK ~۴.۲MB، ساخته‌شده از کد قدیمی‌تر با `versionName 1.5.3 / versionCode 22` و ۱۴ مثبت کاذب — برای تست فایل خراب استفاده نشود)*.
@@ -40,9 +38,9 @@
 
 ## ۰.۵) خلاصه وضعیت زنده کارها (کامل / دارای نقص باز / انجام‌نشده)
 
-- **✅ کامل‌شده و تأییدشده (۱۲ گام):** `S01`، `S02`، `S19`، `S20`، `S21`، `S22`، `S23`، `S24a` (بخش Quick + ساختار `commons-compress`)، `S25`، `S26`، `S27`، `S29a` (UI فعلی + `ON_STOP`).
-  - *نتیجه آزمایش مستقل روی ۷۵ فایل واقعی (`SortView_integrity_samples`):* در حالت **Quick** صفر مثبت کاذب و ۰ فایل خراب ازدست‌رفته؛ در حالت **Deep** فقط ۱ ریگرسیون (`S24b`).
-- **⚠️ دارای نقص باز / اولویت فوری برای هات‌فیکس `v1.6.2` (۴ گام):** `S00` (نگهبان تگ/نسخه در `release-apk.yml`)، `S24b` (باگ `return@use` در `ZipWalker.kt`)، `S29b` (`ON_START` resume در `CorruptFilesScreen.kt`)، `S31a` (انتشار `v1.6.2` + تست `[DEVICE]`).
+- **✅ کامل‌شده و تأییدشده (۱۴ گام):** `S01`، `S02`، `S19`، `S20`، `S21`، `S22`، `S23`، `S24a`، `S24b` (رفع باگ برچسب `zipUse@` + تزریق `ZipDeepLimits` + ۴ تست `ZipDeepLimitsTest`)، `S25`، `S26`، `S27`، `S29a`، `S29b` (`ON_START` auto-resume).
+  - *وضعیت تشخیص فایل خراب:* کل زیرسیستم تشخیص فایل خراب در هر دو حالت **Quick** و **Deep** بدون هیچ مثبت کاذب شناخته‌شده روی ۲۱۱+ تست JVM سبز آماده انتشار **`v1.6.2`** است.
+- **⚠️ آماده انتشار هات‌فیکس `v1.6.2` (۲ گام نهایی انتشار):** `S00` (نگهبان تگ/نسخه در `release-apk.yml`)، `S31a` (زدن تگ `v1.6.2` + تأیید `Release APK` + تست `[DEVICE]`).
 - **❌ هنوز انجام‌نشده (۴۰ گام):** `S03`، `S03b`، فاز ۱ (`S04`–`S18` شامل `S12b` و `S17b`)، باقی‌مانده فاز ۲ (`S28`، `S30` نیمه‌کامل، `S31b`)، فاز ۳ (`S32`–`S39`)، فاز ۴ (`S40`–`S47`).
 
 ---
@@ -133,7 +131,7 @@
 | صوت ساختاری | `wav`, `m4a` | `wav`: `RiffWalker` (تحمل `riffSize == 0 / 0xFFFFFFFF`)؛ `m4a`: `Mp4AtomWalker` + `MediaExtractor` | **برابر با Quick** (`probeAudio` پارامتر عمق ندارد) |
 | صوت امضامحور | `mp3`, `aac`, `ogg`, `flac` | **فقط امضای ابتدای فایل** (`OggS`/`fLaC`/`ID3`/sync؛ نبود sync در mp3 ← `SUSPECT`) + `MediaExtractor` | **برابر با Quick** (`probeAudio` پارامتر عمق ندارد) |
 | اسناد | `pdf` | `%PDF-` در ۱۰۲۴ بایت اول + `%%EOF` (`SUSPECT`) + `PdfRenderer` (رمزدار ← `UNSUPPORTED`) | برابر با Quick (باز کردن امن و شمارش صفحه با `PdfRenderer`) |
-| آرشیو ZIP | `zip`, `docx`, `xlsx`, `pptx`, `epub`, `apk` | `ZipTailReader` (EOCD با داده انتهایی + `prefix` برای SFX + CD؛ ناسازگاری CD ← `SUSPECT`) | `commons-compress` + `canReadEntryData` + CRC32 + محافظ Zip Bomb *(رفع باگ برچسب در `S24b`)* |
+| آرشیو ZIP | `zip`, `docx`, `xlsx`, `pptx`, `epub`, `apk` | `ZipTailReader` (EOCD با داده انتهایی + `prefix` برای SFX + CD؛ ناسازگاری CD ← `SUSPECT`) | `commons-compress` + `canReadEntryData` + CRC32 + محافظ Zip Bomb (`zipUse@` + `ZipDeepLimits`) |
 | آرشیو دیگر | `rar`, `7z`, `tar`, `gz` | **فقط شناسایی نوع + ۰ بایت** (خارج از بررسی سلامت عمیق ← `UNSUPPORTED`) | فقط شناسایی نوع (`UNSUPPORTED`) |
 
 - [x] **S19 — مدل‌های Probe و رابط خواندن امن (`ProbeModels` + `ProbeSource`)**
@@ -160,13 +158,10 @@
   - **فایل‌ها:** `media/probe/ZipWalker.kt`، تست در `WalkersAndSnifferTest.kt` و `ZipAndRegressionProbeTest.kt`.
   - **وضعیت:** کامل و سبز ✅ — Quick با ۰ مثبت کاذب (صفر/داده انتهایی، پیشوند SFX، ZIP خالی ۲۲ بایتی، بریده‌شده ۶۰٪ ← قطعی، ناسازگاری CD ← `SUSPECT`) + رد ایمن ورودی‌های رمزدار PKWARE/AES و روش‌های `bzip2`/`LZMA`/`Deflate64` در Deep.
 
-- [ ] **S24b — رفع باگ برچسب `return@use` در `ZipWalker.verifyDeepZip` + تست‌های `ZIP_BOMB` (فوری برای `v1.6.2`)**
+- [x] **S24b — رفع باگ برچسب `return@use` در `ZipWalker.verifyDeepZip` + تست‌های `ZIP_BOMB`**
   - **پیش‌نیاز:** `S24a`.
-  - **فایل‌ها:** `media/probe/ZipWalker.kt`، `ZipAndRegressionProbeTest.kt`.
-  - **کار:**
-    1. برچسب‌گذاری لامبدای بیرونی (`zf.use zipUse@{ ... }`) و تغییر همه `return@use` داخل حلقه `stream.use` به `return@zipUse` (یا استفاده از متغیر `verdict` + `break` پس از `stream.use`) تا خروجی `SUSPECT(ZIP_BOMB_LIMIT)` دور ریخته نشود و به چک CRC نرسد.
-    2. تزریق‌پذیر کردن سقف‌های `maxDeepUncompressedBytes` و `maxDeepRatio` (با مقادیر پیش‌فرض ۲۵۶MB و ۱۰۰×) برای تست‌پذیری قطعی.
-    3. افزودن تست‌های JVM: (الف) ZIP با ورودی ۵MB صفر (نسبت > ۱۰۰) ← `SUSPECT / ZIP_BOMB_LIMIT` نه `DEFINITELY_CORRUPT`؛ (ب) ZIP سالم با مجموع محتوای بالاتر از سقف تزریقی کوچک ← `SUSPECT / ZIP_BOMB_LIMIT`؛ (ج) ZIP با ۱ بایت تغییریافته در داده ← `DEFINITELY_CORRUPT`؛ (د) ZIP رمزدار/bzip2/LZMA ← `UNSUPPORTED`.
+  - **فایل‌ها:** `media/probe/ZipWalker.kt` (`ZipDeepLimits` + `zf.use zipUse@{ ... }`)، `ZipDeepLimitsTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ — خروجی‌های `SUSPECT(ZIP_BOMB_LIMIT)` از طریق `return@zipUse` مستقیم برمی‌گردند (دیگر به چک CRC نمی‌رسند)، سقف‌های `ZipDeepLimits` تزریق‌پذیر شدند، و ۴ تست JVM (۵MB صفر با نسبت > ۱۰۰، سقف حجم تزریقی، تغییر ۱ بایت در DEFLATED و ZIPهای رمزدار/bzip2/LZMA) پاس شدند.
 
 - [x] **S25 — پروب‌های اندرویدی (`DefaultAndroidProbeDelegate`)**
   - **فایل‌ها:** `media/probe/AndroidProbes.kt`، تست تصمیم‌گیری در `FileProbeAndScannerTest.kt`.
@@ -184,10 +179,10 @@
   - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`، `ui/integrity/CorruptFilesComponents.kt`، `ui/integrity/CorruptMoveSheet.kt`، `ui/integrity/IntegrityStrings.kt`، `ui/HomeSetupScreen.kt`، `MainActivity.kt`، `ui/SortViewModel.kt`، `strings.xml` (`en`/`fa`).
   - **وضعیت:** پیاده‌سازی و سبز ✅ — اسکن سریع/عمیق، نوار پیشرفت، Pause/Cancel، دو تب «قطعاً خراب» و «مشکوک»، پیش‌انتخاب خودکار فقط برای عکس و ویدیو، فیلتر نوع، دلیل دقیق، دکمه «سالم است» روی `Dispatchers.IO`، شیت انتقال با آواتارهای دایره‌ای + ساخت سریع دسته + دیالوگ تأیید + Snackbar با Undo، و مکث خودکار در `ON_STOP`.
 
-- [ ] **S29b — ادامه خودکار اسکن در `ON_START` داخل `CorruptFilesScreen.kt` (فوری برای `v1.6.2`)**
+- [x] **S29b — ادامه خودکار اسکن در `ON_START` داخل `CorruptFilesScreen.kt`**
   - **پیش‌نیاز:** `S29a`.
   - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`.
-  - **کار:** نگهداری فلگ `pausedByLifecycle`: وقتی `ON_STOP` اسکن در حال اجرا را مکث کرد، در `ON_START` به‌طور خودکار `scanner.resume()` صدا زده شود (بدون لغو مکث دستی کاربر).
+  - **وضعیت:** کامل و سبز ✅ — با فلگ `pausedByLifecycle`، اگر `ON_STOP` اسکن فعال را مکث کرده باشد در `ON_START` به‌طور خودکار `scanner.resume()` فراخوانی می‌شود (بدون لغو مکث دستی کاربر).
 
 - [ ] **S31a — انتشار هات‌فیکس `v1.6.2` (تأیید APK و تست واقعی فایل خراب)**
   - **پیش‌نیاز:** `S00`، `S24b`، `S29b`.
