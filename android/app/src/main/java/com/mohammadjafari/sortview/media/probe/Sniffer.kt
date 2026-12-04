@@ -37,7 +37,7 @@ object Sniffer {
     /**
      * Identifies the real container/format from the leading bytes of a file.
      * Returns a canonical lowercase format tag ("jpeg", "png", "webp", "gif",
-     * "bmp", "wav", "avi", "mp4", "heic", "mkv", "pdf", "zip", "mp3", "ogg",
+     * "bmp", "wav", "avi", "mp4", "heic", "mkv", "pdf", "zip", "ole", "mp3", "ogg",
      * "flac", "rar", "7z", "gz", "text_error") or null if unrecognized.
      */
     fun detectFormat(head: ByteArray): String? {
@@ -73,6 +73,11 @@ object Sniffer {
         if (head.size >= 4 && b(head, 0) == 0x50 && b(head, 1) == 0x4B &&
             ((b(head, 2) == 0x03 && b(head, 3) == 0x04) || (b(head, 2) == 0x05 && b(head, 3) == 0x06))
         ) return "zip"
+        // OLE2 Compound Binary (encrypted OOXML .docx/.xlsx/.pptx & legacy .doc/.xls/.ppt).
+        if (head.size >= 8 &&
+            b(head, 0) == 0xD0 && b(head, 1) == 0xCF && b(head, 2) == 0x11 && b(head, 3) == 0xE0 &&
+            b(head, 4) == 0xA1 && b(head, 5) == 0xB1 && b(head, 6) == 0x1A && b(head, 7) == 0xE1
+        ) return "ole"
         if (head.size >= 4 && ascii(head, 0, 4) == "OggS") return "ogg"
         if (head.size >= 4 && ascii(head, 0, 4) == "fLaC") return "flac"
         if (head.size >= 3 && ascii(head, 0, 3) == "ID3") return "mp3"
@@ -125,6 +130,17 @@ object Sniffer {
         // Never applied to text/vector formats like .svg or unsupported extensions (R7).
         if (detected == "text_error" && isKnownStructured) {
             return ProbeResult(kind, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.HTML_OR_TEXT_IN_BINARY)
+        }
+
+        // 3b. Encrypted OOXML (.docx/.xlsx/.pptx) & legacy OLE2 containers use OLE2 magic
+        // instead of ZIP headers; never classify them as corrupt ZIPs (rule R7).
+        if (detected == "ole" && ext in ZIP_BASED_EXTS) {
+            return ProbeResult(
+                kind = kind,
+                status = IntegrityStatus.UNSUPPORTED,
+                reason = ProbeReason.UNSUPPORTED_FORMAT,
+                detectedFormat = "ole",
+            )
         }
 
         // 4. Valid DIFFERENT binary format -> WRONG_EXTENSION (healthy, never corrupt!).
