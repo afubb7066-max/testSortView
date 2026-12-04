@@ -36,7 +36,9 @@ class SortLogicTest {
         assertEquals(PreviewKind.IMAGE, resolvePreviewKind(false, "jpg", MediaGroup.IMAGE))
         assertEquals(PreviewKind.IMAGE, resolvePreviewKind(false, "GIF", MediaGroup.OTHER))
         assertEquals(PreviewKind.PDF, resolvePreviewKind(false, "PDF", MediaGroup.DOC))
-        assertEquals(PreviewKind.TEXT, resolvePreviewKind(false, "kt", MediaGroup.CODE))
+        assertEquals(PreviewKind.TEXT, resolvePreviewKind(false, "py", MediaGroup.CODE))
+        assertEquals(PreviewKind.TEXT, resolvePreviewKind(false, "txt", MediaGroup.DOC))
+        assertEquals(PreviewKind.TEXT, resolvePreviewKind(false, "srt", MediaGroup.SUB))
         assertEquals(PreviewKind.STATIC, resolvePreviewKind(false, "zip", MediaGroup.ARCHIVE))
     }
 
