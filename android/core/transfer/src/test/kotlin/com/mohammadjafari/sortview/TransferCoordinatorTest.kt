@@ -6,6 +6,7 @@ import com.mohammadjafari.sortview.fs.TransferProgress
 import java.io.File
 import java.util.Collections
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -31,7 +32,9 @@ class TransferCoordinatorTest {
 
     @Test
     fun completedMovesEnterBacklogUntilDrainedAndAcknowledgePreventsDuplicates() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        // Dispatchers.Unconfined guarantees the coordinator's init collectors subscribe
+        // synchronously before the first enqueue (TransferEngine workers still run on IO).
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val coordinator = TransferCoordinator(TransferMessages(), scope)
             assertTrue(coordinator.isIdle())
@@ -65,7 +68,7 @@ class TransferCoordinatorTest {
 
     @Test
     fun acknowledgeAfterCompletionRemovesPairAlreadyInBacklog() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val coordinator = TransferCoordinator(TransferMessages(), scope)
             val srcDir = tmp.newFolder("src_post")
@@ -91,14 +94,14 @@ class TransferCoordinatorTest {
 
     @Test
     fun progressMirrorsQueueStateAndReturnsToIdle() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val coordinator = TransferCoordinator(TransferMessages(), scope)
             assertEquals(TransferProgress(), coordinator.progress.value)
             assertTrue(coordinator.progress.value.idle)
 
             val snapshots = Collections.synchronizedList(mutableListOf<TransferProgress>())
-            val collector = scope.launch {
+            val collector = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 coordinator.progress.collect { snapshots.add(it) }
             }
 
@@ -121,7 +124,7 @@ class TransferCoordinatorTest {
             assertEquals(0, coordinator.progress.value.queued)
             assertEquals(0, coordinator.progress.value.active)
             assertTrue(files.all { File(dstDir, it.name).exists() })
-            // At least one non-idle or batch-tracked snapshot was observed.
+            // Synchronous unconfined mirroring guarantees non-idle snapshots are recorded.
             assertTrue(
                 "Expected progress snapshots to record active/queued work: $snapshots",
                 snapshots.any { !it.idle || it.batchTotal > 0 },
@@ -137,7 +140,7 @@ class TransferCoordinatorTest {
 
     @Test
     fun cancelFromServiceBuffersDroppedCountAndBumpsDroppedVersion() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         try {
             val coordinator = TransferCoordinator(TransferMessages(), scope)
             assertEquals(0, coordinator.droppedVersion.value)
@@ -150,12 +153,15 @@ class TransferCoordinatorTest {
 
             val srcDir = tmp.newFolder("src_cancel")
             val dstDir = tmp.newFolder("dst_cancel")
-            // Enqueue enough files that cancelFromService catches pending items in the queue.
-            val count = 40
-            val files = (1..count).map { i ->
-                File(srcDir, "c$i.bin").apply { writeBytes(ByteArray(32_768) { (i and 0xFF).toByte() }) }
+            // Enqueue a tight burst of 300 files so cancelFromService deterministically
+            // catches pending entries in the channel before the 2 IO workers drain them.
+            val files = (1..300).map { i ->
+                File(srcDir, "c$i.bin").apply { writeText("p$i") }
             }
-            files.forEach { coordinator.engine.enqueue(it.absolutePath, dstDir.absolutePath) }
+            val dstPath = dstDir.absolutePath
+            for (f in files) {
+                coordinator.engine.enqueue(f.absolutePath, dstPath)
+            }
 
             val dropped = coordinator.cancelFromService()
             assertTrue("Expected cancelFromService to drop queued items, got $dropped", dropped > 0)
