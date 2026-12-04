@@ -65,7 +65,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Reels-style feed sorting surface, decomposed into focused modules under
- * `ui/feed/*` plus pure-JVM presentation helpers in `core.model.FeedLogic`.
+ * `ui/feed/` plus pure-JVM presentation helpers in `core.model.FeedLogic`.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
