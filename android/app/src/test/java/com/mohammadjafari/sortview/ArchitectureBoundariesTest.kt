@@ -259,14 +259,12 @@ class ArchitectureBoundariesTest {
                     }
                 }
             }
-        assertTrue(
-            "Expected ui/feed/ composables to be covered by Rule #12",
-            scannedRelPaths.any { it.startsWith("feed/") },
-        )
-        assertTrue(
-            "Expected ui/picker/ composables to be covered by Rule #12",
-            scannedRelPaths.any { it.startsWith("picker/") },
-        )
+        for (subpkg in listOf("feed/", "picker/", "sort/", "preview/", "setup/")) {
+            assertTrue(
+                "Expected ui/$subpkg composables to be covered by Rule #12",
+                scannedRelPaths.any { it.startsWith(subpkg) },
+            )
+        }
         assertTrue(
             "UI screen(s) directly referencing concrete store/engine types:\n${violations.joinToString("\n")}",
             violations.isEmpty(),

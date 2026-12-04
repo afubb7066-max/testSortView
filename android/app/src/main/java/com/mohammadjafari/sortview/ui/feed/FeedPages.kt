@@ -53,7 +53,7 @@ import com.mohammadjafari.sortview.media.ANIM_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.TEXT_PREVIEW_EXTS
 import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.TypeCard
+import com.mohammadjafari.sortview.ui.sort.TypeCard
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
