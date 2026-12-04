@@ -65,7 +65,7 @@
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.
   - **کار:** باز کردن PR برای `p0-2-file-size-guard`، مستثنی کردن `*/build/*` و `*/.gradle/*` در `find` و حذف `\r` از `lines` (اصلاح ریز)، سبز شدن CI و مرج در `main`.
 
-- [ ] **S02 — مرج ذخیره‌ساز اتمی (`P0.3`)**
+- [x] **S02 — مرج ذخیره‌ساز اتمی (`P0.3`)**
   - **پیش‌نیاز:** `S01` (شاخه `p0-3-atomic-json-store` در `404d78a` آماده است).
   - **فایل‌ها:** `data/store/AtomicJsonStore.kt`، `AtomicJsonStoreTest.kt`.
   - **کار:** باز کردن PR برای `p0-3-atomic-json-store`، تأیید سبز شدن CI (شامل ۱۰ تست جدید و نگهبان حجم فایل) و مرج در `main`.
@@ -183,47 +183,47 @@
 | آرشیو ZIP | `zip`, `docx`, `xlsx`, `pptx`, `epub`, `apk` | `ZipTailReader` (EOCD + Central Directory) | CRC و بررسی داخلی با محافظ Zip Bomb |
 | آرشیو دیگر | `rar`, `7z`, `tar`, `gz` | **فقط شناسایی نوع + ۰ بایت** (خارج از بررسی سلامت عمیق) | فقط شناسایی نوع |
 
-- [ ] **S19 — مدل‌های Probe و رابط خواندن امن (`ProbeModels` + `ProbeSource`)**
+- [x] **S19 — مدل‌های Probe و رابط خواندن امن (`ProbeModels` + `ProbeSource`)**
   - **پیش‌نیاز:** `S02`.
   - **فایل‌ها:** `media/probe/ProbeModels.kt`، `media/probe/ProbeSource.kt`، `ProbeSourceTest.kt`.
   - **کار:** تعریف `IntegrityStatus` (`OK`, `DEFINITELY_CORRUPT`, `SUSPECT`, `WRONG_EXTENSION`, `UNSUPPORTED`), `ProbeDepth` (`QUICK`, `DEEP`), `ProbeResult(kind, width?, height?, durationMs?, integrity, reasonKey, probeVersion)` و رابط `ProbeSource(length, readAt(offset, buf, len))` با پیاده‌سازی `FileProbeSource` و `ByteArrayProbeSource` (برای تست سریع JVM و آمادگی SAF). *(حجم و تاریخ در `FileMeta`/`ScanCache` می‌مانند، نه داخل `ProbeResult`.)*
 
-- [ ] **S20 — کش واحد Probe (`ProbeCache`)**
+- [x] **S20 — کش واحد Probe (`ProbeCache`)**
   - **پیش‌نیاز:** `S19`.
   - **فایل‌ها:** `media/probe/ProbeCache.kt`، `ProbeCacheTest.kt`.
   - **کار:** کش دیسکی در `cacheDir/probe/` با کلید `volumeId|canonicalPath|size|mtime|probeVersion|depth`، انقضا/حذف LRU، و اعتبارسنجی مجدد `size/mtime` پیش از ذخیره (تغییر فایل حین اسکن کش را آلوده نکند).
 
-- [ ] **S21 — تشخیص امضا و پسوند اشتباه (`Sniffer`)**
+- [x] **S21 — تشخیص امضا و پسوند اشتباه (`Sniffer`)**
   - **پیش‌نیاز:** `S19`.
   - **فایل‌ها:** `media/probe/Sniffer.kt`، `SnifferTest.kt`.
   - **کار:** تشخیص Magic Bytes، HTML/JSON/متن درون پسوند باینری، قوانین ۰ بایت و ۴KB تمام‌صفر (طبق R7: فقط برای فرمت شناخته‌شده = `DEFINITELY_CORRUPT`)، و تشخیص `WRONG_EXTENSION` (مثلاً PNG با `.jpg` ← سالم).
 
-- [ ] **S22 — Walkerهای تصویر (`JpegWalker` + `PngWalker`)**
+- [x] **S22 — Walkerهای تصویر (`JpegWalker` + `PngWalker`)**
   - **پیش‌نیاز:** `S19`.
   - **فایل‌ها:** `media/probe/JpegWalker.kt`، `media/probe/PngWalker.kt`، `ImageWalkersTest.kt`.
   - **کار:** `JpegWalker` با پشتیبانی کامل از **Motion Photo / MPF** (داده بعد از `FF D9` سالم است)؛ `PngWalker` با بررسی امضا، چانک‌ها و `IEND` در Quick + بررسی CRC چانک‌ها در Deep (`SUSPECT`).
 
-- [ ] **S23 — Walkerهای کانتینر (`RiffWalker` + `Mp4AtomWalker`)**
+- [x] **S23 — Walkerهای کانتینر (`RiffWalker` + `Mp4AtomWalker`)**
   - **پیش‌نیاز:** `S19`.
   - **فایل‌ها:** `media/probe/RiffWalker.kt`، `media/probe/Mp4AtomWalker.kt`، `ContainerWalkersTest.kt`.
   - **کار:** `RiffWalker` برای WebP و WAV؛ `Mp4AtomWalker` با پشتیبانی اتم‌های ۳۲ و ۶۴ بیتی (`size==1` و `size==0`)، تست `moov` در ابتدا و انتها، فایل بریده‌شده، و MP4 Fragmented سالم.
 
-- [ ] **S24 — بررسی‌کننده ZIP و محافظ Zip Bomb (`ZipTailReader` + `ZipDeepVerifier`)**
+- [x] **S24 — بررسی‌کننده ZIP و محافظ Zip Bomb (`ZipTailReader` + `ZipDeepVerifier`)**
   - **پیش‌نیاز:** `S19`.
   - **فایل‌ها:** `media/probe/ZipTailReader.kt`، `ZipTailReaderTest.kt`.
   - **کار:** بررسی EOCD و Central Directory در Quick؛ بررسی CRC ورودی‌ها در Deep همراه با سقف‌های امنیتی (حداکثر حجم بازشده، تعداد ورودی، نسبت فشرده‌سازی و timeout).
 
-- [ ] **S25 — پروب‌های اندرویدی (`ImageProbe`, `VideoProbe`, `AudioProbe`, `PdfProbe`)**
+- [x] **S25 — پروب‌های اندرویدی (`ImageProbe`, `VideoProbe`, `AudioProbe`, `PdfProbe`)**
   - **پیش‌نیاز:** `S21`–`S24`.
   - **فایل‌ها:** `media/probe/ImageProbe.kt`، `VideoProbe.kt`، `AudioProbe.kt`، `PdfProbe.kt` + تست JVM برای قوانین تصمیم‌گیری.
   - **کار:** پیاده‌سازی پروب هر دسته با رعایت کامل R7 (شکست دیکدر به‌تنهایی `SUSPECT` نه `DEFINITELY_CORRUPT`؛ PDF رمزدار و HEIC بدون دیکدر ← `UNSUPPORTED`).
 
-- [ ] **S26 — هماهنگ‌کننده یکپارچه (`FileProbe` + `FileIntegrityChecker`)**
+- [x] **S26 — هماهنگ‌کننده یکپارچه (`FileProbe` + `FileIntegrityChecker`)**
   - **پیش‌نیاز:** `S20`، `S25`.
   - **فایل‌ها:** `media/probe/FileProbe.kt`، `FileIntegrityCheckerTest.kt`.
   - **کار:** اتصال `Sniffer` + Walkerها + پروب‌ها + `ProbeCache` + بررسی مجدد `size/mtime` پس از Probe؛ تست جامع کل جدول فرمت‌ها (شامل تمام نمونه‌های پیوست الف‑۲).
 
-- [ ] **S27 — لیست نادیده و هسته اسکنر (`IntegrityIgnoreStore` + `IntegrityScanner`)**
+- [x] **S27 — لیست نادیده و هسته اسکنر (`IntegrityIgnoreStore` + `IntegrityScanner`)**
   - **پیش‌نیاز:** `S02`، `S26`.
   - **فایل‌ها:** `data/integrity/IntegrityIgnoreStore.kt`، `media/probe/IntegrityScanner.kt`، `IntegrityScannerTest.kt`.
   - **کار:** `IntegrityIgnoreStore` روی `AtomicJsonStore` (`path|size|mtime`)؛ `IntegrityScanner` با `Semaphore(2)`، پیشرفت زنده، لغو فوری، اسکن افزایشی (فقط فایل‌های تغییرکرده/جدید)، و به تعویق انداختن فایل‌های در حال دانلود (`.part/.crdownload/.tmp/.download/.partial` یا تغییر `< ۲ دقیقه`).
@@ -235,7 +235,7 @@
     - مکث/ادامه خودکار در `ON_STOP`، باتری `< ۱۵٪` (بدون شارژ) و گرمای دستگاه (`ThermalStatus >= MODERATE`).
     - **Quick Scan خودکار:** پس از پایان اسکن معمولی پوشه، یک Quick Scan سبک مستقل در پس‌زمینه آغاز می‌شود (فید منتظرش نمی‌ماند)، از `ProbeCache` استفاده می‌کند، نتایج تدریجی منتشر می‌شوند، و کلید روشن/خاموش در تنظیمات دارد (Deep فقط دستی است).
 
-- [ ] **S29 — رابط نتایج فایل‌های خراب (گام ۱: شروع اسکن، پیشرفت و لیست نتایج)**
+- [x] **S29 — رابط نتایج فایل‌های خراب (گام ۱: شروع اسکن، پیشرفت و لیست نتایج)**
   - **پیش‌نیاز:** `S28`.
   - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`، `ui/integrity/CorruptResultRow.kt`، `strings.xml` (`en`/`fa`).
   - **کار:** انتخاب «سریع (پیشنهادی) / عمیق»، نوار پیشرفت و دکمه لغو، دو تب «قطعاً خراب (N)» (پیش‌فرض تیک‌خورده) و «مشکوک (M)» (پیش‌فرض بدون تیک)، فیلتر بر اساس نوع (عکس/ویدیو/صوت/سند/آرشیو)، دلیل دقیق زیر هر فایل و دکمه «سالم است، نادیده بگیر».

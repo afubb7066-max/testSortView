@@ -1,0 +1,269 @@
+package com.mohammadjafari.sortview.ui.integrity
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.media.probe.IntegrityFinding
+import com.mohammadjafari.sortview.media.probe.IntegrityScanState
+import com.mohammadjafari.sortview.media.probe.ProbeDepth
+
+/** Reusable UI subcomponents for [CorruptFilesScreen]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ScanControlHeader(
+    selectedDepth: ProbeDepth,
+    scanState: IntegrityScanState,
+    hasFiles: Boolean,
+    onStart: (ProbeDepth) -> Unit,
+    onTogglePause: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = selectedDepth == ProbeDepth.QUICK,
+                    onClick = { if (hasFiles) onStart(ProbeDepth.QUICK) },
+                    label = { Text(stringResource(R.string.corrupt_mode_quick)) },
+                )
+                FilterChip(
+                    selected = selectedDepth == ProbeDepth.DEEP,
+                    onClick = { if (hasFiles) onStart(ProbeDepth.DEEP) },
+                    label = { Text(stringResource(R.string.corrupt_mode_deep)) },
+                )
+                Spacer(Modifier.weight(1f))
+                if (scanState.running) {
+                    OutlinedButton(onClick = onTogglePause) {
+                        Text(
+                            if (scanState.paused) {
+                                stringResource(R.string.corrupt_resume)
+                            } else {
+                                stringResource(R.string.corrupt_pause)
+                            },
+                        )
+                    }
+                } else if (hasFiles) {
+                    OutlinedButton(onClick = { onStart(selectedDepth) }) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.corrupt_start_scan))
+                    }
+                }
+            }
+
+            if (scanState.running || scanState.done) {
+                val frac = if (scanState.total > 0) {
+                    (scanState.scanned.toFloat() / scanState.total.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    1f
+                }
+                if (scanState.running) {
+                    LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                }
+                Text(
+                    text = stringResource(
+                        R.string.corrupt_progress_summary,
+                        scanState.scanned,
+                        scanState.total,
+                        scanState.definitelyCorrupt.size,
+                        scanState.suspect.size,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ScanInfoBanner(wrongExtCount: Int, deferredCount: Int) {
+    if (wrongExtCount <= 0 && deferredCount <= 0) return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            Icons.Filled.Info,
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val parts = mutableListOf<String>()
+        if (wrongExtCount > 0) {
+            parts.add(stringResource(R.string.corrupt_wrong_ext_note, wrongExtCount))
+        }
+        if (deferredCount > 0) {
+            parts.add(stringResource(R.string.corrupt_deferred_note, deferredCount))
+        }
+        val notes = parts.joinToString(" • ")
+        Text(
+            text = notes,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TypeFilterBar(
+    current: IntegrityTypeFilter,
+    onSelect: (IntegrityTypeFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val options = listOf(
+            IntegrityTypeFilter.ALL to R.string.corrupt_filter_all,
+            IntegrityTypeFilter.IMAGE to R.string.corrupt_filter_image,
+            IntegrityTypeFilter.VIDEO to R.string.corrupt_filter_video,
+            IntegrityTypeFilter.AUDIO to R.string.corrupt_filter_audio,
+            IntegrityTypeFilter.DOC_ARCHIVE to R.string.corrupt_filter_doc,
+        )
+        for ((filter, labelRes) in options) {
+            FilterChip(
+                selected = current == filter,
+                onClick = { onSelect(filter) },
+                label = { Text(stringResource(labelRes)) },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun FindingRow(
+    finding: IntegrityFinding,
+    checked: Boolean,
+    onToggle: () -> Unit,
+    onIgnore: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onToggle() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = { onToggle() })
+        Spacer(Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(finding.result.kind.topColor)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = finding.result.kind.cardLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = finding.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Warning,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text = "${stringResource(probeReasonStringRes(finding.result.reason))} • ${formatByteSize(finding.sizeBytes)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        TextButton(onClick = onIgnore) {
+            Text(stringResource(R.string.corrupt_ignore_btn))
+        }
+    }
+}
+
+@Composable
+internal fun EmptyCenterNote(message: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

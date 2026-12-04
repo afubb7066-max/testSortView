@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,28 +63,8 @@ import java.io.File
 import kotlinx.coroutines.delay
 
 /**
- * HomeSetupScreen (v1.2.0) — the clean MANAGEMENT home the phone flow was
- * missing. The v1.1.0 build opened on the cluttered desktop grid (four
- * header rows + file tiles) and buried the feed behind it; this screen is
- * what the user actually wants first on a phone:
- *
- *  1. the source-folder card (pick / change, subfolder toggle lives in the
- *     picker) and ONE big "start sorting (Reels)" button;
- *  2. category management — add / edit / remove / reorder, with the
- *     desktop-parity Browse button — no detour through a file grid;
- *  3. feed settings — the quick-dock pins and the swipe left/right targets
- *     (swipe stays OFF by default; it is configured here or in the feed's
- *     own settings dialog);
- *  4. display — Name/Type sort, thumb slider, the six desktop themes, and
- *     the v1.2.0 in-app language switch (fa / en / system) that lives in
- *     android_prefs.json, never in the desktop-owned config.json;
- *  5. tools (sets save/load/export/import, thumbnail cache, about) via the
- *     same ToolsMenu the grid uses;
- *  6. the multi-select GRID stays reachable as a sub-option — batch moves
- *     are a power feature, not the home screen.
- *
- * Right after a folder is confirmed, RootApp opens the Reels feed
- * automatically (folderSelectionEvent); this screen is what back returns to.
+ * Phone-first management home screen: source folder, Reels feed launch,
+ * corrupt-file scan entry, category CRUD, feed settings, display & tools.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -91,6 +72,7 @@ fun HomeSetupScreen(
     vm: SortViewModel,
     onOpenFeed: () -> Unit,
     onOpenGrid: () -> Unit,
+    onOpenCorrupt: () -> Unit = {},
 ) {
     val st by vm.state.collectAsState()
     val prefs by vm.feedPrefs.collectAsState()
@@ -261,6 +243,14 @@ fun HomeSetupScreen(
             ),
         ) {
             Text(stringResource(R.string.setup_start_feed), style = MaterialTheme.typography.titleMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onOpenCorrupt,
+            enabled = folderReady && st.files.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.setup_find_corrupt))
         }
 
         // --- 2. category management ---
