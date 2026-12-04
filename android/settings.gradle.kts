@@ -15,4 +15,10 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SortView"
-include(":app")
+include(
+    ":app",
+    ":core:model",
+    ":core:probe",
+    ":core:scan",
+    ":data:store",
+)

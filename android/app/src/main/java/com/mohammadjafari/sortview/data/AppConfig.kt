@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.data
 
 import android.content.Context
+import com.mohammadjafari.sortview.core.model.normalizeCategories as coreNormalizeCategories
 import com.mohammadjafari.sortview.fs.Paths
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -16,31 +17,13 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * One category — the exact desktop JSON shape {"name": str, "path": str}
- * (compatibility contract #2). Round-trips with desktop config.json and
- * category sets (category_sets) untouched.
+ * Compatibility forwarders inside `data` pointing downward to `:core:model`
+ * (`data -> core:model`) so existing callers in `:app` keep compiling cleanly.
  */
-data class Category(val name: String, val path: String)
+typealias Category = com.mohammadjafari.sortview.core.model.Category
 
-/**
- * Port of normalize_categories (main.py L1314): empty names become
- * "Untitled", entries with an empty path are dropped, duplicates collapse
- * by the (name.lower(), path) key. Order is preserved.
- */
-fun normalizeCategories(categories: List<Category>): List<Category> {
-    val cleaned = mutableListOf<Category>()
-    val seen = HashSet<Pair<String, String>>()
-    for (item in categories) {
-        val name = item.name.trim().ifEmpty { "Untitled" }
-        val path = item.path.trim()
-        if (path.isEmpty()) continue
-        val key = name.lowercase() to path
-        if (key in seen) continue
-        seen.add(key)
-        cleaned.add(Category(name, path))
-    }
-    return cleaned
-}
+fun normalizeCategories(categories: List<Category>): List<Category> =
+    coreNormalizeCategories(categories)
 
 /**
  * Parsed view of config.json — the same schema the desktop writes

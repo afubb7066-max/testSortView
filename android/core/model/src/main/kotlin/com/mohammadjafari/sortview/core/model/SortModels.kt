@@ -1,6 +1,5 @@
 package com.mohammadjafari.sortview.core.model
 
-import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.MediaGroup
 
