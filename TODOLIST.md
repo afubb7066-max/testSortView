@@ -6,16 +6,55 @@
 
 ---
 
-## ۰) مشخصات فنی واقعی مخزن (استخراج‌شده از سورس)
+## ۰) مشخصات فنی واقعی مخزن (به‌روزشده با آخرین وضعیت `main`)
 
-- **شاخه `main` (مبنا):** کامیت `017b490` — نسخه **`v1.5.3`** (`versionCode = 22`)، کل ۱۷۶ تست JVM سبز ✅
+- **شاخه `main` (مبنا):** کامیت `0e5f697` (مرج PR #1 تا PR #10) — در `build.gradle.kts` نسخه **`1.6.2`** (`versionCode = 23`)، `PROBE_VERSION = 2`، کل ۲۰۷ تست JVM سبز ✅
+- **وضعیت رلیزهای گیت‌هاب:**
+  - `v1.6.1` (`c0cec63`): APK امضاشده (~۴.۲ مگابایت) دارد، ولی از کد قدیمی‌تر ساخته شده (`versionName = 1.5.3 / versionCode = 22`) و ۱۴ مثبت کاذب قبلی را دارد — **برای تست قابلیت فایل خراب استفاده نشود**.
+  - `v1.6.0`: بدون APK (ساختش پیش از PR #9 شکست خورده بود — بهتر است پاک شود).
+  - `v1.6.2` (`0e5f697`): هنوز تگ/رلیز ندارد؛ پس از رفع باگ `ZipWalker.kt` و `ON_START` باید مستقیماً با **`v1.6.3`** (`versionCode = 24`) منتشر شود.
 - **زنجیره ابزار:** AGP `8.7.3` | Kotlin `2.0.21` | Gradle `8.10.2` | JDK `17`
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` (مسیر اصلی برای داخلی، کارت SD و USB OTG از طریق `StorageVolumes.kt`) + پشتیبان SAF (`OpenDocumentTree` ← تبدیل به مسیر واقعی در `TreeUriResolver.kt`).
-- **معماری فعلی:** `SortViewModel.kt` (۶۳۰ خط، Facade) + ۵ کنترلر در `ui/controller/` (`AppSettings`, `CategoryController`, `FeedController`, `ScanController`, `UndoController`, `Ports`).
-- **شاخه‌های آماده PR/مرج (هنوز در `main` نیستند):**
-  - `p0-2-file-size-guard` (`5f5c0d5`) ← گام **`S01`**
-  - `p0-3-atomic-json-store` (`404d78a`) ← گام **`S02`**
+- **معماری فعلی:** `SortViewModel.kt` (۶۲۹ خط، Facade) + ۵ کنترلر در `ui/controller/` (`AppSettings`, `CategoryController`, `FeedController`, `ScanController`, `UndoController`, `Ports`) + زیرسیستم `media/probe/` (۱۰ فایل) + `data/integrity/` (۱ فایل) + `ui/integrity/` (۴ فایل).
+
+---
+
+## ۰.۵) خلاصه وضعیت زنده کارها (کامل / دارای مشکل باز / انجام‌نشده)
+
+### ✅ کارهای کامل‌شده و تأییدشده (۱۰ گام)
+- **فاز ۰:** `S01` (نگهبان حجم فایل و baseline در CI)، `S02` (`AtomicJsonStore` + ۱۰ تست).
+- **فاز ۲ (هسته Probe و اسکنر — تأییدشده روی ۷۵ نمونه واقعی در حالت Quick بدون مثبت کاذب):**
+  - `S19` (`ProbeModels.kt` با `PROBE_VERSION = 2` + `ProbeSource.kt`)
+  - `S20` (`ProbeCache.kt` روی `AtomicJsonStore`)
+  - `S21` (`Sniffer.kt` — شامل اصلاح `v1.6.2`: استثنای `svg` از قاعده HTML-در-باینری و جست‌وجوی `%PDF-` در ۱۰۲۴ بایت اول)
+  - `S22` (`ImageWalkers.kt`: `JpegWalker` با پشتیبانی Motion Photo + `PngWalker` با Deep CRC)
+  - `S23` (`ContainerWalkers.kt`: `RiffWalker` با WAV pipe/`size=0` + `Mp4AtomWalker` با تریلر انتهایی/سامسونگ `SEFH…SEFT` + `PdfStructureWalker` با جست‌وجوی `%PDF-` در ۱۰۲۴ بایت اول)
+  - `S25` (`AndroidProbes.kt` با `PlatformProbeDelegate` و رعایت قانون R7)
+  - `S26` (`FileProbe.kt` هماهنگ‌کننده یکپارچه + تست‌های JVM در `WalkersAndSnifferTest` / `FileProbeAndScannerTest` / `ZipAndRegressionProbeTest`)
+  - `S27` (`IntegrityIgnoreStore.kt` + `IntegrityScanner.kt` با `Semaphore(2)` و تعویق `.part`/فایل‌های `< ۲ دقیقه`)
+
+### ⚠️ کارهای پیاده‌سازی‌شده ولی هنوز دارای باگ یا نقص باز (اولویت اصلاح برای `v1.6.3`)
+1. **`S24` — `ZipWalker.kt` (باگ ریگرسیون در حالت Deep):**
+   - حالت **Quick** کاملاً سالم است (۰ مثبت کاذب روی ZIP با صفر/داده انتهایی، پیشوند SFX، ZIP خالی ۲۲ بایتی و بریده‌شده ۶۰٪).
+   - **باگ باز در `verifyDeepZip`:** داخل `stream.use { input -> ... }` عبارت `return@use ProbeResult(SUSPECT, ZIP_BOMB_LIMIT)` فقط از `stream.use` داخلی خارج می‌شود نه از `zf.use` بیرونی؛ نتیجه دور ریخته می‌شود، جریان نیمه‌خوانده به چک CRC می‌رسد و فایل سالم (مثل `zip_highratio.zip` یا ZIP سالم ۳۰۰MB) به‌اشتباه **`DEFINITELY_CORRUPT`** می‌شود.
+   - **کار لازم برای بسته شدن:** برچسب‌گذاری `zf.use zipUse@{ ... }` (یا متغیر `verdict`)، تزریق‌پذیر کردن `MAX_DEEP_UNCOMPRESSED_BYTES` و `MAX_DEEP_RATIO` برای تست، و افزودن تست‌های JVM (ZIP ۵MB صفر ← `SUSPECT`، سقف حجم تزریقی ← `SUSPECT`، تغییر ۱ بایت داده ← `DEFINITELY_CORRUPT`، رمزدار/bzip2/LZMA ← `UNSUPPORTED`).
+2. **`S29` — `CorruptFilesScreen.kt` (نقص چرخه عمر `ON_STOP` / `ON_START`):**
+   - رابط اسکن سریع/عمیق، نوار پیشرفت، دو تب «قطعاً خراب» و «مشکوک»، فیلتر نوع، دکمه «سالم است» و پیش‌انتخاب محدود به عکس/ویدیو پیاده‌سازی شده‌اند.
+   - **نقص باز:** در `ON_STOP` اسکن خودکار `scanner.pause()` می‌شود، اما در `ON_START` اگر مکث ناشی از چرخه عمر بوده باشد `scanner.resume()` فراخوانی نمی‌شود.
+3. **`S30` — انتقال و نقاط ورود فایل‌های خراب (نیمه‌کامل):**
+   - **انجام‌شده:** `CorruptMoveSheet.kt` (شیت آواتارهای دایره‌ای + ساخت سریع دسته «فایل‌های خراب» + دیالوگ تأیید + Snackbar با Undo)، متد `SortViewModel.movePathsToCategory` (روی `UndoController.doEnqueue`) و دکمه ورود در `HomeSetupScreen.kt` / `MainActivity.kt`.
+   - **باقی‌مانده:** اتصال به ژورنال Undo مقاوم در برابر Crash (`S15`)، نقطه ورود از `FeedToolsSheet` (`S10`) و نمای گرید، کارت خطای سریع در `FeedScreen`، و نشانگر نتایج Quick Scan خودکار (`S28`).
+4. **رلیز و تست دستگاه واقعی (`[DEVICE]`):**
+   - هنوز APK اصلاح‌شده منتشر نشده (باید پس از رفع موارد ۱ و ۲ با **`v1.6.3` / `versionCode = 24`** تگ و `Release APK` ساخته شود و `v1.6.0` خالی پاک شود).
+   - بخش دکودرهای اندروید (`BitmapFactory` / `ImageDecoder` / `MediaExtractor` / `PdfRenderer`) و UI هنوز روی گوشی واقعی تست نشده‌اند.
+
+### ❌ کارهای هنوز انجام‌نشده (۳۴ گام کامل + بخش باقی‌مانده `S30`)
+- **فاز ۰ (۱ گام):** `S03` (قوانین Android Auto Backup).
+- **فاز ۱ — `v1.6.0` (۱۵ گام، هیچ‌کدام شروع نشده):** `S04` تا `S18` (ماژولارسازی `FeedScreen`/`SortScreen`، نشست پوشه + Resume، «مرور شد» + `FeedToolsSheet`، ژورنال Undo مقاوم در برابر Crash، انتخاب بازه‌ای در فید و گرید + ارسال گروهی و بررسی فضا).
+- **فاز ۲ — باقی‌مانده (۲ گام + بخش باقی‌مانده `S30`):** `S28` (مکث روی باتری `< ۱۵٪` و گرما + Quick Scan خودکار پس‌زمینه)، باقی‌مانده `S30`، و `S31` (انتشار نهایی فاز ۲ + چک `[DEVICE]`).
+- **فاز ۳ — `v1.8.0` (۸ گام، شروع نشده):** `S32` تا `S39` (مرتب‌سازی ۷ حالته + `FileMeta`، استخراج و زیرپوشه خودکار تاریخ، فیلتر کیفیت/حجم/تاریخ).
+- **فاز ۴ — `v1.9.0` (۸ گام، شروع نشده):** `S40` تا `S47` (تکمیل ماژولارسازی `FeedScreen`/`StoragePickerScreen`/`SortScreen`/`PreviewDialog`، تنظیمات یکپارچه، دسترس‌پذیری و بنچمارک).
 
 ---
 
@@ -185,70 +224,73 @@
 
 - [x] **S19 — مدل‌های Probe و رابط خواندن امن (`ProbeModels` + `ProbeSource`)**
   - **پیش‌نیاز:** `S02`.
-  - **فایل‌ها:** `media/probe/ProbeModels.kt`، `media/probe/ProbeSource.kt`، `ProbeSourceTest.kt`.
-  - **کار:** تعریف `IntegrityStatus` (`OK`, `DEFINITELY_CORRUPT`, `SUSPECT`, `WRONG_EXTENSION`, `UNSUPPORTED`), `ProbeDepth` (`QUICK`, `DEEP`), `ProbeResult(kind, width?, height?, durationMs?, integrity, reasonKey, probeVersion)` و رابط `ProbeSource(length, readAt(offset, buf, len))` با پیاده‌سازی `FileProbeSource` و `ByteArrayProbeSource` (برای تست سریع JVM و آمادگی SAF). *(حجم و تاریخ در `FileMeta`/`ScanCache` می‌مانند، نه داخل `ProbeResult`.)*
+  - **فایل‌های واقعی:** `media/probe/ProbeModels.kt` (`PROBE_VERSION = 2`)، `media/probe/ProbeSource.kt`.
+  - **وضعیت:** کامل و سبز ✅ — `IntegrityStatus` ۵ حالته، `ProbeDepth`، `ProbeResult` و `ProbeSource` (`FileProbeSource` + `ByteArrayProbeSource`).
 
 - [x] **S20 — کش واحد Probe (`ProbeCache`)**
   - **پیش‌نیاز:** `S19`.
-  - **فایل‌ها:** `media/probe/ProbeCache.kt`، `ProbeCacheTest.kt`.
-  - **کار:** کش دیسکی در `cacheDir/probe/` با کلید `volumeId|canonicalPath|size|mtime|probeVersion|depth`، انقضا/حذف LRU، و اعتبارسنجی مجدد `size/mtime` پیش از ذخیره (تغییر فایل حین اسکن کش را آلوده نکند).
+  - **فایل‌های واقعی:** `media/probe/ProbeCache.kt`، تست در `FileProbeAndScannerTest.kt` و `ZipAndRegressionProbeTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ — کش دیسکی روی `AtomicJsonStore` با کلید `SHA-256(volumeId|canonicalPath|size|mtime|probeVersion|depth)`، بازیابی از JSON خراب، ابطال خودکار با `PROBE_VERSION = 2` و کنترل تغییر فایل پیش از ذخیره.
 
 - [x] **S21 — تشخیص امضا و پسوند اشتباه (`Sniffer`)**
   - **پیش‌نیاز:** `S19`.
-  - **فایل‌ها:** `media/probe/Sniffer.kt`، `SnifferTest.kt`.
-  - **کار:** تشخیص Magic Bytes، HTML/JSON/متن درون پسوند باینری، قوانین ۰ بایت و ۴KB تمام‌صفر (طبق R7: فقط برای فرمت شناخته‌شده = `DEFINITELY_CORRUPT`)، و تشخیص `WRONG_EXTENSION` (مثلاً PNG با `.jpg` ← سالم).
+  - **فایل‌های واقعی:** `media/probe/Sniffer.kt`، تست در `WalkersAndSnifferTest.kt` و `ZipAndRegressionProbeTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ (با اصلاحات `v1.6.2`) — تشخیص Magic Bytes، HTML/JSON در پسوندهای باینری (`KNOWN_STRUCTURED_EXTS` فقط؛ `svg` مستثنا و `UNSUPPORTED`)، جست‌وجوی `%PDF-` در ۱۰۲۴ بایت اول، قوانین ۰ بایت / ۴KB تمام‌صفر (`.nomedia` و پسوند ناشناخته ← `UNSUPPORTED`) و `WRONG_EXTENSION`.
 
 - [x] **S22 — Walkerهای تصویر (`JpegWalker` + `PngWalker`)**
   - **پیش‌نیاز:** `S19`.
-  - **فایل‌ها:** `media/probe/JpegWalker.kt`، `media/probe/PngWalker.kt`، `ImageWalkersTest.kt`.
-  - **کار:** `JpegWalker` با پشتیبانی کامل از **Motion Photo / MPF** (داده بعد از `FF D9` سالم است)؛ `PngWalker` با بررسی امضا، چانک‌ها و `IEND` در Quick + بررسی CRC چانک‌ها در Deep (`SUSPECT`).
+  - **فایل‌های واقعی:** `media/probe/ImageWalkers.kt`، تست در `WalkersAndSnifferTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ — `JpegWalker` با پشتیبانی Motion Photo / MPF؛ `PngWalker` با بررسی امضا، چانک‌ها و `IEND` در Quick و CRC چانک‌ها در Deep (`SUSPECT`). *(محدودیت شناخته‌شده ساختاری: GIF بریده و خراب‌شدن ۱ بایت وسط JPEG فقط توسط دیکدر اندروید در Deep کشف می‌شوند ← `SUSPECT`.)*
 
-- [x] **S23 — Walkerهای کانتینر (`RiffWalker` + `Mp4AtomWalker`)**
+- [x] **S23 — Walkerهای کانتینر (`RiffWalker` + `Mp4AtomWalker` + `PdfStructureWalker`)**
   - **پیش‌نیاز:** `S19`.
-  - **فایل‌ها:** `media/probe/RiffWalker.kt`، `media/probe/Mp4AtomWalker.kt`، `ContainerWalkersTest.kt`.
-  - **کار:** `RiffWalker` برای WebP و WAV؛ `Mp4AtomWalker` با پشتیبانی اتم‌های ۳۲ و ۶۴ بیتی (`size==1` و `size==0`)، تست `moov` در ابتدا و انتها، فایل بریده‌شده، و MP4 Fragmented سالم.
+  - **فایل‌های واقعی:** `media/probe/ContainerWalkers.kt`، تست در `WalkersAndSnifferTest.kt` و `ZipAndRegressionProbeTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ (با اصلاحات `v1.6.2`) — `RiffWalker` (WAV pipe `0xFFFFFFFF` / `size=0` ← `OK`، WAV/WebP بریده ← `DEFINITELY_CORRUPT`)؛ `Mp4AtomWalker` (۳۲/۶۴ بیت، `moov` ابتدا/انتها، Fragmented، تحمل تریلر انتهایی/سامسونگ `SEFH…SEFT` پس از `moov`، حفظ تشخیص بریدگی `mdat`/`moov`/`moof`)؛ `PdfStructureWalker` (`%PDF-` در ۱۰۲۴ بایت اول + `%%EOF` ← `SUSPECT` در نبود).
 
-- [x] **S24 — بررسی‌کننده ZIP و محافظ Zip Bomb (`ZipTailReader` + `ZipDeepVerifier`)**
+- [ ] **S24 — بررسی‌کننده ZIP و محافظ Zip Bomb (`ZipTailReader` + `verifyDeepZip`) — ⚠️ دارای باگ باز در حالت Deep**
   - **پیش‌نیاز:** `S19`.
-  - **فایل‌ها:** `media/probe/ZipTailReader.kt`، `ZipTailReaderTest.kt`.
-  - **کار:** بررسی EOCD و Central Directory در Quick؛ بررسی CRC ورودی‌ها در Deep همراه با سقف‌های امنیتی (حداکثر حجم بازشده، تعداد ورودی، نسبت فشرده‌سازی و timeout).
+  - **فایل‌های واقعی:** `media/probe/ZipWalker.kt`، تست در `WalkersAndSnifferTest.kt` و `ZipAndRegressionProbeTest.kt`.
+  - **انجام‌شده:** Quick کامل و ۰ مثبت کاذب (پشتیبانی صفر/داده انتهایی، پیشوند SFX با `prefix = eocdOffset - (cdOffset + cdSize)`، ZIP خالی ۲۲ بایتی، بریده‌شده ۶۰٪ ← قطعی، ناسازگاری CD ← `SUSPECT`)؛ Deep روی `commons-compress` با رد کردن ورودی‌های رمزدار PKWARE/AES و روش‌های `bzip2`/`LZMA`/`Deflate64`.
+  - **⚠️ باگ باقی‌مانده (هدف `v1.6.3`):** داخل `stream.use { input -> ... }` عبارت `return@use ProbeResult(SUSPECT, ZIP_BOMB_LIMIT)` فقط از `stream.use` داخلی خارج می‌شود نه از `zf.use` بیرونی؛ نتیجه دور ریخته می‌شود و جریان نیمه‌خوانده به بررسی CRC می‌رسد ← فایل سالم با نسبت فشرده‌سازی بالا (`zip_highratio.zip`) یا حجم > ۲۵۶MB اشتباهاً `DEFINITELY_CORRUPT` می‌شود. باید `zf.use zipUse@{ ... }` برچسب‌گذاری شود، سقف‌ها برای تست قابل تزریق شوند و تست‌های JVM مربوط به `ZIP_BOMB_LIMIT` اضافه شوند.
 
-- [x] **S25 — پروب‌های اندرویدی (`ImageProbe`, `VideoProbe`, `AudioProbe`, `PdfProbe`)**
+- [x] **S25 — پروب‌های اندرویدی (`DefaultAndroidProbeDelegate`)**
   - **پیش‌نیاز:** `S21`–`S24`.
-  - **فایل‌ها:** `media/probe/ImageProbe.kt`، `VideoProbe.kt`، `AudioProbe.kt`، `PdfProbe.kt` + تست JVM برای قوانین تصمیم‌گیری.
-  - **کار:** پیاده‌سازی پروب هر دسته با رعایت کامل R7 (شکست دیکدر به‌تنهایی `SUSPECT` نه `DEFINITELY_CORRUPT`؛ PDF رمزدار و HEIC بدون دیکدر ← `UNSUPPORTED`).
+  - **فایل‌های واقعی:** `media/probe/AndroidProbes.kt`، تست تصمیم‌گیری در `FileProbeAndScannerTest.kt`.
+  - **وضعیت:** پیاده‌سازی و تست JVM کامل ✅ (`BitmapFactory`/`ImageDecoder`/`MediaExtractor`/`MediaMetadataRetriever`/`PdfRenderer` با رعایت R7: شکست دیکدر فقط `SUSPECT`، PDF رمزدار و HEIC ← `UNSUPPORTED`). *(نیازمند تست `[DEVICE]` روی گوشی واقعی.)*
 
-- [x] **S26 — هماهنگ‌کننده یکپارچه (`FileProbe` + `FileIntegrityChecker`)**
+- [x] **S26 — هماهنگ‌کننده یکپارچه (`FileProbe`)**
   - **پیش‌نیاز:** `S20`، `S25`.
-  - **فایل‌ها:** `media/probe/FileProbe.kt`، `FileIntegrityCheckerTest.kt`.
-  - **کار:** اتصال `Sniffer` + Walkerها + پروب‌ها + `ProbeCache` + بررسی مجدد `size/mtime` پس از Probe؛ تست جامع کل جدول فرمت‌ها (شامل تمام نمونه‌های پیوست الف‑۲).
+  - **فایل‌های واقعی:** `media/probe/FileProbe.kt`، تست در `WalkersAndSnifferTest.kt`، `FileProbeAndScannerTest.kt` و `ZipAndRegressionProbeTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ — اتصال `Sniffer` + Walkerها + پروب‌های اندرویدی + `ProbeCache` + بررسی مجدد `size/mtime` پیش از ذخیره کش.
 
 - [x] **S27 — لیست نادیده و هسته اسکنر (`IntegrityIgnoreStore` + `IntegrityScanner`)**
   - **پیش‌نیاز:** `S02`، `S26`.
-  - **فایل‌ها:** `data/integrity/IntegrityIgnoreStore.kt`، `media/probe/IntegrityScanner.kt`، `IntegrityScannerTest.kt`.
-  - **کار:** `IntegrityIgnoreStore` روی `AtomicJsonStore` (`path|size|mtime`)؛ `IntegrityScanner` با `Semaphore(2)`، پیشرفت زنده، لغو فوری، اسکن افزایشی (فقط فایل‌های تغییرکرده/جدید)، و به تعویق انداختن فایل‌های در حال دانلود (`.part/.crdownload/.tmp/.download/.partial` یا تغییر `< ۲ دقیقه`).
+  - **فایل‌های واقعی:** `data/integrity/IntegrityIgnoreStore.kt`، `media/probe/IntegrityScanner.kt`، تست در `FileProbeAndScannerTest.kt`.
+  - **وضعیت:** کامل و سبز ✅ — `IntegrityIgnoreStore` روی `AtomicJsonStore` (`canonicalPath|size|mtime`)؛ `IntegrityScanner` با `Semaphore(2)`، پیشرفت زنده، Pause/Resume، لغو فوری، و تعویق فایل‌های در حال دانلود (`.part/.crdownload/.tmp/.download/.partial` یا تغییر `< ۲ دقیقه`).
 
 - [ ] **S28 — چرخه عمر اسکنر + Quick Scan خودکار پس‌زمینه**
   - **پیش‌نیاز:** `S27`.
   - **فایل‌ها:** `media/probe/AutoIntegrityMonitor.kt`، تنظیم در `android_prefs.json`، تست JVM.
-  - **کار:**
-    - مکث/ادامه خودکار در `ON_STOP`، باتری `< ۱۵٪` (بدون شارژ) و گرمای دستگاه (`ThermalStatus >= MODERATE`).
+  - **کار (انجام‌نشده):**
+    - مکث/ادامه خودکار روی باتری `< ۱۵٪` (بدون شارژ) و گرمای دستگاه (`ThermalStatus >= MODERATE`).
     - **Quick Scan خودکار:** پس از پایان اسکن معمولی پوشه، یک Quick Scan سبک مستقل در پس‌زمینه آغاز می‌شود (فید منتظرش نمی‌ماند)، از `ProbeCache` استفاده می‌کند، نتایج تدریجی منتشر می‌شوند، و کلید روشن/خاموش در تنظیمات دارد (Deep فقط دستی است).
 
-- [x] **S29 — رابط نتایج فایل‌های خراب (گام ۱: شروع اسکن، پیشرفت و لیست نتایج)**
-  - **پیش‌نیاز:** `S28`.
-  - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`، `ui/integrity/CorruptResultRow.kt`، `strings.xml` (`en`/`fa`).
-  - **کار:** انتخاب «سریع (پیشنهادی) / عمیق»، نوار پیشرفت و دکمه لغو، دو تب «قطعاً خراب (N)» (پیش‌فرض تیک‌خورده) و «مشکوک (M)» (پیش‌فرض بدون تیک)، فیلتر بر اساس نوع (عکس/ویدیو/صوت/سند/آرشیو)، دلیل دقیق زیر هر فایل و دکمه «سالم است، نادیده بگیر».
+- [ ] **S29 — رابط نتایج فایل‌های خراب (شروع اسکن، پیشرفت و لیست نتایج) — ⚠️ نقص باز در چرخه عمر**
+  - **پیش‌نیاز:** `S27`.
+  - **فایل‌های واقعی:** `ui/integrity/CorruptFilesScreen.kt`، `ui/integrity/CorruptFilesComponents.kt`، `ui/integrity/IntegrityStrings.kt`، `strings.xml` (`en`/`fa`).
+  - **انجام‌شده:** انتخاب سریع/عمیق، نوار پیشرفت، Pause/Cancel، دو تب «قطعاً خراب» و «مشکوک»، پیش‌انتخاب خودکار فقط برای عکس و ویدیو (سند/آرشیو/صوت و تب مشکوک دستی)، فیلتر نوع، دلیل دقیق زیر هر فایل، دکمه «سالم است» روی `Dispatchers.IO`، و مکث خودکار در `ON_STOP`.
+  - **⚠️ نقص باقی‌مانده (هدف `v1.6.3`):** در `ON_START` اگر مکث توسط چرخه عمر (`ON_STOP`) انجام شده باشد باید `scanner.resume()` فراخوانی شود (الان فقط `pause()` دارد).
 
-- [ ] **S30 — رابط انتقال فایل‌های خراب + نقاط ورود و کارت خطای فید**
+- [ ] **S30 — رابط انتقال فایل‌های خراب + نقاط ورود و کارت خطای فید — ⚠️ نیمه‌کامل**
   - **پیش‌نیاز:** `S15`، `S29`.
-  - **فایل‌ها:** `ui/integrity/CorruptMoveFlow.kt`، `ui/HomeSetupScreen.kt`، `ui/feed/FeedToolsSheet.kt`، `ui/FeedScreen.kt`.
-  - **کار:** انتخاب دسته مقصد (آواتار دایره‌ای + «ساخت دسته جدید»)، اتصال به انتقال گروهی مقاوم در برابر Crash (`S15`) + دکمه‌های ورود در Setup/گرید/ابزارها + کارت خطای سریع در `FeedScreen` («ارسال به دسته» / «نادیده بگیر») + نمایش نشانگر نتایج Quick Scan خودکار.
+  - **فایل‌های فعلی:** `ui/integrity/CorruptMoveSheet.kt`، `ui/HomeSetupScreen.kt`، `MainActivity.kt`، `ui/SortViewModel.kt`.
+  - **انجام‌شده:** شیت انتخاب دسته با آواتارهای دایره‌ای + ساخت سریع دسته «فایل‌های خراب» + دیالوگ تأیید + Snackbar دارای «واگرد (Undo)» متصل به `SortViewModel.movePathsToCategory` ← `UndoController.doEnqueue` + دکمه ورود در `HomeSetupScreen`.
+  - **انجام‌نشده:** اتصال به انتقال گروهی مقاوم در برابر Crash (`S15`)، نقاط ورود در `FeedToolsSheet` (`S10`) و گرید، کارت خطای سریع در `FeedScreen` («ارسال به دسته» / «نادیده بگیر»)، و نشانگر نتایج Quick Scan خودکار (`S28`).
 
-- [ ] **S31 — انتشار نسخه `v1.7.0`**
-  - **پیش‌نیاز:** `S19`–`S30`.
-  - **کار:** افزایش `versionCode` / `versionName = "1.7.0"`، `CHANGELOG.md`، CI سبز.
-  - **`[DEVICE]`:** اجرای مجموعه نمونه اجباری پیوست الف‑۲ روی گوشی واقعی.
+- [ ] **S31 — انتشار نسخه `v1.7.0` (و رلیز اصلاحی میانی `v1.6.3`)**
+  - **پیش‌نیاز:** برای رلیز اصلاحی فوری `v1.6.3` ← تکمیل اصلاح `S24` و `S29` + تگ `v1.6.3` (`versionCode = 24`) + تأیید `Release APK`؛ برای `v1.7.0` ← تکمیل `S28` و `S30`.
+  - **کار:** به‌روزرسانی `versionCode`/`versionName`، `CHANGELOG.md`، پاکسازی رلیز خالی `v1.6.0`، سبز بودن `Build APK` + `Release APK`.
+  - **`[DEVICE]`:** اجرای مجموعه نمونه اجباری پیوست الف‑۲ (و `SortView_integrity_samples.zip`) روی گوشی واقعی.
 
 ---
 
