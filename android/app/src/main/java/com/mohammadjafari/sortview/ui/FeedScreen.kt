@@ -236,7 +236,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                         boxWidthPx = boxWidthPx,
                         leftCat = leftCat,
                         rightCat = rightCat,
-                        playsAsMediaVideo = ::playsAsMediaVideo,
+                        playsAsMediaVideo = { playsAsMediaVideo(it) },
                         onZoomChange = { zoomed = it },
                         onSeekHint = { seekHint = it },
                         onSpeed2xChange = { speed2x = it },
@@ -322,8 +322,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             cat = cat,
             prefs = prefs,
             onDismiss = { actionCat = null },
-            onSetSwipeRight = vm::setSwipeRightCategory,
-            onSetSwipeLeft = vm::setSwipeLeftCategory,
+            onSetSwipeRight = { vm.setSwipeRightCategory(it) },
+            onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
             onTogglePin = vm::toggleQuickCategory,
             onPickAvatar = { path ->
                 pendingAvatarCat = path
