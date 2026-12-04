@@ -223,7 +223,7 @@ class IntegrityScanner(
         fun isDeferredInProgress(file: File, nowMs: Long): Boolean {
             if (file.extension.lowercase() in IN_PROGRESS_EXTS) return true
             val ageMs = nowMs - file.lastModified()
-            return ageMs in 0 until RECENT_MODIFICATION_WINDOW_MS
+            return ageMs in 0L until RECENT_MODIFICATION_WINDOW_MS
         }
     }
 }

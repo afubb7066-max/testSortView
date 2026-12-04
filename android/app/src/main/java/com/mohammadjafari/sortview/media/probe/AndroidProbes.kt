@@ -86,7 +86,7 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                             maxOf(1, (info.size.height * scale).toInt()),
                         )
                     }
-                    decoder.setOnPartialImageListener {
+                    decoder.setOnPartialImageListener { _ ->
                         partial = true
                         false
                     }
@@ -207,10 +207,16 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
 
     override fun probePdf(file: File): PdfPlatformOutcome {
         return try {
-            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
+            val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            try {
+                val renderer = PdfRenderer(pfd)
+                try {
                     if (renderer.pageCount > 0) PdfPlatformOutcome.OK else PdfPlatformOutcome.RENDER_FAILED
+                } finally {
+                    runCatching { renderer.close() }
                 }
+            } finally {
+                runCatching { pfd.close() }
             }
         } catch (_: SecurityException) {
             // Password-protected PDF is NEVER corrupt (rule R7).

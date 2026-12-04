@@ -140,7 +140,6 @@ fun CorruptFilesScreen(
         raw.filter { matchesTypeFilter(it.result.kind, typeFilter) }
     }
 
-    val movedSnackFmt = stringResource(R.string.corrupt_moved_snackbar)
     val undoLabel = stringResource(R.string.corrupt_undo_btn)
 
     Scaffold(
@@ -349,7 +348,7 @@ fun CorruptFilesScreen(
                 selectedPaths = emptySet()
                 scope.launch {
                     val res = snackbarHost.showSnackbar(
-                        message = String.format(movedSnackFmt, count, targetCat.name),
+                        message = context.getString(R.string.corrupt_moved_snackbar, count, targetCat.name),
                         actionLabel = undoLabel,
                         duration = SnackbarDuration.Long,
                     )

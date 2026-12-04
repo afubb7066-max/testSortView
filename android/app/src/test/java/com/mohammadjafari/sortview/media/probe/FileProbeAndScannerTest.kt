@@ -66,11 +66,14 @@ class FileProbeAndScannerTest {
         val file = tmp.newFile("sample.jpg").apply { writeBytes(WalkersAndSnifferTest.buildMinimalJpeg()) }
 
         var platformCalls = 0
-        val countingPlatform = object : PlatformProbeDelegate by NoOpPlatformProbeDelegate {
+        val countingPlatform = object : PlatformProbeDelegate {
             override fun probeImage(file: File, depth: ProbeDepth): ImagePlatformOutcome {
                 platformCalls++
                 return ImagePlatformOutcome(ok = true, width = 100, height = 80)
             }
+            override fun probeVideo(file: File, depth: ProbeDepth) = MediaPlatformOutcome(ok = true)
+            override fun probeAudio(file: File) = MediaPlatformOutcome(ok = true)
+            override fun probePdf(file: File) = PdfPlatformOutcome.OK
         }
         val probe1 = FileProbe(platform = countingPlatform, cache = cache1)
         val r1 = probe1.probe(file, ProbeDepth.QUICK, volumeId = "volA")
