@@ -14,18 +14,30 @@ import kotlin.math.min
  *   through IEND, and in [ProbeDepth.DEEP] verifies chunk CRC32 values
  *   (mismatch -> [IntegrityStatus.SUSPECT] per rule R7).
  */
+/** Detailed JPEG walk verdict separating header corruption from missing-EOI-only files. */
+internal data class JpegWalkOutcome(
+    val result: ProbeResult,
+    val missingEoiOnly: Boolean = false,
+)
+
 object JpegWalker {
 
     private const val SCAN_CHUNK_SIZE = 32 * 1024
 
-    fun verify(src: ProbeSource): ProbeResult {
+    fun verify(src: ProbeSource): ProbeResult = verifyDetailed(src).result
+
+    internal fun verifyDetailed(src: ProbeSource): JpegWalkOutcome {
         val len = src.length
         if (len < 4L) {
-            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+            return JpegWalkOutcome(
+                ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+            )
         }
         val soi = src.readBytesAt(0L, 2)
         if (soi.size < 2 || (soi[0].toInt() and 0xFF) != 0xFF || (soi[1].toInt() and 0xFF) != 0xD8) {
-            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+            return JpegWalkOutcome(
+                ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+            )
         }
 
         // Walk marker segments until SOS (0xDA) or EOI (0xD9).
@@ -37,7 +49,9 @@ object JpegWalker {
             val b0 = readByte(src, pos)
             if (b0 != 0xFF) {
                 // Corrupt marker alignment before SOS.
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+                return JpegWalkOutcome(
+                    ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                )
             }
             var markerPos = pos + 1
             var marker = readByte(src, markerPos)
@@ -46,26 +60,34 @@ object JpegWalker {
                 marker = readByte(src, markerPos)
             }
             if (marker < 0) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+                return JpegWalkOutcome(
+                    ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                )
             }
             pos = markerPos + 1
 
             // Standalone markers with no length field (TEM=0x01, RST0..7=0xD0..0xD7, SOI=0xD8, EOI=0xD9).
             if (marker == 0xD9) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK)
+                return JpegWalkOutcome(ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK))
             }
             if (marker == 0x01 || marker in 0xD0..0xD8) continue
 
             // Variable-length segment: 2-byte big-endian length (includes the 2 length bytes).
             if (pos + 2 > len) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+                return JpegWalkOutcome(
+                    ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                )
             }
             if (src.readAt(pos, hdr, 0, 2) < 2) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+                return JpegWalkOutcome(
+                    ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                )
             }
             val segLen = u16be(hdr, 0)
             if (segLen < 2 || pos + segLen > len) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+                return JpegWalkOutcome(
+                    ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                )
             }
             pos += segLen
             if (marker == 0xDA) {
@@ -75,23 +97,28 @@ object JpegWalker {
         }
 
         if (!reachedSos) {
-            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+            return JpegWalkOutcome(
+                ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+            )
         }
 
         // Fast-path check: EOI right at the end of the file (most normal JPEGs).
         if (len >= 2L) {
             val tail = src.readBytesAt(len - 2L, 2)
             if (tail.size == 2 && (tail[0].toInt() and 0xFF) == 0xFF && (tail[1].toInt() and 0xFF) == 0xD9) {
-                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK)
+                return JpegWalkOutcome(ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK))
             }
         }
 
         // Motion Photo / MPF / trailing padding check: scan entropy-coded data
         // after SOS for an EOI marker (FF D9) anywhere before EOF.
         return if (containsEoiFrom(src, pos)) {
-            ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK)
+            JpegWalkOutcome(ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK))
         } else {
-            ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG)
+            JpegWalkOutcome(
+                result = ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.TRUNCATED_JPEG),
+                missingEoiOnly = true,
+            )
         }
     }
 

@@ -47,12 +47,23 @@ internal fun u32be(b: ByteArray, off: Int): Long =
         ((b[off + 2].toLong() and 0xFF) shl 8) or
         (b[off + 3].toLong() and 0xFF)
 
+/** Reads an unsigned 16-bit little-endian integer from [b] at [off]. */
+internal fun u16le(b: ByteArray, off: Int): Int =
+    (b[off].toInt() and 0xFF) or ((b[off + 1].toInt() and 0xFF) shl 8)
+
 /** Reads an unsigned 32-bit little-endian integer as Long from [b] at [off]. */
 internal fun u32le(b: ByteArray, off: Int): Long =
     (b[off].toLong() and 0xFF) or
         ((b[off + 1].toLong() and 0xFF) shl 8) or
         ((b[off + 2].toLong() and 0xFF) shl 16) or
         ((b[off + 3].toLong() and 0xFF) shl 24)
+
+/** Reads a signed 32-bit little-endian integer from [b] at [off]. */
+internal fun i32le(b: ByteArray, off: Int): Int =
+    (b[off].toInt() and 0xFF) or
+        ((b[off + 1].toInt() and 0xFF) shl 8) or
+        ((b[off + 2].toInt() and 0xFF) shl 16) or
+        ((b[off + 3].toInt() and 0xFF) shl 24)
 
 /** Reads a 64-bit big-endian integer from [b] at [off]. */
 internal fun i64be(b: ByteArray, off: Int): Long =

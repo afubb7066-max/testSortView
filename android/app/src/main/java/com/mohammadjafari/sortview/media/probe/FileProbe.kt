@@ -72,8 +72,31 @@ class FileProbe(
         Sniffer.preCheck(ext, kind, src.length, head)?.let { return it }
 
         // Step 2: Format-specific structural walkers.
+        if (ext == "jpg" || ext == "jpeg") {
+            val walk = JpegWalker.verifyDetailed(src)
+            if (walk.missingEoiOnly && file != null) {
+                // Rare valid JPEGs omit trailing FF D9 (EOI). On API 28+ (ImageDecoder with
+                // OnPartialImageListener), confirm with a real downscaled decode before deciding:
+                // - Complete non-partial decode -> downgrade to SUSPECT (never auto-selected).
+                // - Partial/failed decode, or API 26-27 (checkedCompleteDecode == false) -> DEFINITELY_CORRUPT.
+                val decoded = platform.probeImage(file, ProbeDepth.DEEP)
+                return if (decoded.checkedCompleteDecode && decoded.ok && !decoded.partialOrFailed) {
+                    ProbeResult(
+                        kind = MediaGroup.IMAGE,
+                        status = IntegrityStatus.SUSPECT,
+                        reason = ProbeReason.TRUNCATED_JPEG,
+                        width = decoded.width,
+                        height = decoded.height,
+                    )
+                } else {
+                    walk.result
+                }
+            }
+            if (walk.result.status == IntegrityStatus.DEFINITELY_CORRUPT) return walk.result
+            return if (file == null) walk.result else runPlatformStage(file, ext, kind, depth, walk.result)
+        }
+
         val structural = when (ext) {
-            "jpg", "jpeg" -> JpegWalker.verify(src)
             "png" -> PngWalker.verify(src, depth)
             "webp" -> RiffWalker.verify(src, MediaGroup.IMAGE, "WEBP")
             "wav" -> RiffWalker.verify(src, MediaGroup.AUDIO, "WAVE")
@@ -153,7 +176,7 @@ class FileProbe(
                 }
             }
             ext == "pdf" -> {
-                when (platform.probePdf(file)) {
+                when (platform.probePdf(file, depth)) {
                     PdfPlatformOutcome.OK -> structural
                     PdfPlatformOutcome.PASSWORD_PROTECTED ->
                         ProbeResult(MediaGroup.DOC, IntegrityStatus.UNSUPPORTED, ProbeReason.PASSWORD_PROTECTED_PDF)
@@ -182,13 +205,44 @@ class FileProbe(
         if (src.length < 26L) {
             return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
         }
-        val hdr = src.readBytesAt(0L, 14)
-        if (hdr.size < 14 || hdr[0] != 0x42.toByte() || hdr[1] != 0x4D.toByte()) {
+        val hdr = src.readBytesAt(0L, 54)
+        if (hdr.size < 26 || hdr[0] != 0x42.toByte() || hdr[1] != 0x4D.toByte()) {
             return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
         }
-        val declaredSize = u32le(hdr, 2)
-        if (declaredSize > src.length + 4L) {
+        // Ignore bfSize (offset 2..5) because many valid BMP writers leave it 0 or inaccurate (R7).
+        val bfOffBits = u32le(hdr, 10)
+        val dibSize = u32le(hdr, 14)
+        if (dibSize < 12L || dibSize > 256L || 14L + dibSize > src.length) {
             return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+        }
+        if (bfOffBits > src.length) {
+            return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.SUSPECT, ProbeReason.DECODE_FAILED)
+        }
+        if (dibSize >= 40L && hdr.size >= 34) {
+            val width = i32le(hdr, 18)
+            val height = i32le(hdr, 22)
+            val bitCount = u16le(hdr, 28)
+            val compression = u32le(hdr, 30)
+            if (width <= 0 || height == 0) {
+                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+            }
+            if (compression == 0L && bitCount in setOf(1, 4, 8, 16, 24, 32)) {
+                val rowBytes = ((width.toLong() * bitCount.toLong() + 31L) / 32L) * 4L
+                val absH = kotlin.math.abs(height.toLong())
+                if (rowBytes > 0L && absH <= Long.MAX_VALUE / rowBytes) {
+                    val expectedPixels = rowBytes * absH
+                    val pixelStart = if (bfOffBits in (14L + dibSize)..src.length) bfOffBits else 14L + dibSize
+                    if (pixelStart + expectedPixels > src.length) {
+                        return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.SUSPECT, ProbeReason.DECODE_FAILED)
+                    }
+                }
+            }
+        } else if (dibSize == 12L) {
+            val width = u16le(hdr, 18)
+            val height = u16le(hdr, 20)
+            if (width == 0 || height == 0) {
+                return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.DEFINITELY_CORRUPT, ProbeReason.DECODE_FAILED)
+            }
         }
         return ProbeResult(MediaGroup.IMAGE, IntegrityStatus.OK, ProbeReason.OK)
     }
