@@ -3,7 +3,9 @@ package com.mohammadjafari.sortview.media.probe
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
+import android.media.MediaCodecList
 import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -22,6 +24,7 @@ data class ImagePlatformOutcome(
     val width: Int? = null,
     val height: Int? = null,
     val partialOrFailed: Boolean = false,
+    val checkedCompleteDecode: Boolean = false,
 )
 
 data class MediaPlatformOutcome(
@@ -44,6 +47,7 @@ interface PlatformProbeDelegate {
     fun probeVideo(file: File, depth: ProbeDepth): MediaPlatformOutcome
     fun probeAudio(file: File): MediaPlatformOutcome
     fun probePdf(file: File): PdfPlatformOutcome
+    fun probePdf(file: File, depth: ProbeDepth): PdfPlatformOutcome = probePdf(file)
 }
 
 /** Pure JVM no-op delegate used by unit tests unless overridden. */
@@ -92,17 +96,33 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     }
                 }
                 bmp.recycle()
-                ImagePlatformOutcome(ok = !partial, width = w, height = h, partialOrFailed = partial)
+                ImagePlatformOutcome(
+                    ok = !partial,
+                    width = w,
+                    height = h,
+                    partialOrFailed = partial,
+                    checkedCompleteDecode = true,
+                )
             } else {
                 val sample = maxOf(1, maxOf(w, h) / 512)
                 val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
                 val bmp = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
                 val ok = bmp != null
                 bmp?.recycle()
-                ImagePlatformOutcome(ok = ok, width = w, height = h, partialOrFailed = !ok)
+                ImagePlatformOutcome(
+                    ok = ok,
+                    width = w,
+                    height = h,
+                    partialOrFailed = !ok,
+                    checkedCompleteDecode = false,
+                )
             }
         } catch (_: Throwable) {
-            ImagePlatformOutcome(ok = false, partialOrFailed = true)
+            ImagePlatformOutcome(
+                ok = false,
+                partialOrFailed = true,
+                checkedCompleteDecode = depth == ProbeDepth.DEEP && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P,
+            )
         }
     }
 
@@ -111,6 +131,7 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
         var width: Int? = null
         var height: Int? = null
         var durationMs: Long? = null
+        var videoMime: String? = null
         try {
             extractor.setDataSource(file.absolutePath)
             val trackCount = extractor.trackCount
@@ -121,12 +142,37 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     reason = ProbeReason.CONTAINER_NO_TRACKS,
                 )
             }
+            for (i in 0 until trackCount) {
+                val mime = runCatching { extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME) }.getOrNull()
+                if (mime != null && mime.startsWith("video/")) {
+                    videoMime = mime
+                    break
+                }
+            }
+            var deepFrameFailed = false
             val mmr = MediaMetadataRetriever()
             try {
                 mmr.setDataSource(file.absolutePath)
                 durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 width = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                 height = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
+                // Deep mode: decode one midpoint sync frame (or start frame) ONLY when the device
+                // has a decoder for the video codec so unsupported codecs never cause false SUSPECT.
+                if (depth == ProbeDepth.DEEP &&
+                    videoMime != null &&
+                    isVideoCodecSupported(videoMime) &&
+                    durationMs != null &&
+                    durationMs > 0L
+                ) {
+                    val midUs = (durationMs * 500L).coerceAtLeast(0L)
+                    val frame = mmr.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    if (frame != null) {
+                        frame.recycle()
+                    } else {
+                        deepFrameFailed = true
+                    }
+                }
             } catch (_: Throwable) {
                 // Non-fatal: codec metadata may fail on exotic streams.
             } finally {
@@ -141,6 +187,17 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     height = height,
                     durationMs = durationMs,
                     reason = ProbeReason.ZERO_DURATION,
+                )
+            }
+
+            if (deepFrameFailed) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    width = width,
+                    height = height,
+                    durationMs = durationMs,
+                    reason = ProbeReason.DECODE_FAILED,
                 )
             }
 
@@ -205,13 +262,23 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
         }
     }
 
-    override fun probePdf(file: File): PdfPlatformOutcome {
+    override fun probePdf(file: File): PdfPlatformOutcome = probePdf(file, ProbeDepth.QUICK)
+
+    override fun probePdf(file: File, depth: ProbeDepth): PdfPlatformOutcome {
         return try {
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             try {
                 val renderer = PdfRenderer(pfd)
                 try {
-                    if (renderer.pageCount > 0) PdfPlatformOutcome.OK else PdfPlatformOutcome.RENDER_FAILED
+                    val pages = renderer.pageCount
+                    if (pages <= 0) return PdfPlatformOutcome.RENDER_FAILED
+                    if (depth == ProbeDepth.DEEP) {
+                        renderer.openPage(0).close()
+                        if (pages > 1) {
+                            renderer.openPage(pages - 1).close()
+                        }
+                    }
+                    PdfPlatformOutcome.OK
                 } finally {
                     runCatching { renderer.close() }
                 }
@@ -225,4 +292,10 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
             PdfPlatformOutcome.RENDER_FAILED
         }
     }
+
+    private fun isVideoCodecSupported(mime: String): Boolean = runCatching {
+        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { info ->
+            !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
+        }
+    }.getOrDefault(false)
 }
