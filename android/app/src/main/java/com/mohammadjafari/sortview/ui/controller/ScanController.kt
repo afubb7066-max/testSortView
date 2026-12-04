@@ -2,6 +2,10 @@ package com.mohammadjafari.sortview.ui.controller
 
 import android.graphics.Bitmap
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.SortFile
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.StatusMessage
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.fs.Filters
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.groupForExtension
@@ -9,10 +13,6 @@ import com.mohammadjafari.sortview.scan.FolderScanner
 import com.mohammadjafari.sortview.scan.ScanCache
 import com.mohammadjafari.sortview.scan.ScanError
 import com.mohammadjafari.sortview.scan.ScanException
-import com.mohammadjafari.sortview.ui.SortFile
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.StatusMessage
-import com.mohammadjafari.sortview.ui.statusOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

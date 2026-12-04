@@ -5,12 +5,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.CategoryMenuAction
+import com.mohammadjafari.sortview.core.model.SortConstants
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.normalizeCategories
-import com.mohammadjafari.sortview.ui.CategoryMenuAction
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.statusOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,7 +58,7 @@ class CategoryController(
     fun startAddCategory() {
         state.update {
             it.copy(
-                categoryDialogFor = SortViewModel.ADD_CATEGORY,
+                categoryDialogFor = SortConstants.ADD_CATEGORY,
                 categoryDialogError = null,
                 categoryDialogName = "",
                 categoryDialogPath = "",
@@ -114,12 +114,12 @@ class CategoryController(
         // files who knows where (desktop L2659-2667).
         if (!File(p).isAbsolute) {
             state.update {
-                it.copy(categoryDialogError = statusOf(R.string.err_path_relative, "example" to SortViewModel.ABSOLUTE_EXAMPLE))
+                it.copy(categoryDialogError = statusOf(R.string.err_path_relative, "example" to SortConstants.ABSOLUTE_EXAMPLE))
             }
             return
         }
         val cat = Category(n, p)
-        val newCats: List<Category> = if (idx == SortViewModel.ADD_CATEGORY) {
+        val newCats: List<Category> = if (idx == SortConstants.ADD_CATEGORY) {
             normalizeCategories(st.categories + cat)
         } else {
             val list = st.categories.toMutableList()
@@ -133,7 +133,7 @@ class CategoryController(
                 categoryDialogError = null,
                 categoryDialogName = null,
                 categoryDialogPath = null,
-                status = statusOf(if (idx == SortViewModel.ADD_CATEGORY) R.string.msg_category_added else R.string.msg_category_edited),
+                status = statusOf(if (idx == SortConstants.ADD_CATEGORY) R.string.msg_category_added else R.string.msg_category_edited),
             )
         }
         config.saveConfig()

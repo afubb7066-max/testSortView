@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.data.integrity
 
 import com.mohammadjafari.sortview.data.store.AtomicJsonStore
+import com.mohammadjafari.sortview.media.probe.IgnoreLookup
 import java.io.File
 import kotlinx.serialization.Serializable
 
@@ -18,7 +19,7 @@ internal data class IntegrityIgnoreDoc(
  */
 class IntegrityIgnoreStore(
     storeFile: File,
-) {
+) : IgnoreLookup {
     private val store = AtomicJsonStore(
         file = storeFile,
         serializer = IntegrityIgnoreDoc.serializer(),
@@ -34,7 +35,7 @@ class IntegrityIgnoreStore(
     fun signatureFor(canonicalPath: String, size: Long, mtime: Long): String =
         "$canonicalPath|$size|$mtime"
 
-    fun isIgnored(file: File): Boolean =
+    override fun isIgnored(file: File): Boolean =
         signatureFor(file) in store.load().ignored
 
     fun isIgnored(canonicalPath: String, size: Long, mtime: Long): Boolean =

@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.media.probe
 
 import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
+import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -73,7 +74,7 @@ class FileProbeAndScannerTest {
     @Test
     fun probeCacheHitsPersistsInvalidatesAndRecoversFromCorruptJson() {
         val cacheFile = File(tmp.root, "probe_cache.json")
-        val cache1 = ProbeCache(cacheFile)
+        val cache1 = createDiskProbeCache(cacheFile)
         val file = tmp.newFile("sample.jpg").apply { writeBytes(WalkersAndSnifferTest.buildMinimalJpeg()) }
 
         var platformCalls = 0
@@ -105,7 +106,7 @@ class FileProbeAndScannerTest {
 
         // Flush + reload from disk
         cache1.flush()
-        val cache2 = ProbeCache(cacheFile)
+        val cache2 = createDiskProbeCache(cacheFile)
         val probe2 = FileProbe(platform = countingPlatform, cache = cache2)
         probe2.probe(file, ProbeDepth.QUICK, volumeId = "volA")
         assertEquals(3, platformCalls)
@@ -117,7 +118,7 @@ class FileProbeAndScannerTest {
 
         // Corrupt cache file on disk -> safely treated as miss
         cacheFile.writeText("{not valid json!!!")
-        val cache3 = ProbeCache(cacheFile)
+        val cache3 = createDiskProbeCache(cacheFile)
         val key = cache3.keyFor("volA", file.canonicalPath, 0L, file.lastModified(), ProbeDepth.QUICK)
         assertNull(cache3.get(key))
     }
@@ -179,7 +180,7 @@ class FileProbeAndScannerTest {
         val ignoreStore = IntegrityIgnoreStore(File(tmp.root, "ignore.json")).apply {
             ignore(ignoredCorrupt)
         }
-        val cache = ProbeCache(File(tmp.root, "cache.json"))
+        val cache = createDiskProbeCache(File(tmp.root, "cache.json"))
         val scanner = IntegrityScanner(
             fileProbe = FileProbe(platform = NoOpPlatformProbeDelegate, cache = cache),
             ignoreStore = ignoreStore,

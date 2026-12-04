@@ -1,14 +1,14 @@
 package com.mohammadjafari.sortview.ui.controller
 
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.SortConstants
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.data.normalizeCategories
 import com.mohammadjafari.sortview.fs.Paths
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.SortViewModel
-import com.mohammadjafari.sortview.ui.statusOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,7 +83,7 @@ class FeedController(
     fun toggleQuickCategory(path: String) {
         val current = _feedPrefs.value.quickCategories.toMutableList()
         if (!current.remove(path)) {
-            if (current.size >= SortViewModel.FEED_QUICK_MAX) current.removeAt(0)
+            if (current.size >= SortConstants.FEED_QUICK_MAX) current.removeAt(0)
             current.add(path)
         }
         saveFeedPrefs(_feedPrefs.value.copy(quickCategories = current))
@@ -196,7 +196,7 @@ class FeedController(
         if (dst.isEmpty()) return
         state.update { it.copy(status = statusOf(R.string.msg_preparing_transfer)) }
         val job = scope.launch {
-            kotlinx.coroutines.delay(SortViewModel.SEND_SETTLE_MS)
+            kotlinx.coroutines.delay(SortConstants.SEND_SETTLE_MS)
             pendingSends.remove(path)
             undo.doEnqueue(listOf(path), dst)
             // v1.3.0: record the send for the rail Undo (the stack behind

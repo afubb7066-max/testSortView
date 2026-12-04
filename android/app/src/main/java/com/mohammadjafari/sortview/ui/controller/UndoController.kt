@@ -1,15 +1,15 @@
 package com.mohammadjafari.sortview.ui.controller
 
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.FeedRestoreMerger
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.plus
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
 import com.mohammadjafari.sortview.fs.Filters
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.fs.TransferHub
-import com.mohammadjafari.sortview.ui.FeedRestoreMerger
-import com.mohammadjafari.sortview.ui.SortUiState
-import com.mohammadjafari.sortview.ui.plus
-import com.mohammadjafari.sortview.ui.statusOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

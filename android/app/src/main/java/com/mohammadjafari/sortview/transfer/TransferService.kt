@@ -11,12 +11,11 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
-import com.mohammadjafari.sortview.MainActivity
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.i18n.resolveStatus
+import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.fs.TransferHub
 import com.mohammadjafari.sortview.fs.TransferProgress
-import com.mohammadjafari.sortview.ui.resolveStatus
-import com.mohammadjafari.sortview.ui.statusOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -140,9 +139,12 @@ class TransferService : Service() {
             .build()
     }
 
-    /** Tapping the notification returns to the sorting screen. */
+    /** Tapping the notification returns to the launcher Activity without referencing MainActivity. */
     private fun openAppIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = (packageManager.getLaunchIntentForPackage(packageName)
+            ?: Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(packageName))
             .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(
             this, REQ_OPEN, intent,

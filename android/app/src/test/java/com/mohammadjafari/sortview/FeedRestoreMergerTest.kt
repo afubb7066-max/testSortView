@@ -3,8 +3,8 @@ package com.mohammadjafari.sortview
 import com.mohammadjafari.sortview.fs.Filters
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.MediaGroup
-import com.mohammadjafari.sortview.ui.FeedRestoreMerger
-import com.mohammadjafari.sortview.ui.SortFile
+import com.mohammadjafari.sortview.core.model.FeedRestoreMerger
+import com.mohammadjafari.sortview.core.model.SortFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull

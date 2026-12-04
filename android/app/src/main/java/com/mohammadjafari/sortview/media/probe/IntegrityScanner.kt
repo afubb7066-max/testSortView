@@ -1,6 +1,5 @@
 package com.mohammadjafari.sortview.media.probe
 
-import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
@@ -56,7 +55,7 @@ data class IntegrityScanState(
  */
 class IntegrityScanner(
     private val fileProbe: FileProbe,
-    private val ignoreStore: IntegrityIgnoreStore? = null,
+    private val ignoreStore: IgnoreLookup? = null,
     private val cache: ProbeCache? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val parallelism: Int = 2,

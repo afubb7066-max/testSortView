@@ -2,35 +2,26 @@ package com.mohammadjafari.sortview.ui
 
 import android.content.Context
 import androidx.annotation.StringRes
+import com.mohammadjafari.sortview.core.i18n.resolveStatus as coreResolveStatus
+import com.mohammadjafari.sortview.core.model.plus as corePlus
+import com.mohammadjafari.sortview.core.model.statusOf as coreStatusOf
 
 /**
- * Status messages with the desktop "{x}" placeholder style
- * (compatibility contract #6): the string resources keep the exact
- * canonical English texts (values/) and the exact Persian translations
- * copied from desktop/app_i18n.py (values-fa/), and {x} tokens are filled
- * with .replace() instead of Android's %1$s format.
+ * Compatibility forwarders inside `ui` pointing downward to `core.model` and
+ * `core.i18n` so legacy UI screens compile without import churn while all
+ * non-UI layers (controllers, services, core) import `core.*` directly.
  */
-data class StatusPart(@StringRes val res: Int, val args: List<Pair<String, Any>> = emptyList())
-
-data class StatusMessage(val parts: List<StatusPart>)
+typealias StatusPart = com.mohammadjafari.sortview.core.model.StatusPart
+typealias StatusMessage = com.mohammadjafari.sortview.core.model.StatusMessage
+typealias SortFile = com.mohammadjafari.sortview.core.model.SortFile
+typealias SortUiState = com.mohammadjafari.sortview.core.model.SortUiState
+typealias CategoryMenuAction = com.mohammadjafari.sortview.core.model.CategoryMenuAction
 
 fun statusOf(@StringRes res: Int, vararg args: Pair<String, Any>): StatusMessage =
-    StatusMessage(listOf(StatusPart(res, args.toList())))
+    coreStatusOf(res, *args)
 
-/** Concatenate messages without separator, like the desktop status.setText(a + b). */
 operator fun StatusMessage.plus(other: StatusMessage): StatusMessage =
-    StatusMessage(parts + other.parts)
+    this.corePlus(other)
 
-/** Resolve + format a message for display. */
-fun Context.resolveStatus(msg: StatusMessage?): String {
-    if (msg == null) return ""
-    val sb = StringBuilder()
-    for (part in msg.parts) {
-        var text = getString(part.res)
-        for ((key, value) in part.args) {
-            text = text.replace("{$key}", value.toString())
-        }
-        sb.append(text)
-    }
-    return sb.toString()
-}
+fun Context.resolveStatus(msg: StatusMessage?): String =
+    this.coreResolveStatus(msg)
