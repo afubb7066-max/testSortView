@@ -40,3 +40,21 @@ subprojects {
         })
     }
 }
+
+gradle.addListener(object : org.gradle.api.execution.TaskExecutionListener {
+    override fun beforeExecute(task: org.gradle.api.Task) = Unit
+
+    override fun afterExecute(task: org.gradle.api.Task, state: org.gradle.api.tasks.TaskState) {
+        val failure = state.failure ?: return
+        val details = generateSequence(failure as Throwable?) { it.cause }
+            .map { "${it.javaClass.simpleName}: ${it.message?.lineSequence()?.firstOrNull().orEmpty()}" }
+            .joinToString(" <- ")
+            .take(1500)
+            .replace("%", "%25")
+            .replace("\r", "%0D")
+            .replace("\n", "%0A")
+            .replace(":", "%3A")
+            .replace(",", "%2C")
+        println("::error title=Gradle task failure::$task $details")
+    }
+})
