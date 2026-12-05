@@ -3,6 +3,7 @@ package com.mohammadjafari.sortview.media.probe
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -203,6 +204,37 @@ class R7EdgeCaseRegressionTest {
         }
         assertEquals(IntegrityStatus.OK, deepProbe.probe(pdf, ProbeDepth.QUICK).status)
         assertEquals(IntegrityStatus.SUSPECT, deepProbe.probe(pdf, ProbeDepth.DEEP).status)
+    }
+
+    @Test
+    fun tinyValidMp4TrackAndDecodeFailuresStaySuspectNotDefinitelyCorrupt() {
+        val tinyMp4 = mp4Box(
+            "ftyp",
+            "mp42\u0000\u0000\u0000\u0000mp42isom".toByteArray(Charsets.US_ASCII),
+        ) + mp4Box("moov", ByteArray(24) { 0x11 })
+
+        val cases = listOf(
+            ProbeDepth.QUICK to ProbeReason.VIDEO_TRACK_MISSING,
+            ProbeDepth.QUICK to ProbeReason.VIDEO_NO_SAMPLES,
+            ProbeDepth.DEEP to ProbeReason.DECODE_FAILED,
+            ProbeDepth.DEEP to ProbeReason.VIDEO_BLACK_FRAMES,
+        )
+        for ((depth, reason) in cases) {
+            val file = tmp.newFile("tiny_${depth.name.lowercase()}_${reason.name.lowercase()}.mp4")
+                .apply { writeBytes(tinyMp4) }
+            assertTrue("fixture should be a small video", file.length() < 1_024L)
+            val platform = object : PlatformProbeDelegate {
+                override fun probeImage(file: java.io.File, depth: ProbeDepth) = ImagePlatformOutcome(ok = true)
+                override fun probeVideo(file: java.io.File, depth: ProbeDepth) =
+                    MediaPlatformOutcome(ok = false, reason = reason)
+                override fun probeAudio(file: java.io.File) = MediaPlatformOutcome(ok = true)
+                override fun probePdf(file: java.io.File) = PdfPlatformOutcome.OK
+            }
+
+            val result = FileProbe(platform = platform, cache = null).probe(file, depth)
+            assertEquals("$depth $reason", IntegrityStatus.SUSPECT, result.status)
+            assertEquals("$depth $reason", reason, result.reason)
+        }
     }
 
     @Test
