@@ -6,6 +6,5 @@
     <exclude domain="file" path="undo_journal.json" />
     <!-- Legacy cache under filesDir, if present. -->
     <exclude domain="file" path="cache/" />
-    <!-- Regenerable files under Context.cacheDir. -->
-    <exclude domain="cache" path="." />
+    <!-- Android excludes Context.cacheDir from Auto Backup by default. -->
 </full-backup-content>

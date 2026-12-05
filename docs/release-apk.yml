@@ -28,6 +28,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Android backup rules guard
+        run: python3 scripts/check-backup-rules.py
+
       - name: Validate tag, version, and signing configuration
         id: preflight
         shell: bash

@@ -99,7 +99,7 @@ def main() -> int:
         for path in ROOT.rglob("*")
         if path.is_file()
         and path.suffix.lower() in REPORT_SUFFIXES
-        and "lint" in path.name.lower()
+        and path.name.lower().startswith("lint-results")
     ) if ROOT.exists() else []
 
     if not reports:
