@@ -49,8 +49,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
-import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
+import com.mohammadjafari.sortview.media.probe.autoSelectDefinitelyCorruptMedia
 import com.mohammadjafari.sortview.ui.InvalidDestinationSnackbarEffect
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
@@ -106,14 +106,8 @@ fun CorruptFilesScreen(
                 // begin while a large recursive tree is still being enumerated.
                 graph.scanIntegrityCandidates(File(folder), recursive) { file -> emit(file) }
             }
-            // Pre-select DEFINITELY_CORRUPT images/videos only; docs/archives/audio & SUSPECT stay manual (R7).
-            selectedPaths = if (finalState.failed) {
-                emptySet()
-            } else {
-                finalState.definitelyCorrupt
-                    .filter { it.result.kind == MediaGroup.IMAGE || it.result.kind == MediaGroup.VIDEO }
-                    .mapTo(LinkedHashSet()) { it.path }
-            }
+            // Pure, JVM-tested policy: only definite image/video findings are preselected.
+            selectedPaths = autoSelectDefinitelyCorruptMedia(finalState)
         }
     }
 

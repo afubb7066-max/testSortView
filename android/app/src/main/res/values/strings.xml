@@ -414,6 +414,8 @@
     <string name="corrupt_reason_video_track_missing">Video file contains no video track</string>
     <string name="corrupt_reason_video_no_samples">Video track has no readable samples</string>
     <string name="corrupt_reason_video_black_frames">Sampled frames are almost entirely black; review manually</string>
+    <string name="corrupt_reason_video_codec_unsupported">This device has no reported decoder for this video codec</string>
+    <string name="corrupt_reason_video_codec_check_unavailable">Could not verify decoder support for this video</string>
     <string name="corrupt_reason_zero_duration">Media reports zero duration</string>
     <string name="corrupt_reason_wrong_ext">Healthy file with mismatched extension</string>
     <string name="corrupt_reason_unsupported">Format not natively verifiable</string>

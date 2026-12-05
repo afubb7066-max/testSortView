@@ -218,6 +218,8 @@ class R7EdgeCaseRegressionTest {
             ProbeDepth.QUICK to ProbeReason.VIDEO_NO_SAMPLES,
             ProbeDepth.DEEP to ProbeReason.DECODE_FAILED,
             ProbeDepth.DEEP to ProbeReason.VIDEO_BLACK_FRAMES,
+            ProbeDepth.DEEP to ProbeReason.VIDEO_CODEC_UNSUPPORTED,
+            ProbeDepth.DEEP to ProbeReason.VIDEO_CODEC_CHECK_UNAVAILABLE,
         )
         for ((depth, reason) in cases) {
             val file = tmp.newFile("tiny_${depth.name.lowercase()}_${reason.name.lowercase()}.mp4")

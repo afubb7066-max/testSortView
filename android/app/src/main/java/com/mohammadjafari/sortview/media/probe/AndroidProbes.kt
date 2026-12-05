@@ -25,14 +25,14 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
     private const val MAX_DEEP_VIDEO_MS = 10_000L
 
     /** Cached lowercase video decoder MIME types supported by this device. */
-    private val supportedVideoMimes: Set<String> by lazy {
+    private val supportedVideoMimes: Set<String>? by lazy {
         runCatching {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
                 .filterNot { it.isEncoder }
                 .flatMap { it.supportedTypes.asIterable() }
                 .map { it.lowercase() }
                 .toSet()
-        }.getOrDefault(emptySet())
+        }.getOrNull()
     }
 
     override fun probeImage(file: File, depth: ProbeDepth): ImagePlatformOutcome {
@@ -154,6 +154,13 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
             }
             extractor.selectTrack(videoTrackIdx)
             val hasReadableSample = extractor.sampleTime >= 0L
+            val frameProbeDecision = deepVideoFrameProbeDecision(
+                depth = depth,
+                hasReadableSample = hasReadableSample,
+                videoMime = videoMime,
+                isHdrVideo = isHdrVideo,
+                supportedVideoMimes = supportedVideoMimes,
+            )
 
             var deepFrameFailed = false
             var blackFrameSignal = false
@@ -163,14 +170,11 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 width = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                 height = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-                // Deep mode samples a few frames ONLY when the device supports the
-                // codec and video is non-HDR (10-bit HDR often returns null on mid-range MMR).
-                if (depth == ProbeDepth.DEEP &&
-                    hasReadableSample &&
-                    videoMime != null &&
-                    !isHdrVideo &&
-                    videoMime.lowercase() in supportedVideoMimes
-                ) {
+                // Deep mode samples frames only when a decoder is reported and the
+                // stream is non-HDR (10-bit HDR often returns null on mid-range MMR).
+                // The decision below keeps an unverified/unsupported codec from falling
+                // through as a healthy Deep result.
+                if (frameProbeDecision == DeepVideoFrameProbeDecision.SAMPLE_FRAMES) {
                     // Sample three points, including early frames: a single midpoint can miss
                     // short/cut-off clips. If duration metadata is absent, still test time zero.
                     // Only a consistent near-black signal is SUSPECT; dark scenes are not proof
@@ -202,7 +206,12 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     }
                 }
             } catch (_: Throwable) {
-                // Non-fatal: codec metadata may fail on exotic streams.
+                // If Deep was able to request frame validation, a framework
+                // failure leaves playability unverified. Keep it manual-review
+                // SUSPECT instead of allowing the result to fall through as OK.
+                if (frameProbeDecision == DeepVideoFrameProbeDecision.SAMPLE_FRAMES) {
+                    deepFrameFailed = true
+                }
             } finally {
                 runCatching { mmr.release() }
             }
@@ -228,6 +237,26 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     height = height,
                     durationMs = durationMs,
                     reason = ProbeReason.VIDEO_NO_SAMPLES,
+                )
+            }
+            if (frameProbeDecision == DeepVideoFrameProbeDecision.UNSUPPORTED_CODEC) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    width = width,
+                    height = height,
+                    durationMs = durationMs,
+                    reason = ProbeReason.VIDEO_CODEC_UNSUPPORTED,
+                )
+            }
+            if (frameProbeDecision == DeepVideoFrameProbeDecision.CODEC_CHECK_UNAVAILABLE) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    width = width,
+                    height = height,
+                    durationMs = durationMs,
+                    reason = ProbeReason.VIDEO_CODEC_CHECK_UNAVAILABLE,
                 )
             }
             if (deepFrameFailed) {
