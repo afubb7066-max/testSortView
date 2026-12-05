@@ -28,6 +28,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Android backup rules guard
+        run: python3 scripts/check-backup-rules.py
+
       - name: Validate tag, version, and signing configuration
         id: preflight
         shell: bash
@@ -126,6 +129,10 @@ jobs:
           SORTVIEW_KEY_ALIAS: ${{ secrets.SORTVIEW_KEY_ALIAS }}
           SORTVIEW_KEY_PASSWORD: ${{ secrets.SORTVIEW_KEY_PASSWORD }}
         run: gradle -p android --no-daemon assembleRelease
+
+      - name: Report release lint findings
+        if: failure()
+        run: python3 scripts/report-android-lint.py
 
       # Resource shrinking may shorten packaged resource paths, so verify
       # the five raster icon configurations from aapt2's resource table.
