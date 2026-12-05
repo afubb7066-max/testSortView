@@ -23,7 +23,7 @@
 
 ### بدهی‌های انتشار/نسخه‌گذاری
 
-- **`S00` — گارد tag/نسخه و مسیر unsigned/signed:** پیاده‌سازی در `.github/workflows/release-apk.yml` و آینهٔ `docs/release-apk.yml` قرار دارد؛ tag باید با `versionName` برابر و انتشار tag‌شده باید امضاشده باشد. `workflow_dispatch` روی شاخه با ورودی `unsigned_artifact` می‌تواند APK unsigned بسازد و هرگز Release منتشر نمی‌کند. تا پاس‌شدن CI این تغییر را نهایی علامت نزنید.
+- [x] **`S00` — گارد tag/نسخه و مسیر unsigned/signed:** گارد تطبیق tag با `versionName` و الزام امضای tag، به‌همراه مسیر APK آزمایشی unsigned با ورودی `unsigned_artifact`، در workflow اجرایی و آینهٔ مستند پیاده‌سازی و با CI تأیید شد. اجرای دستی روی شاخه GitHub Release نمی‌سازد.
 - **`S31a` — انتشار S48:** پس از پذیرش `[DEVICE]`، ساخت APK امضاشده، تأیید Release و به‌روزرسانی خلاصهٔ `CHANGELOG.md`.
 - **انتشار عمومی آینده:** snapshot تمیز Android با نام برنامه‌ریزی‌شدهٔ `v1.0.0` را خود کاربر پس از آماده‌شدن منتشر می‌کند؛ مقصد دقیق هنوز جداگانه انتخاب می‌شود و مخزن دسکتاپ دست‌نخورده می‌ماند.
 
@@ -43,7 +43,7 @@
 
 - **تکمیل‌شده در سورس:** `S01`، `S02`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S48:** تست‌های JVM و CI ادغام‌شده سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. گیت `[DEVICE]` برای انتشار باز است.
-- **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 برای گارد tag/version و unsigned/signed در این تغییر پیاده‌سازی شده و پس از CI سبز نهایی می‌شود. S31a منتظر پذیرش دستگاهی و تصمیم انتشار است.
+- **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 با اجرای موفق `Release APK` در run `47568983390` و Build APK در run `47569025154` تکمیل شد. `unsigned_artifact=true` یک APK آزمایشی بدون امضا ساخت و فقط به‌عنوان artifact آپلود کرد؛ هیچ tag یا Release ایجاد نشد. S31a همچنان منتظر پذیرش دستگاهی و تصمیم انتشار است.
 - **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
 - **موارد باز در نقشهٔ محصول:** `S03`، `S03b`، فاز ۱ (`S04`–`S18`)، بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)، فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). از checkbox هر گام برای وضعیت دقیق استفاده شود؛ شمار کل قدیمی مبنا نیست.
 
@@ -88,9 +88,9 @@
 
 ### فاز ۰ — تثبیت زیرساخت پایه و نگهبان‌های CI (`S00`–`S03b`)
 
-- [ ] **S00 — گارد Release tag/metadata و signed/unsigned**
+- [x] **S00 — گارد Release tag/metadata و signed/unsigned**
   - **فایل‌ها:** `.github/workflows/release-apk.yml`, `docs/release-apk.yml`, `android/app/build.gradle.kts`.
-  - **کار:** tag باید دقیقاً برابر `v<versionName>` باشد؛ tag Release بدون هر چهار Secret امضا Fail شود؛ `workflow_dispatch` روی شاخه با ورودی `unsigned_artifact` بتواند APK unsigned بسازد و Release منتشر نکند؛ Gradle رشتهٔ خالیِ keystore را مانند مقدار unset بشناسد. پیاده‌سازی در کاندید جاری انجام شده و پس از CI سبز تکمیل علامت می‌خورد.
+  - **کار و تأیید:** tag باید دقیقاً برابر `v<versionName>` باشد و tag انتشار هر چهار Secret امضا را لازم دارد؛ `workflow_dispatch` روی شاخه با `unsigned_artifact=true` APK unsigned می‌سازد و GitHub Release منتشر نمی‌کند؛ Gradle keystore خالی را مانند مقدار unset می‌شناسد. preflight با `bash -n` و سناریوهای unsigned/signed/tag آزموده شد؛ run `47568983390` تست JVM، ساخت APK، raster check و آپلود artifact را گذراند و امضا و انتشار Release را skip کرد. CI ساخت Debug برای commit نهایی `34430d3` نیز در run `47569025154` سبز شد. هیچ tag یا Release تازه‌ای ساخته نشد.
 
 - [x] **S01 — نگهبان حجم فایل در CI (`P0.2`)**
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.
