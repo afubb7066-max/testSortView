@@ -35,7 +35,31 @@ jobs:
       - name: Build debug APK
         run: gradle -p android --no-daemon assembleDebug
       - name: JVM unit tests
-        run: gradle -p android --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          gradle -p android --no-daemon testDebugUnitTest --console=plain 2>&1 \
+            | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+      - name: Report Kotlin test compiler diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          log = Path(os.environ["RUNNER_TEMP"]) / "test-debug-unit-test.log"
+          diagnostics = [
+              line.rstrip()
+              for line in log.read_text(errors="replace").splitlines()
+              if line.lstrip().startswith("e:")
+          ] if log.exists() else []
+          for line in diagnostics:
+              escaped = (line.replace("%", "%25").replace("\r", "%0D")
+                        .replace("\n", "%0A").replace(":", "%3A")
+                        .replace(",", "%2C"))
+              print(f"::error title=Kotlin test compiler::{escaped}")
+          if not diagnostics:
+              print("::warning title=Kotlin test compiler::No compiler diagnostic lines were captured.")
+          PY
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
