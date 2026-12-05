@@ -192,6 +192,41 @@ class CategoryControllerTest {
         assertEquals(listOf("A"), state.value.categories.map { it.name })
     }
 
+    @Test
+    fun addCategoriesFromSubfolders_usesEachImmediateFolderNameAndPath() {
+        val parent = tmp.newFolder("category-parent")
+        val photos = File(parent, "Photos").apply { mkdirs() }
+        val videos = File(parent, "Videos").apply { mkdirs() }
+        File(photos, "Nested").mkdirs()
+        File(parent, "notes.txt").writeText("not a folder")
+        val state = newState()
+        val (category, _) = controller(state, RecordingEngine())
+
+        category.addCategoriesFromSubfolders(parent.path)
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_CATEGORIES_ADDED_N }
+
+        assertEquals(listOf("Photos", "Videos"), state.value.categories.map { it.name })
+        assertEquals(
+            listOf(photos.absolutePath, videos.absolutePath),
+            state.value.categories.map { it.path },
+        )
+        assertEquals(MsgKey.MSG_CATEGORIES_ADDED_N, state.value.status?.parts?.first()?.msgKey)
+        assertEquals(listOf("n" to 2), state.value.status?.parts?.first()?.args)
+    }
+
+    @Test
+    fun addCategoriesFromSubfolders_withoutChildrenReportsAnError() {
+        val parent = tmp.newFolder("empty-category-parent")
+        val state = newState()
+        val (category, _) = controller(state, RecordingEngine())
+
+        category.addCategoriesFromSubfolders(parent.path)
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.ERR_NO_SUBFOLDERS }
+
+        assertTrue(state.value.categories.isEmpty())
+        assertEquals(MsgKey.ERR_NO_SUBFOLDERS, state.value.status?.parts?.first()?.msgKey)
+    }
+
     // ---------------- remove / reorder / menu ----------------
 
     @Test

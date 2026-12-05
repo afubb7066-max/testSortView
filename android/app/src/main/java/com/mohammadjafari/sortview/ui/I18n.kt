@@ -37,6 +37,7 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.ERR_AVATAR_FAILED -> R.string.err_avatar_failed
     MsgKey.ERR_INVALID_FOLDER -> R.string.err_invalid_folder
     MsgKey.ERR_INVALID_CATEGORY_DESTINATION -> R.string.err_invalid_category_destination
+    MsgKey.ERR_NO_SUBFOLDERS -> R.string.err_no_subfolders
     MsgKey.ERR_NO_CATEGORY_ASSIGNED -> R.string.err_no_category_assigned
     MsgKey.ERR_NO_SETS -> R.string.err_no_sets
     MsgKey.ERR_PATH_EMPTY -> R.string.err_path_empty
@@ -51,6 +52,7 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.FEED_LOADING_FOLDER -> R.string.feed_loading_folder
     MsgKey.MSG_AVATAR_SAVED -> R.string.msg_avatar_saved
     MsgKey.MSG_CANCELLATION_REQUESTED -> R.string.msg_cancellation_requested
+    MsgKey.MSG_CATEGORIES_ADDED_N -> R.string.msg_categories_added_n
     MsgKey.MSG_CATEGORY_ADDED -> R.string.msg_category_added
     MsgKey.MSG_CATEGORY_EDITED -> R.string.msg_category_edited
     MsgKey.MSG_CATEGORY_ORDER_CHANGED -> R.string.msg_category_order_changed

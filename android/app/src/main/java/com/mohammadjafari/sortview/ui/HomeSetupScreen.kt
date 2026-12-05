@@ -82,6 +82,27 @@ fun HomeSetupScreen(
         pendingAvatarCat = null
         if (uri != null && cat != null) vm.setCategoryAvatarImage(cat, uri)
     }
+    var showSubfolderCategoryPicker by remember { mutableStateOf(false) }
+    val subfolderCategoryTreePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree(),
+    ) { uri ->
+        showSubfolderCategoryPicker = false
+        if (uri != null) vm.addCategoriesFromSubfoldersTreeUri(uri)
+    }
+    if (showSubfolderCategoryPicker) {
+        StorageBrowserSheet(
+            onDismiss = { showSubfolderCategoryPicker = false },
+            initialDir = st.lastBrowseDir,
+            onPicked = { picked ->
+                showSubfolderCategoryPicker = false
+                vm.addCategoriesFromSubfolders(picked.path)
+            },
+            onOpenSystemPicker = {
+                subfolderCategoryTreePicker.launch(vm.categoryTreeUriHint())
+            },
+            rootPickWarns = false,
+        )
+    }
 
     Column(
         modifier = Modifier
@@ -160,6 +181,17 @@ fun HomeSetupScreen(
             }) {
                 Text(stringResource(R.string.btn_add_category))
             }
+        }
+        Text(
+            text = stringResource(R.string.setup_category_batch_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(
+            onClick = { showSubfolderCategoryPicker = true },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.btn_add_categories_from_subfolders))
         }
         if (st.categories.isEmpty()) {
             Text(

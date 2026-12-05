@@ -18,39 +18,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One flagged entry displayed on the Corrupt Files screen. */
-data class IntegrityFinding(
-    val path: String,
-    val name: String,
-    val sizeBytes: Long,
-    val lastModified: Long,
-    val result: ProbeResult,
-)
-
-/** Live UI state emitted by [IntegrityScanner]. */
-data class IntegrityScanState(
-    val running: Boolean = false,
-    val paused: Boolean = false,
-    val done: Boolean = false,
-    val cancelled: Boolean = false,
-    /** The source is still enumerating candidate paths. */
-    val discovering: Boolean = false,
-    /** Number of paths emitted by the source so far (including skipped files). */
-    val discovered: Int = 0,
-    /** True when the source failed; any findings are partial and not auto-selected. */
-    val failed: Boolean = false,
-    val depth: ProbeDepth = ProbeDepth.QUICK,
-    /** Eligible files to probe, excluding missing, ignored, and deferred paths. */
-    val total: Int = 0,
-    val scanned: Int = 0,
-    val deferredCount: Int = 0,
-    val ignoredCount: Int = 0,
-    val unsupportedCount: Int = 0,
-    val definitelyCorrupt: List<IntegrityFinding> = emptyList(),
-    val suspect: List<IntegrityFinding> = emptyList(),
-    val wrongExtension: List<IntegrityFinding> = emptyList(),
-)
-
 /**
  * Bounded-parallel corrupt-file scanner (S24).
  *
@@ -138,6 +105,7 @@ class IntegrityScanner(
         discoverFiles: suspend (suspend (File) -> Unit) -> Unit,
     ): IntegrityScanState = withContext(ioDispatcher) {
         val scanGeneration = generation.incrementAndGet()
+        val startedAtMs = clockMs()
         pausedFlag = false
 
         fun publish(transform: (IntegrityScanState) -> IntegrityScanState) {
@@ -151,6 +119,7 @@ class IntegrityScanner(
                 running = true,
                 discovering = true,
                 depth = depth,
+                startedAtMs = startedAtMs,
             )
         }
 
@@ -162,6 +131,7 @@ class IntegrityScanner(
         val ignoredCounter = AtomicInteger(0)
         val unsupportedCounter = AtomicInteger(0)
         val discoveredCounter = AtomicInteger(0)
+        val processedCounter = AtomicInteger(0)
         val findingLock = Any()
         val corruptAcc = mutableListOf<IntegrityFinding>()
         val suspectAcc = mutableListOf<IntegrityFinding>()
@@ -171,6 +141,7 @@ class IntegrityScanner(
             publish { current ->
                 current.copy(
                     discovered = discoveredCounter.get(),
+                    processed = processedCounter.get(),
                     total = totalCounter.get(),
                     scanned = scannedCounter.get(),
                     deferredCount = deferredCounter.get(),
@@ -178,6 +149,11 @@ class IntegrityScanner(
                     unsupportedCount = unsupportedCounter.get(),
                 )
             }
+        }
+
+        fun markProcessed() {
+            val processed = processedCounter.incrementAndGet()
+            if (processed == 1 || processed % PROGRESS_UI_STRIDE == 0) publishCounts()
         }
 
         suspend fun waitUntilResumed() {
@@ -198,18 +174,21 @@ class IntegrityScanner(
 
                             // The source can race with deletes or may emit a
                             // directory whose name has a known media suffix.
-                            if (!file.exists() || !file.isFile) continue
+                            if (!file.exists() || !file.isFile) {
+                                markProcessed()
+                                continue
+                            }
 
                             val beforeSize = file.length()
                             val beforeMtime = file.lastModified()
                             if (isDeferredInProgress(file.extension, beforeMtime, clockMs())) {
-                                val deferred = deferredCounter.incrementAndGet()
-                                if (deferred == 1 || deferred % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                deferredCounter.incrementAndGet()
+                                markProcessed()
                                 continue
                             }
                             if (ignoreStore?.isIgnored(file) == true) {
-                                val ignored = ignoredCounter.incrementAndGet()
-                                if (ignored == 1 || ignored % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                ignoredCounter.incrementAndGet()
+                                markProcessed()
                                 continue
                             }
 
@@ -223,12 +202,14 @@ class IntegrityScanner(
                             // than cache/report a partial download or write.
                             if (file.length() != beforeSize || file.lastModified() != beforeMtime) {
                                 totalCounter.decrementAndGet()
-                                val deferred = deferredCounter.incrementAndGet()
-                                if (deferred == 1 || deferred % PROGRESS_UI_STRIDE == 0) publishCounts()
+                                deferredCounter.incrementAndGet()
+                                markProcessed()
                                 continue
                             }
 
                             val count = scannedCounter.incrementAndGet()
+                            val processed = processedCounter.incrementAndGet()
+                            if (processed == 1 || processed % PROGRESS_UI_STRIDE == 0) publishCounts()
                             val finding = when (result.status) {
                                 IntegrityStatus.DEFINITELY_CORRUPT,
                                 IntegrityStatus.SUSPECT,
@@ -248,7 +229,7 @@ class IntegrityScanner(
 
                             if (finding != null ||
                                 result.status == IntegrityStatus.UNSUPPORTED ||
-                                count % PROGRESS_UI_STRIDE == 0
+                                processed % PROGRESS_UI_STRIDE == 0
                             ) {
                                 synchronized(findingLock) {
                                     if (finding != null) {
@@ -262,6 +243,7 @@ class IntegrityScanner(
                                     publish { current ->
                                         current.copy(
                                             discovered = discoveredCounter.get(),
+                                            processed = processedCounter.get(),
                                             total = totalCounter.get(),
                                             scanned = count,
                                             deferredCount = deferredCounter.get(),
@@ -289,7 +271,13 @@ class IntegrityScanner(
                 } finally {
                     queue.close()
                 }
-                publish { current -> current.copy(discovering = false, discovered = discoveredCounter.get()) }
+                publish {
+                    it.copy(
+                        discovering = false,
+                        discovered = discoveredCounter.get(),
+                        processed = processedCounter.get(),
+                    )
+                }
                 workers.joinAll()
             }
 
@@ -302,6 +290,7 @@ class IntegrityScanner(
                     cancelled = false,
                     discovering = false,
                     discovered = discoveredCounter.get(),
+                    processed = processedCounter.get(),
                     total = totalCounter.get(),
                     scanned = scannedCounter.get(),
                     deferredCount = deferredCounter.get(),
@@ -322,6 +311,7 @@ class IntegrityScanner(
                     discovering = false,
                     cancelled = true,
                     discovered = discoveredCounter.get(),
+                    processed = processedCounter.get(),
                     total = totalCounter.get(),
                     scanned = scannedCounter.get(),
                     deferredCount = deferredCounter.get(),
@@ -343,6 +333,7 @@ class IntegrityScanner(
                     discovering = false,
                     failed = true,
                     discovered = discoveredCounter.get(),
+                    processed = processedCounter.get(),
                     total = totalCounter.get(),
                     scanned = scannedCounter.get(),
                     deferredCount = deferredCounter.get(),

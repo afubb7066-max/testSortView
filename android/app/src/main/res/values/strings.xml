@@ -17,6 +17,8 @@
     <string name="action_move_up">Move up</string>
     <string name="action_move_down">Move down</string>
     <string name="btn_add_category">+ Add Category</string>
+    <string name="btn_add_categories_from_subfolders">Add categories from subfolders</string>
+    <string name="setup_category_batch_hint">Choose a parent folder; each immediate subfolder becomes a category whose destination is that same folder.</string>
     <string name="btn_cancel_transfers">Cancel transfers</string>
     <string name="btn_undo_move">Undo move</string>
     <string name="undo_cd">Move the files of the last transfer back to their original folder (Ctrl+Z)</string>
@@ -41,6 +43,7 @@
     <string name="chk_recursive">Include files from subfolders (recursive)</string>
     <string name="chk_recursive_hint">Checked: files inside all subfolders are listed too. Unchecked: only the files of this folder.</string>
     <string name="err_invalid_folder">Invalid folder</string>
+    <string name="err_no_subfolders">No immediate subfolders were found.</string>
     <string name="err_invalid_category_destination">Choose a writable folder inside a mounted storage volume. The storage root and its parent are not valid destinations.</string>
     <string name="quick_category_destination_folder">Destination folder</string>
     <string name="quick_category_destination_hint">Select or enter the exact category folder (for example, /storage/emulated/0/Clips), not the storage root.</string>
@@ -200,6 +203,7 @@
     <string name="msg_source_missing">Source file does not exist</string>
     <string name="msg_already_in_destination">File is already in the destination folder</string>
     <string name="msg_copy_size_mismatch">Copy size mismatch — the original file was kept</string>
+    <string name="msg_categories_added_n">Added {n} categories from subfolders.</string>
     <string name="msg_category_added">Category added</string>
     <string name="msg_category_edited">Category edited</string>
     <string name="msg_category_removed">Category removed</string>
@@ -346,6 +350,10 @@
     <string name="corrupt_resume">Resume</string>
     <string name="corrupt_progress_summary">Checked %1$d of %2$d • %3$d definite • %4$d suspect</string>
     <string name="corrupt_discovery_summary">Found %1$d paths • checked %2$d • %3$d definite • %4$d suspect</string>
+    <string name="corrupt_metrics_discovering">%1$d%% of found • elapsed %2$s • remaining %3$s</string>
+    <string name="corrupt_metrics_scanning">%1$d%% complete • elapsed %2$s • remaining %3$s</string>
+    <string name="corrupt_eta_calculating">estimating…</string>
+    <string name="corrupt_eta_unavailable">—</string>
     <string name="corrupt_scan_failed">Scan could not finish. Check folder access and try again.</string>
     <string name="corrupt_scan_cancelled">Scan cancelled.</string>
     <string name="corrupt_wrong_ext_note">%1$d healthy files with mismatched extension</string>
@@ -354,6 +362,7 @@
     <string name="corrupt_unsupported_note">%1$d unsupported files excluded</string>
     <string name="corrupt_tab_definite">Corrupt (%1$d)</string>
     <string name="corrupt_tab_suspect">Suspect (%1$d)</string>
+    <string name="corrupt_tab_wrong_ext">Wrong extension (%1$d)</string>
     <string name="corrupt_filter_all">All</string>
     <string name="corrupt_filter_image">Images</string>
     <string name="corrupt_filter_video">Videos</string>
@@ -361,11 +370,13 @@
     <string name="corrupt_filter_doc">Docs &amp; Archives</string>
     <string name="corrupt_definite_desc">Proven structural damage — photos &amp; videos pre-selected; docs/archives/audio manual</string>
     <string name="corrupt_suspect_desc">Unusual or undecodable — unchecked by default, review first</string>
+    <string name="corrupt_wrong_ext_desc">Healthy files whose contents do not match their filename extension.</string>
     <string name="corrupt_select_all">Select all</string>
     <string name="corrupt_deselect_all">Clear</string>
     <string name="corrupt_pick_folder_first">Select a source folder with files first.</string>
     <string name="corrupt_empty_definite">No definitely corrupt files found.</string>
     <string name="corrupt_empty_suspect">No suspect files found.</string>
+    <string name="corrupt_empty_wrong_ext">No files with a mismatched extension found.</string>
     <string name="corrupt_ignore_btn">It\u2019s fine</string>
     <string name="corrupt_move_selected_btn">Move %1$d files to category…</string>
     <string name="corrupt_moved_snackbar">Moved %1$d files to %2$s</string>

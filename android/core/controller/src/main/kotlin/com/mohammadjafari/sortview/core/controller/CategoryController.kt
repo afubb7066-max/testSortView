@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 
 /**
  * v1.5.3 refactor part 4: the category domain extracted from SortViewModel
@@ -221,6 +222,62 @@ class CategoryController(
                     ?.takeIf { it.isNotBlank() }
                     ?: f.name,
             )
+        }
+    }
+
+    /**
+     * Add one category for each immediate child directory of [parentPath].
+     * Each generated name comes from the child directory's name, and its
+     * destination remains that exact child path (not the selected parent).
+     */
+    fun addCategoriesFromSubfolders(parentPath: String) {
+        if (parentPath.isBlank()) {
+            state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_FOLDER)) }
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val parent = File(parentPath)
+            if (!parent.isDirectory) {
+                state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_FOLDER)) }
+                return@launch
+            }
+            val children = try {
+                parent.listFiles()?.filter { it.isDirectory }
+                    ?.sortedBy { it.name.lowercase(Locale.ROOT) }
+                    ?: emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (children.isEmpty()) {
+                state.update { it.copy(status = statusOf(MsgKey.ERR_NO_SUBFOLDERS)) }
+                return@launch
+            }
+
+            val generated = children.map { child ->
+                Category(name = child.name, path = child.absolutePath)
+            }
+            val allDestinationsValid = try {
+                generated.all { destinationValidator.isValidDestination(File(it.path)) }
+            } catch (_: Exception) {
+                false
+            }
+            if (!allDestinationsValid) {
+                state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
+                return@launch
+            }
+
+            var addedCount = 0
+            state.update { current ->
+                val existing = normalizeCategories(current.categories)
+                val merged = normalizeCategories(existing + generated)
+                addedCount = merged.count { it !in existing }
+                current.copy(
+                    categories = merged,
+                    invalidCategoryPaths = invalidCategoryPaths(merged),
+                    status = statusOf(MsgKey.MSG_CATEGORIES_ADDED_N, "n" to addedCount),
+                )
+            }
+            if (addedCount > 0) config.saveConfig()
         }
     }
 

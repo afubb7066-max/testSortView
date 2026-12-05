@@ -31,6 +31,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.media.probe.IntegrityFinding
 import com.mohammadjafari.sortview.media.probe.IntegrityScanState
+import com.mohammadjafari.sortview.media.probe.IntegrityStatus
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** Reusable UI subcomponents for [CorruptFilesScreen]. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +62,17 @@ internal fun ScanControlHeader(
     onStart: (ProbeDepth) -> Unit,
     onTogglePause: () -> Unit,
 ) {
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(scanState.running, scanState.startedAtMs) {
+        nowMs = System.currentTimeMillis()
+        if (scanState.running) {
+            while (true) {
+                delay(1_000L)
+                nowMs = System.currentTimeMillis()
+            }
+        }
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -100,12 +119,12 @@ internal fun ScanControlHeader(
             }
 
             if (scanState.running || scanState.done) {
-                val frac = if (scanState.total > 0) {
-                    (scanState.scanned.toFloat() / scanState.total.toFloat()).coerceIn(0f, 1f)
-                } else if (scanState.running) {
-                    0f
-                } else {
-                    1f
+                val successful = scanState.done && !scanState.failed && !scanState.cancelled
+                val frac = when {
+                    successful -> 1f
+                    scanState.discovered > 0 ->
+                        (scanState.processed.toFloat() / scanState.discovered.toFloat()).coerceIn(0f, 1f)
+                    else -> 0f
                 }
                 if (scanState.running) {
                     if (scanState.discovering) {
@@ -132,6 +151,42 @@ internal fun ScanControlHeader(
                             scanState.suspect.size,
                         )
                     },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                val elapsedMs = (nowMs - scanState.startedAtMs).coerceAtLeast(0L)
+                val percent = if (successful) {
+                    100
+                } else if (scanState.discovered > 0) {
+                    ((scanState.processed.toLong() * 100L) / scanState.discovered)
+                        .toInt()
+                        .coerceIn(0, 100)
+                } else {
+                    0
+                }
+                val eta = when {
+                    scanState.failed || scanState.cancelled -> stringResource(R.string.corrupt_eta_unavailable)
+                    scanState.discovering || (scanState.processed == 0 && scanState.discovered > 0) ->
+                        stringResource(R.string.corrupt_eta_calculating)
+                    successful -> formatScanDuration(0L)
+                    scanState.processed > 0 -> {
+                        val remaining = (scanState.discovered - scanState.processed).coerceAtLeast(0)
+                        formatScanDuration((elapsedMs.toDouble() / scanState.processed * remaining).toLong())
+                    }
+                    else -> stringResource(R.string.corrupt_eta_calculating)
+                }
+                Text(
+                    text = stringResource(
+                        if (scanState.discovering) {
+                            R.string.corrupt_metrics_discovering
+                        } else {
+                            R.string.corrupt_metrics_scanning
+                        },
+                        percent,
+                        formatScanDuration(elapsedMs),
+                        eta,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -222,6 +277,7 @@ internal fun FindingRow(
     checked: Boolean,
     onToggle: () -> Unit,
     onIgnore: () -> Unit,
+    allowIgnore: Boolean = true,
 ) {
     Row(
         modifier = Modifier
@@ -260,11 +316,12 @@ internal fun FindingRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                val wrongExtension = finding.result.status == IntegrityStatus.WRONG_EXTENSION
                 Icon(
-                    Icons.Filled.Warning,
+                    if (wrongExtension) Icons.Filled.Info else Icons.Filled.Warning,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.error,
+                    tint = if (wrongExtension) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.error,
                 )
                 Text(
                     text = "${stringResource(probeReasonStringRes(finding.result.reason))} • ${formatByteSize(finding.sizeBytes)}",
@@ -275,8 +332,10 @@ internal fun FindingRow(
                 )
             }
         }
-        TextButton(onClick = onIgnore) {
-            Text(stringResource(R.string.corrupt_ignore_btn))
+        if (allowIgnore) {
+            TextButton(onClick = onIgnore) {
+                Text(stringResource(R.string.corrupt_ignore_btn))
+            }
         }
     }
 }
@@ -294,5 +353,17 @@ internal fun EmptyCenterNote(message: String) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+private fun formatScanDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs.coerceAtLeast(0L) / 1_000L)
+    val seconds = totalSeconds % 60L
+    val minutes = (totalSeconds / 60L) % 60L
+    val hours = totalSeconds / 3_600L
+    return if (hours > 0L) {
+        String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.ROOT, "%d:%02d", totalSeconds / 60L, seconds)
     }
 }

@@ -14,8 +14,9 @@ import java.security.MessageDigest
  * lives in RAM only: returning from the background reuses it, but once
  * Android kills the process the next cold start always ran a full
  * FolderScanner pass and blanked the grid/feed first. This cache persists
- * that listing under `cacheDir/scan/` so a cold start can show the folder
- * with NO scan at all:
+ * that listing in its app-private scan directory (Android wires it to
+ * persistent no-backup storage) so a cold start can show the folder with
+ * NO scan at all:
  *
  *  - fresh (every recorded folder stamp unchanged) → the cached list is
  *    shown immediately and nothing else happens;
@@ -187,6 +188,58 @@ class ScanCache(private val dir: File) {
     fun remove(root: File) {
         try {
             entryFile(dir, root).delete()
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * Best-effort one-time migration of completed entries from an older
+     * cache directory. Only recognized `.scan` entries are copied; writes
+     * land through a temp file so an interrupted migration remains a miss,
+     * never a half-readable listing. Existing destination entries win.
+     */
+    fun importEntriesFrom(sourceDir: File) {
+        val source = try {
+            sourceDir.canonicalFile
+        } catch (_: Exception) {
+            sourceDir.absoluteFile
+        }
+        val destination = try {
+            dir.canonicalFile
+        } catch (_: Exception) {
+            dir.absoluteFile
+        }
+        if (source == destination || !source.isDirectory) return
+        val entries = try {
+            source.listFiles()?.filter { f ->
+                f.isFile && f.name.startsWith("scan_") && f.name.endsWith(ENTRY_SUFFIX)
+            } ?: return
+        } catch (_: Exception) {
+            return
+        }
+        if (entries.isEmpty()) return
+        try {
+            dir.mkdirs()
+            for (entry in entries) {
+                val target = File(dir, entry.name)
+                if (target.exists()) continue
+                val tmp = File(dir, entry.name + "." + System.nanoTime() + TMP_SUFFIX)
+                try {
+                    entry.copyTo(tmp, overwrite = false)
+                    if (!tmp.renameTo(target) && !target.exists()) {
+                        tmp.copyTo(target, overwrite = false)
+                    }
+                } catch (_: Exception) {
+                    // Import is an optimization. A later ordinary scan
+                    // recreates anything that could not be migrated.
+                } finally {
+                    try {
+                        tmp.delete()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            enforceCap()
         } catch (_: Exception) {
         }
     }

@@ -108,6 +108,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         category.applyCategoryFolderPath(resolved.path)
     }
 
+    fun addCategoriesFromSubfoldersTreeUri(uri: Uri) {
+        val resolved = resolveLocalTreeUri(getApplication(), uri, _state) ?: return
+        category.addCategoriesFromSubfolders(resolved.path)
+    }
+
     /** Resolves a tree pick for a quick-create form without changing management-dialog state. */
     fun resolveQuickCategoryTreeUri(uri: Uri): String? =
         resolveLocalTreeUri(getApplication(), uri, _state)?.path
@@ -128,6 +133,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- categories ----------------
 
     fun startAddCategory() = category.startAddCategory()
+
+    fun addCategoriesFromSubfolders(parentPath: String) = category.addCategoriesFromSubfolders(parentPath)
 
     fun startEditCategory(idx: Int) = category.startEditCategory(idx)
 

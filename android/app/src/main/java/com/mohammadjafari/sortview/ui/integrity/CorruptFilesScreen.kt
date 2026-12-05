@@ -23,8 +23,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -154,7 +154,11 @@ fun CorruptFilesScreen(
     }
 
     val visibleList = remember(scanState, activeTab, typeFilter) {
-        val raw = if (activeTab == 0) scanState.definitelyCorrupt else scanState.suspect
+        val raw = when (activeTab) {
+            0 -> scanState.definitelyCorrupt
+            1 -> scanState.suspect
+            else -> scanState.wrongExtension
+        }
         raw.filter { matchesTypeFilter(it.result.kind, typeFilter) }
     }
 
@@ -241,7 +245,7 @@ fun CorruptFilesScreen(
                 failed = scanState.failed,
             )
 
-            TabRow(selectedTabIndex = activeTab) {
+            ScrollableTabRow(selectedTabIndex = activeTab) {
                 Tab(
                     selected = activeTab == 0,
                     onClick = { activeTab = 0 },
@@ -264,6 +268,17 @@ fun CorruptFilesScreen(
                         )
                     },
                 )
+                Tab(
+                    selected = activeTab == 2,
+                    onClick = { activeTab = 2 },
+                    text = {
+                        Text(
+                            stringResource(R.string.corrupt_tab_wrong_ext, scanState.wrongExtension.size),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                )
             }
 
             TypeFilterBar(current = typeFilter, onSelect = { typeFilter = it })
@@ -278,10 +293,10 @@ fun CorruptFilesScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (activeTab == 0) {
-                            stringResource(R.string.corrupt_definite_desc)
-                        } else {
-                            stringResource(R.string.corrupt_suspect_desc)
+                        text = when (activeTab) {
+                            0 -> stringResource(R.string.corrupt_definite_desc)
+                            1 -> stringResource(R.string.corrupt_suspect_desc)
+                            else -> stringResource(R.string.corrupt_wrong_ext_desc)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,10 +332,10 @@ fun CorruptFilesScreen(
                 EmptyCenterNote(stringResource(R.string.corrupt_scan_cancelled))
             } else if (visibleList.isEmpty() && !scanState.running) {
                 EmptyCenterNote(
-                    if (activeTab == 0) {
-                        stringResource(R.string.corrupt_empty_definite)
-                    } else {
-                        stringResource(R.string.corrupt_empty_suspect)
+                    when (activeTab) {
+                        0 -> stringResource(R.string.corrupt_empty_definite)
+                        1 -> stringResource(R.string.corrupt_empty_suspect)
+                        else -> stringResource(R.string.corrupt_empty_wrong_ext)
                     },
                 )
             } else {
@@ -332,6 +347,7 @@ fun CorruptFilesScreen(
                         FindingRow(
                             finding = finding,
                             checked = finding.path in selectedPaths,
+                            allowIgnore = activeTab != 2,
                             onToggle = {
                                 selectedPaths = if (finding.path in selectedPaths) {
                                     selectedPaths - finding.path
