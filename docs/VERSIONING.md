@@ -30,7 +30,7 @@
 1. منبع نسخهٔ برنامه `android/app/build.gradle.kts` است؛ برای هر انتشار، `versionName`، `versionCode` و مدخل کاربرپسند `CHANGELOG.md` را با هم تغییر دهید.
 2. تگ اندروید باید دقیقاً `v<versionName>` باشد. `.github/workflows/release-apk.yml` این برابری را کنترل می‌کند و tag ناسازگار را پیش از build رد می‌کند.
 3. هر tag منجر به انتشار عمومی باید با هر چهار Secret امضا ساخته شود: `SORTVIEW_KEYSTORE_B64`، `SORTVIEW_KEYSTORE_PASSWORD`، `SORTVIEW_KEY_ALIAS` و `SORTVIEW_KEY_PASSWORD`. workflow انتشار unsigned را برای tag رد می‌کند.
-4. `workflow_dispatch` روی شاخه، بدون Secret امضا، فقط APK آزمایشیِ بدون امضا می‌سازد؛ GitHub Release ایجاد نمی‌کند. تنظیم ناقص Secretها نیز خطاست.
+4. `workflow_dispatch` روی شاخه هرگز GitHub Release نمی‌سازد. برای APK بدون امضا، ورودی `unsigned_artifact` را روشن کنید؛ بدون این ورودی، نبود Secretها به APK unsigned منجر می‌شود، همهٔ Secretها به APK امضاشده، و تنظیم ناقص Secretها خطاست. ورودی unsigned روی tag رد می‌شود.
 5. tagهای موجود را هرگز جابه‌جا یا بازنویسی نکنید. در این نوبت هیچ tag یا Release جدیدی ساخته نشده است.
 
 جزئیات workflow اجرایی در [`release-apk.yml`](release-apk.yml) نگه‌داری می‌شود و باید با `.github/workflows/release-apk.yml` یکسان بماند.
@@ -65,7 +65,7 @@ If the public snapshot keeps the current `applicationId` (`com.mohammadjafari.so
 1. `android/app/build.gradle.kts` is the app-version source of truth. Update `versionName`, `versionCode`, and the user-facing `CHANGELOG.md` entry together.
 2. An Android tag must be exactly `v<versionName>`. `.github/workflows/release-apk.yml` checks this and rejects a mismatch before building.
 3. A public tag release requires all four signing secrets: `SORTVIEW_KEYSTORE_B64`, `SORTVIEW_KEYSTORE_PASSWORD`, `SORTVIEW_KEY_ALIAS`, and `SORTVIEW_KEY_PASSWORD`. Unsigned tagged releases are blocked.
-4. `workflow_dispatch` on a branch without signing secrets builds only an unsigned test APK and does not create a GitHub Release. Partial signing configuration is an error.
+4. `workflow_dispatch` on a branch never creates a GitHub Release. Set the `unsigned_artifact` input to force an unsigned APK; otherwise, no signing secrets produces an unsigned APK, all four secrets produce a signed APK, and partial signing configuration fails. The unsigned input is rejected on tags.
 5. Never move or rewrite existing tags. No new tag or Release was created as part of this work.
 
 Keep the executable workflow in [`release-apk.yml`](release-apk.yml) identical to `.github/workflows/release-apk.yml`.

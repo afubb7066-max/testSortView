@@ -29,7 +29,7 @@
 
 ### سیاست انتشار
 
-ورک‌فلو `Release APK` در همین مخزن وجود دارد. انتشار tag‌شده فقط وقتی انجام می‌شود که نام تگ `v<versionName>` با `android/app/build.gradle.kts` برابر باشد و هر چهار Secret امضا تنظیم شده باشند. اجرای دستی روی شاخه، بدون Secret، فقط artifact بدون امضا می‌سازد و GitHub Release ایجاد نمی‌کند. جزئیات و احتیاط‌ها در [`docs/VERSIONING.md`](docs/VERSIONING.md) آمده است.
+ورک‌فلو `Release APK` در همین مخزن وجود دارد. انتشار tag‌شده فقط وقتی انجام می‌شود که نام تگ `v<versionName>` با `android/app/build.gradle.kts` برابر باشد و هر چهار Secret امضا تنظیم شده باشند. اجرای دستی روی شاخه هرگز GitHub Release نمی‌سازد؛ برای artifact بدون امضا، ورودی `unsigned_artifact` را روشن کنید (حتی اگر Secretها در مخزن تنظیم‌اند). جزئیات در [`docs/VERSIONING.md`](docs/VERSIONING.md) آمده است.
 
 ### بیلد و تست محلی
 
@@ -70,7 +70,7 @@ For development builds, open the latest successful **Actions → Build APK** run
 
 ### Release policy
 
-The `Release APK` workflow is present in this repository. A tagged release is allowed only when the tag `v<versionName>` matches `android/app/build.gradle.kts` and all four signing secrets are configured. A manual run on a branch without secrets produces only an unsigned artifact and does not create a GitHub Release. See [`docs/VERSIONING.md`](docs/VERSIONING.md) before any release action.
+The `Release APK` workflow is present in this repository. A tagged release is allowed only when the tag `v<versionName>` matches `android/app/build.gradle.kts` and all four signing secrets are configured. A manual branch run never creates a GitHub Release; set the `unsigned_artifact` input to build an unsigned APK even when repository secrets exist. See [`docs/VERSIONING.md`](docs/VERSIONING.md) before any release action.
 
 ### Local build and tests
 

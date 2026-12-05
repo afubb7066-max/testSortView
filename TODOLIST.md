@@ -23,7 +23,7 @@
 
 ### بدهی‌های انتشار/نسخه‌گذاری
 
-- **`S00` — گارد tag/نسخه و مسیر unsigned:** پیاده‌سازی در `.github/workflows/release-apk.yml` و آینهٔ `docs/release-apk.yml` قرار دارد؛ tag باید با `versionName` برابر و انتشار tag‌شده باید امضاشده باشد. تا پاس‌شدن CI این تغییر را نهایی علامت نزنید.
+- **`S00` — گارد tag/نسخه و مسیر unsigned/signed:** پیاده‌سازی در `.github/workflows/release-apk.yml` و آینهٔ `docs/release-apk.yml` قرار دارد؛ tag باید با `versionName` برابر و انتشار tag‌شده باید امضاشده باشد. `workflow_dispatch` روی شاخه با ورودی `unsigned_artifact` می‌تواند APK unsigned بسازد و هرگز Release منتشر نمی‌کند. تا پاس‌شدن CI این تغییر را نهایی علامت نزنید.
 - **`S31a` — انتشار S48:** پس از پذیرش `[DEVICE]`، ساخت APK امضاشده، تأیید Release و به‌روزرسانی خلاصهٔ `CHANGELOG.md`.
 - **انتشار عمومی آینده:** snapshot تمیز Android با نام برنامه‌ریزی‌شدهٔ `v1.0.0` را خود کاربر پس از آماده‌شدن منتشر می‌کند؛ مقصد دقیق هنوز جداگانه انتخاب می‌شود و مخزن دسکتاپ دست‌نخورده می‌ماند.
 
@@ -90,7 +90,7 @@
 
 - [ ] **S00 — گارد Release tag/metadata و signed/unsigned**
   - **فایل‌ها:** `.github/workflows/release-apk.yml`, `docs/release-apk.yml`, `android/app/build.gradle.kts`.
-  - **کار:** tag باید دقیقاً برابر `v<versionName>` باشد؛ tag Release بدون هر چهار Secret امضا Fail شود؛ `workflow_dispatch` روی شاخه بدون Secret فقط unsigned artifact بسازد؛ Gradle رشتهٔ خالیِ keystore را مانند مقدار unset بشناسد. پیاده‌سازی در کاندید جاری انجام شده و پس از CI سبز تکمیل علامت می‌خورد.
+  - **کار:** tag باید دقیقاً برابر `v<versionName>` باشد؛ tag Release بدون هر چهار Secret امضا Fail شود؛ `workflow_dispatch` روی شاخه با ورودی `unsigned_artifact` بتواند APK unsigned بسازد و Release منتشر نکند؛ Gradle رشتهٔ خالیِ keystore را مانند مقدار unset بشناسد. پیاده‌سازی در کاندید جاری انجام شده و پس از CI سبز تکمیل علامت می‌خورد.
 
 - [x] **S01 — نگهبان حجم فایل در CI (`P0.2`)**
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.

@@ -2,12 +2,19 @@ name: Release APK
 
 # Android-only release workflow. A v* tag must exactly match
 # android/app/build.gradle.kts versionName and must have all signing secrets.
-# workflow_dispatch on a branch can still produce an unsigned test artifact.
+# Branch dispatches can explicitly request an unsigned artifact; they never
+# publish a GitHub Release.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      unsigned_artifact:
+        description: "Build an unsigned test APK even if signing secrets are configured"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +36,7 @@ jobs:
           SORTVIEW_KEYSTORE_PASSWORD: ${{ secrets.SORTVIEW_KEYSTORE_PASSWORD }}
           SORTVIEW_KEY_ALIAS: ${{ secrets.SORTVIEW_KEY_ALIAS }}
           SORTVIEW_KEY_PASSWORD: ${{ secrets.SORTVIEW_KEY_PASSWORD }}
+          FORCE_UNSIGNED: ${{ github.event_name == 'workflow_dispatch' && inputs.unsigned_artifact || false }}
         run: |
           set -euo pipefail
           VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' android/app/build.gradle.kts | head -n 1)"
@@ -47,6 +55,11 @@ jobs:
             fi
           fi
 
+          if [[ "$IS_TAG" == true && "$FORCE_UNSIGNED" == true ]]; then
+            echo "::error::A tagged release cannot request an unsigned artifact."
+            exit 1
+          fi
+
           PRESENT_COUNT=0
           for SECRET_NAME in SORTVIEW_KEYSTORE_B64 SORTVIEW_KEYSTORE_PASSWORD SORTVIEW_KEY_ALIAS SORTVIEW_KEY_PASSWORD; do
             if [[ -n "${!SECRET_NAME}" ]]; then
@@ -54,19 +67,24 @@ jobs:
             fi
           done
 
-          if [[ "$PRESENT_COUNT" -ne 0 && "$PRESENT_COUNT" -ne 4 ]]; then
-            echo "::error::Provide all four SORTVIEW signing secrets or none; partial signing configuration is not allowed."
-            exit 1
-          fi
-          if [[ "$IS_TAG" == true && "$PRESENT_COUNT" -ne 4 ]]; then
-            echo "::error::A tagged release requires all four SORTVIEW signing secrets; unsigned GitHub Releases are blocked."
-            exit 1
-          fi
-
-          if [[ "$PRESENT_COUNT" -eq 4 ]]; then
-            echo "signed=true" >> "$GITHUB_OUTPUT"
-          else
+          if [[ "$FORCE_UNSIGNED" == true ]]; then
             echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Unsigned test artifact explicitly requested."
+          else
+            if [[ "$PRESENT_COUNT" -ne 0 && "$PRESENT_COUNT" -ne 4 ]]; then
+              echo "::error::Provide all four SORTVIEW signing secrets or none; partial signing configuration is not allowed."
+              exit 1
+            fi
+            if [[ "$IS_TAG" == true && "$PRESENT_COUNT" -ne 4 ]]; then
+              echo "::error::A tagged release requires all four SORTVIEW signing secrets; unsigned GitHub Releases are blocked."
+              exit 1
+            fi
+
+            if [[ "$PRESENT_COUNT" -eq 4 ]]; then
+              echo "signed=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "signed=false" >> "$GITHUB_OUTPUT"
+            fi
           fi
           echo "Validated Android app version $VERSION_NAME (tagged release: $IS_TAG)."
 
