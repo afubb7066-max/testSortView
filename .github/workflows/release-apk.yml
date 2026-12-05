@@ -113,7 +113,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "Unsigned artifact-only build (workflow_dispatch without signing secrets)."
+            echo "Unsigned artifact-only build (explicitly requested or no signing secrets configured)."
           fi
 
       - name: JVM unit tests
