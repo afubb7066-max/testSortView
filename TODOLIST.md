@@ -107,14 +107,11 @@
   - **انجام شد:** `sessions/`، `reviewed/`، `undo_journal.json` و `filesDir/cache/` در قواعد پشتیبان حذف‌اند؛ Android `cacheDir` را به‌طور پیش‌فرض حذف می‌کند. تنظیمات، مجموعه‌دسته‌ها و آواتارها باقی می‌مانند؛ API 31+ هر دو مسیر cloud backup و device transfer را پوشش می‌دهد.
   - **اعتبارسنجی:** Release lint یک بار domain نامعتبر `cache` را پیدا کرد؛ پس از اصلاح، گارد policy در run `47579624143` پاس شد و unsigned Release/R8 در run `47579624123` build، raster verification و artifact را با موفقیت گذراند. `Verify signature` و انتشار GitHub Release عمداً skip شدند. آزمون دستگاهی، tag یا Release عمومی انجام نشده است.
 
-- [ ] **S03b — زیرساخت تست UI با Compose / Robolectric + سه تست رگرسیون واقعی**
+- [x] **S03b — زیرساخت تست UI با Compose / Robolectric + سه تست رگرسیون واقعی**
   - **پیش‌نیاز:** `S01`.
-  - **فایل‌ها:** `android/app/build.gradle.kts` (افزودن وابستگی‌های `testImplementation` برای `ui-test-junit4` و `robolectric`) + تست‌های UI در `android/app/src/test/.../ui/`.
-  - **کار:** راه‌اندازی تست‌های UI روی JVM (قابل اجرا در `testDebugUnitTest` CI بدون امولاتور) با حداقل ۳ تست رگرسیون برای باگ‌های واقعی پروژه:
-    1. `StoragePickerScreen`: پوشه‌ای با N آیتم (مثلاً ۳۰ فایل/پوشه) همه N آیتم را بدون قیچی‌شدن لیست نمایش دهد.
-    2. ریل کناری `FeedScreen`: هر دکمه ریل هدف لمسی حداقل `48dp × 48dp` داشته باشد و با دسترسی‌پذیری سازگار باشد.
-    3. شیت ارسال دسته‌ها (`FeedSendSheet` / `CorruptMoveSheet`): همه دسته‌های تعریف‌شده بدون افتادگی رندر شوند.
-  - **وضعیت فعلی:** زیرساخت Compose/Robolectric و سه رگرسیون در working tree پیاده شده‌اند؛ تا اجرای موفق `testDebugUnitTest` در CI این گام باز می‌ماند.
+  - **فایل‌ها:** `android/app/build.gradle.kts` (وابستگی‌های `ui-test-junit4` و `robolectric`) و `android/app/src/test/.../ui/ComposeUiRegressionTest.kt`.
+  - **انجام شد:** تست JVM روی سطح مرورگر واقعیِ استفاده‌شده در `StoragePickerScreen` همهٔ ۳۰ ردیف را با پیمایش بررسی می‌کند؛ هر چهار دکمهٔ ریل از نظر هدف `48dp × 48dp`، Role و توضیح دسترس‌پذیری بررسی می‌شوند؛ و هر ۳۰ دستهٔ `FeedSendSheet` باید قابل پیمایش و نمایش باشند. CI برای خطاهای کامپایل Kotlin نیز annotationهای تشخیصی منتشر می‌کند.
+  - **اعتبارسنجی:** Debug APK و `testDebugUnitTest` در CI run `47582578424` موفق شدند؛ این‌ها آزمون‌های JVM/Robolectric هستند، نه آزمون گوشی. پذیرش دستگاهی همچنان جداگانه باز است.
 
 ---
 
