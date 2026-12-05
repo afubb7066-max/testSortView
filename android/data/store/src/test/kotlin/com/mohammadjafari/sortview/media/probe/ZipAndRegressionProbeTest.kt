@@ -24,7 +24,7 @@ import org.junit.rules.TemporaryFolder
  * - PDF with leading prefix bytes before %PDF-
  * - ZIP trailing zeros/data, SFX prefix, empty 22-byte ZIP, 60% truncation
  * - Deep ZIP with PKWARE encryption, AES, bzip2, LZMA vs 1-byte payload corruption
- * - PROBE_VERSION == 2 cache invalidation
+ * - PROBE_VERSION == 7 cache invalidation, including stale version-6 entries
  */
 class ZipAndRegressionProbeTest {
 
@@ -225,19 +225,21 @@ class ZipAndRegressionProbeTest {
     }
 
     @Test
-    fun probeVersionIs6AndInvalidatesLegacyCacheEntries() {
-        assertEquals(6, PROBE_VERSION)
-        val cacheFile = File(tmp.root, "legacy_v1_to_v5_cache.json")
+    fun probeVersionIs7AndInvalidatesLegacyCacheEntries() {
+        assertEquals(7, PROBE_VERSION)
+        val cacheFile = File(tmp.root, "legacy_v1_to_v6_cache.json")
         val legacyV1 = "abc123"
         val legacyV2 = "def456"
         val legacyV5 = "mno345"
+        val legacyV6 = "pqr678"
         cacheFile.writeText(
-            """{"schemaVersion":5,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2},"$legacyV5":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"TRUNCATED_JPEG","probeVersion":5}}}""",
+            """{"schemaVersion":7,"entries":{"$legacyV1":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"ZERO_BYTES","probeVersion":1},"$legacyV2":{"kind":"ARCHIVE","status":"DEFINITELY_CORRUPT","reason":"ZIP_CRC_MISMATCH","probeVersion":2},"$legacyV5":{"kind":"IMAGE","status":"DEFINITELY_CORRUPT","reason":"TRUNCATED_JPEG","probeVersion":5},"$legacyV6":{"kind":"VIDEO","status":"SUSPECT","reason":"DECODE_FAILED","probeVersion":6}}}""",
         )
         val cache = createDiskProbeCache(cacheFile)
         assertNull(cache.get(legacyV1))
         assertNull(cache.get(legacyV2))
         assertNull(cache.get(legacyV5))
+        assertNull(cache.get(legacyV6))
     }
 
     companion object {

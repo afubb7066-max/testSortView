@@ -9,9 +9,10 @@ import com.mohammadjafari.sortview.media.MediaGroup
  * - [DEFINITELY_CORRUPT]: proven structural corruption with zero-false-positive
  *   evidence (0-byte media, truncated headers/containers, missing MP4 moov,
  *   HTML error page saved under a binary extension, unreadable ZIP EOCD).
- * - [SUSPECT]: ambiguous issue (decoder failure alone, PNG CRC mismatch in
- *   deep mode, zero duration on non-empty media, missing PDF %%EOF). Shown
- *   unchecked by default so the user decides.
+ * - [SUSPECT]: ambiguous issue (decoder failure alone, missing video track or
+ *   samples, consistently near-black decoded frames, PNG CRC mismatch in deep
+ *   mode, zero duration on non-empty media, missing PDF %%EOF). Shown unchecked
+ *   by default so the user decides.
  * - [WRONG_EXTENSION]: healthy binary file whose real magic bytes belong to a
  *   different format (e.g. PNG/WebP saved as .jpg). Never treated as corrupt.
  * - [UNSUPPORTED]: format without a native verifier/decoder (HEIC without
@@ -52,6 +53,9 @@ enum class ProbeReason {
     PDF_RENDER_FAILED,
     DECODE_FAILED,
     CONTAINER_NO_TRACKS,
+    VIDEO_TRACK_MISSING,
+    VIDEO_NO_SAMPLES,
+    VIDEO_BLACK_FRAMES,
     ZERO_DURATION,
     WRONG_EXTENSION_DETECTED,
     UNSUPPORTED_FORMAT,
@@ -75,5 +79,5 @@ data class ProbeResult(
     val probeVersion: Int = PROBE_VERSION,
 )
 
-/** Bump whenever walker/sniffer rules change to invalidate stale cache entries. */
-const val PROBE_VERSION: Int = 6
+/** Bump whenever structural or platform probe rules change to invalidate stale cache entries. */
+const val PROBE_VERSION: Int = 7

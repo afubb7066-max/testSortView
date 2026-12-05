@@ -143,33 +143,62 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     break
                 }
             }
-            val selectedTrack = if (videoTrackIdx >= 0) videoTrackIdx else 0
-            extractor.selectTrack(selectedTrack)
+            // A video extension with only audio/metadata tracks is not playable as video.
+            // Keep this as SUSPECT at the FileProbe boundary: containers may still be unusual.
+            if (videoTrackIdx < 0) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    reason = ProbeReason.VIDEO_TRACK_MISSING,
+                )
+            }
+            extractor.selectTrack(videoTrackIdx)
             val hasReadableSample = extractor.sampleTime >= 0L
 
             var deepFrameFailed = false
+            var blackFrameSignal = false
             val mmr = MediaMetadataRetriever()
             try {
                 mmr.setDataSource(file.absolutePath)
                 durationMs = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 width = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull()
                 height = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull()
-                // Deep mode: decode one midpoint sync frame ONLY when the device supports the
+                // Deep mode samples a few frames ONLY when the device supports the
                 // codec and video is non-HDR (10-bit HDR often returns null on mid-range MMR).
                 if (depth == ProbeDepth.DEEP &&
+                    hasReadableSample &&
                     videoMime != null &&
                     !isHdrVideo &&
-                    videoMime.lowercase() in supportedVideoMimes &&
-                    durationMs != null &&
-                    durationMs > 0L
+                    videoMime.lowercase() in supportedVideoMimes
                 ) {
-                    val midUs = (durationMs * 500L).coerceAtLeast(0L)
-                    val frame = mmr.getFrameAtTime(midUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                        ?: mmr.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                    if (frame != null) {
-                        frame.recycle()
+                    // Sample three points, including early frames: a single midpoint can miss
+                    // short/cut-off clips. If duration metadata is absent, still test time zero.
+                    // Only a consistent near-black signal is SUSPECT; dark scenes are not proof
+                    // of corruption and are never auto-selected.
+                    val duration = durationMs?.takeIf { it > 0L } ?: 0L
+                    val sampleTimesMs = if (duration > 0L) {
+                        listOf(0L, duration / 2L, duration - duration / 4L).distinct()
                     } else {
+                        listOf(0L)
+                    }
+                    val frameMetrics = mutableListOf<VideoFrameLumaMetrics>()
+                    for (timeMs in sampleTimesMs) {
+                        val frame = runCatching {
+                            mmr.getFrameAtTime(
+                                timeMs.coerceAtMost(Long.MAX_VALUE / 1_000L) * 1_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST,
+                            )
+                        }.getOrNull() ?: continue
+                        try {
+                            frameMetrics += frame.sampleVideoLuma()
+                        } finally {
+                            frame.recycle()
+                        }
+                    }
+                    if (frameMetrics.isEmpty()) {
                         deepFrameFailed = true
+                    } else {
+                        blackFrameSignal = allSampledVideoFramesNearBlack(frameMetrics)
                     }
                 }
             } catch (_: Throwable) {
@@ -191,6 +220,16 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                 )
             }
 
+            if (!hasReadableSample) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    width = width,
+                    height = height,
+                    durationMs = durationMs,
+                    reason = ProbeReason.VIDEO_NO_SAMPLES,
+                )
+            }
             if (deepFrameFailed) {
                 return MediaPlatformOutcome(
                     ok = false,
@@ -199,6 +238,16 @@ object DefaultAndroidProbeDelegate : PlatformProbeDelegate {
                     height = height,
                     durationMs = durationMs,
                     reason = ProbeReason.DECODE_FAILED,
+                )
+            }
+            if (blackFrameSignal) {
+                return MediaPlatformOutcome(
+                    ok = false,
+                    hasTracks = true,
+                    width = width,
+                    height = height,
+                    durationMs = durationMs,
+                    reason = ProbeReason.VIDEO_BLACK_FRAMES,
                 )
             }
 
