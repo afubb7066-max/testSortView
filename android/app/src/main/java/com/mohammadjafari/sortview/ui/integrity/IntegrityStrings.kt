@@ -34,6 +34,8 @@ fun probeReasonStringRes(reason: ProbeReason): Int = when (reason) {
     ProbeReason.VIDEO_TRACK_MISSING -> R.string.corrupt_reason_video_track_missing
     ProbeReason.VIDEO_NO_SAMPLES -> R.string.corrupt_reason_video_no_samples
     ProbeReason.VIDEO_BLACK_FRAMES -> R.string.corrupt_reason_video_black_frames
+    ProbeReason.VIDEO_CODEC_UNSUPPORTED -> R.string.corrupt_reason_video_codec_unsupported
+    ProbeReason.VIDEO_CODEC_CHECK_UNAVAILABLE -> R.string.corrupt_reason_video_codec_check_unavailable
     ProbeReason.ZERO_DURATION -> R.string.corrupt_reason_zero_duration
     ProbeReason.WRONG_EXTENSION_DETECTED -> R.string.corrupt_reason_wrong_ext
     ProbeReason.UNSUPPORTED_FORMAT -> R.string.corrupt_reason_unsupported

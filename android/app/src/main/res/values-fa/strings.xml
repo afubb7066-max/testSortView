@@ -414,6 +414,8 @@
     <string name="corrupt_reason_video_track_missing">در فایل ویدیویی ترک تصویر وجود ندارد</string>
     <string name="corrupt_reason_video_no_samples">از ترک ویدیو نمونهٔ قابل‌خواندنی به‌دست نیامد</string>
     <string name="corrupt_reason_video_black_frames">فریم‌های نمونه تقریباً کاملاً سیاه‌اند؛ دستی بررسی کنید</string>
+    <string name="corrupt_reason_video_codec_unsupported">این دستگاه رمزگشای اعلام‌شده‌ای برای کُدک این ویدیو ندارد</string>
+    <string name="corrupt_reason_video_codec_check_unavailable">بررسی پشتیبانی رمزگشا برای این ویدیو ممکن نشد</string>
     <string name="corrupt_reason_zero_duration">مدت‌زمان رسانه صفر گزارش شده</string>
     <string name="corrupt_reason_wrong_ext">فایل سالم با پسوند اشتباه</string>
     <string name="corrupt_reason_unsupported">فرمت قابل بررسی ساختاری نیست</string>
