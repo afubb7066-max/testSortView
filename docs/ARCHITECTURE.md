@@ -57,6 +57,10 @@ Android framework values stop at the `:app` boundary:
 
 The following Android integration files remain in `:app` by design: `TransferService`, `StorageVolumes`, `TreeUriResolver`, `CategorySets`, `SystemPlayer`, `AndroidProbes`, `Theme`, `MainActivity`, `SortViewApp` and `AppGraph`. This extraction does not move or re-home them.
 
+## Data persistence and Android backup
+
+`config.json`, `android_prefs.json`, saved category sets and category-avatar images remain included in app backup. The API 30-and-lower `backup_rules.xml` and API 31+ `data_extraction_rules.xml` exclude `sessions/`, `reviewed/`, `undo_journal.json`, a legacy `filesDir/cache/`, and Android's `cacheDir`. API 31+ applies the exclusions to both cloud backup and device transfer. The scan cache is already stored under `noBackupFilesDir`; thumbnail and probe caches use `cacheDir`.
+
 ## Tests and CI guards
 
 - Controller JVM tests are under `android/core/controller/src/test`; they exercise controller behavior with fakes and temporary files, without Android framework classes.
