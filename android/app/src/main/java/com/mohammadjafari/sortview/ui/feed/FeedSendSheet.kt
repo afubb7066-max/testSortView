@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,8 @@ import com.mohammadjafari.sortview.core.model.sortFeedCategories
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.ui.CategoryAvatar
 import com.mohammadjafari.sortview.ui.QuickCategoryDestinationField
+
+internal const val FEED_SEND_CATEGORY_GRID_TEST_TAG = "feed-send-category-grid"
 
 /** Instagram-style send sheet: search bar, 4-column avatar grid, and inline category creation. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
@@ -107,7 +110,10 @@ internal fun FeedSendSheet(
                 }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(4),
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .testTag(FEED_SEND_CATEGORY_GRID_TEST_TAG),
                 ) {
                     items(sheetCats.size) { i ->
                         val cat = sheetCats[i]

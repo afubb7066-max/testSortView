@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +59,8 @@ import com.mohammadjafari.sortview.fs.PickerEntry
 import com.mohammadjafari.sortview.fs.StorageVolumes
 import com.mohammadjafari.sortview.media.MediaGroup
 import java.io.File
+
+internal const val PICKER_BROWSE_LIST_TEST_TAG = "picker-browse-list"
 
 /** Page 2 of the storage picker: inline search, clickable breadcrumb, folders & files. */
 @Composable
@@ -133,7 +136,7 @@ internal fun BrowsePage(
                 }
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().testTag(PICKER_BROWSE_LIST_TEST_TAG),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
                         val showHeaders = listing.folderCount > 0 && listing.fileCount > 0

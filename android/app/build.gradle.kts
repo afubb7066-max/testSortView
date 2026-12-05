@@ -67,6 +67,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -125,9 +126,14 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
 
-    // JVM regression tests (PathsTest, UndoCoordinatorTest,
-    // TransferEngineTest, FeedPrefsTest) — run in CI via testDebugUnitTest.
+    // JVM regression tests — run in CI via testDebugUnitTest.
     testImplementation("junit:junit:4.13.2")
+
+    // S03b: Compose UI regressions run on the JVM with Robolectric, no emulator.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 // ---------------------------------------------------------------------
