@@ -256,6 +256,26 @@ class ScanCacheTest {
         for (i in 1..5) assertTrue(cache.load(roots[i], false, "") != null)
     }
 
+    // ---------------- cache-directory migration ----------------
+
+    @Test
+    fun importEntriesFrom_legacyDirectory_keepsTheListingFresh() {
+        val legacyDir = tmp.newFolder("legacy-cache")
+        val persistentDir = tmp.newFolder("persistent-cache")
+        val root = tmp.newFolder("root")
+        val file = File(root, "same.jpg").apply { writeText("x") }
+        val legacy = ScanCache(legacyDir)
+        val paths = listOf(file.absolutePath)
+        legacy.save(root, false, "", paths, ScanCache.collectStamps(root, paths))
+
+        ScanCache(persistentDir).importEntriesFrom(legacyDir)
+
+        val imported = ScanCache(persistentDir).load(root, false, "")
+            ?: throw AssertionError("legacy scan entry was not imported")
+        assertTrue(imported.isFresh())
+        assertEquals(paths, imported.files)
+    }
+
     // ---------------- close & reopen, end to end ----------------
 
     @Test

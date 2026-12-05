@@ -50,8 +50,23 @@ class AppGraph(private val app: Application) {
         ThumbnailEngine(app.cacheDir)
     }
 
+    /**
+     * Scan listings are disposable data but must survive process death and
+     * Android's cache cleanup, so keep them in the app's persistent
+     * no-backup area. Import entries written by older releases under
+     * cacheDir once, when they are still available.
+     */
     val scanCache: ScanCache by lazy {
-        ScanCache(File(app.cacheDir, "scan"))
+        val cache = ScanCache(File(app.noBackupFilesDir, "scan"))
+        val migrationMarker = File(app.noBackupFilesDir, "scan_cache_migrated")
+        if (!migrationMarker.exists()) {
+            cache.importEntriesFrom(File(app.cacheDir, "scan"))
+            try {
+                migrationMarker.createNewFile()
+            } catch (_: Exception) {
+            }
+        }
+        cache
     }
 
     val thumbsDir: File

@@ -17,6 +17,8 @@
     <string name="action_move_up">جابه‌جایی به بالا</string>
     <string name="action_move_down">جابه‌جایی به پایین</string>
     <string name="btn_add_category">+ افزودن دسته</string>
+    <string name="btn_add_categories_from_subfolders">ساخت دسته از زیرپوشه‌ها</string>
+    <string name="setup_category_batch_hint">یک پوشهٔ والد انتخاب کنید؛ از هر زیرپوشهٔ مستقیم یک دسته ساخته می‌شود و مقصدش همان پوشه خواهد بود.</string>
     <string name="btn_cancel_transfers">لغو انتقال‌ها</string>
     <string name="btn_undo_move">برگرداندن انتقال</string>
     <string name="undo_cd">فایل‌های آخرین انتقال را به پوشه‌ی قبلی‌شان برمی‌گرداند (Ctrl+Z)</string>
@@ -41,6 +43,7 @@
     <string name="chk_recursive">شامل فایل‌های زیرپوشه‌ها (بازگشتی)</string>
     <string name="chk_recursive_hint">با تیک: فایل‌های داخل همه‌ی زیرپوشه‌ها هم لیست می‌شوند. بدون تیک: فقط فایل‌های خود همین پوشه.</string>
     <string name="err_invalid_folder">پوشه نامعتبر</string>
+    <string name="err_no_subfolders">هیچ زیرپوشهٔ مستقیمی پیدا نشد.</string>
     <string name="err_invalid_category_destination">یک پوشه‌ی قابل‌نوشتن داخل حافظه‌ی متصل انتخاب کنید. خود ریشه‌ی حافظه یا پوشه‌ی بالاتر مقصد معتبری نیست.</string>
     <string name="quick_category_destination_folder">پوشه‌ی مقصد</string>
     <string name="quick_category_destination_hint">پوشه‌ی دقیق دسته را انتخاب یا وارد کنید (مثلاً /storage/emulated/0/Clips)، نه خود ریشه‌ی حافظه.</string>
@@ -200,6 +203,7 @@
     <string name="msg_source_missing">فایل مبدأ وجود ندارد</string>
     <string name="msg_already_in_destination">فایل از قبل در پوشه مقصد است</string>
     <string name="msg_copy_size_mismatch">حجم نسخه‌ی کپی‌شده با مبدأ نمی‌خواند — فایل مبدأ حذف نشد</string>
+    <string name="msg_categories_added_n">{n} دسته از زیرپوشه‌ها افزوده شد.</string>
     <string name="msg_category_added">دسته اضافه شد</string>
     <string name="msg_category_edited">دسته ویرایش شد</string>
     <string name="msg_category_removed">دسته حذف شد</string>
@@ -346,6 +350,10 @@
     <string name="corrupt_resume">ادامه</string>
     <string name="corrupt_progress_summary">بررسی %1$d از %2$d • %3$d قطعاً خراب • %4$d مشکوک</string>
     <string name="corrupt_discovery_summary">%1$d مسیر پیدا شد • %2$d بررسی شد • %3$d قطعی • %4$d مشکوک</string>
+    <string name="corrupt_metrics_discovering">%1$d٪ از یافته‌ها • گذشته: %2$s • مانده: %3$s</string>
+    <string name="corrupt_metrics_scanning">%1$d٪ کامل • گذشته: %2$s • مانده: %3$s</string>
+    <string name="corrupt_eta_calculating">در حال برآورد…</string>
+    <string name="corrupt_eta_unavailable">—</string>
     <string name="corrupt_scan_failed">اسکن کامل نشد. دسترسی پوشه را بررسی کنید و دوباره تلاش کنید.</string>
     <string name="corrupt_scan_cancelled">اسکن لغو شد.</string>
     <string name="corrupt_wrong_ext_note">%1$d فایل سالم با پسوند اشتباه</string>
@@ -354,6 +362,7 @@
     <string name="corrupt_unsupported_note">%1$d فایل با قالب پشتیبانی‌نشده کنار گذاشته شد</string>
     <string name="corrupt_tab_definite">قطعاً خراب (%1$d)</string>
     <string name="corrupt_tab_suspect">مشکوک (%1$d)</string>
+    <string name="corrupt_tab_wrong_ext">پسوند اشتباه (%1$d)</string>
     <string name="corrupt_filter_all">همه</string>
     <string name="corrupt_filter_image">عکس</string>
     <string name="corrupt_filter_video">ویدیو</string>
@@ -361,11 +370,13 @@
     <string name="corrupt_filter_doc">سند و آرشیو</string>
     <string name="corrupt_definite_desc">خرابی ساختاری قطعی — فقط عکس و ویدیو پیش‌انتخاب شده؛ سند/آرشیو/صوت دستی</string>
     <string name="corrupt_suspect_desc">مشکوک یا غیرقابل‌رمزگشایی — پیش‌فرض انتخاب نشده، بررسی کنید</string>
+    <string name="corrupt_wrong_ext_desc">فایل سالمی که محتوایش با پسوند نام فایل مطابقت ندارد.</string>
     <string name="corrupt_select_all">انتخاب همه</string>
     <string name="corrupt_deselect_all">لغو انتخاب</string>
     <string name="corrupt_pick_folder_first">ابتدا یک پوشه دارای فایل انتخاب کنید.</string>
     <string name="corrupt_empty_definite">هیچ فایل قطعاً خرابی پیدا نشد.</string>
     <string name="corrupt_empty_suspect">هیچ فایل مشکوکی پیدا نشد.</string>
+    <string name="corrupt_empty_wrong_ext">فایلی با پسوند ناهماهنگ پیدا نشد.</string>
     <string name="corrupt_ignore_btn">سالم است</string>
     <string name="corrupt_move_selected_btn">انتقال %1$d فایل به دسته…</string>
     <string name="corrupt_moved_snackbar">%1$d فایل به «%2$s» منتقل شد</string>

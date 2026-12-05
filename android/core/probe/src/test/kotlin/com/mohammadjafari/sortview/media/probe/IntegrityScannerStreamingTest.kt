@@ -61,6 +61,8 @@ class IntegrityScannerStreamingTest {
         val finalState = scan.await()
         assertTrue(finalState.done)
         assertEquals(3, finalState.discovered)
+        assertEquals(3, finalState.processed)
+        assertEquals(nowMs, finalState.startedAtMs)
         assertEquals(3, finalState.total)
         assertEquals(3, finalState.scanned)
         assertEquals(1, finalState.unsupportedCount)
@@ -88,6 +90,8 @@ class IntegrityScannerStreamingTest {
         }
 
         assertEquals(1, finalState.deferredCount)
+        assertEquals(2, finalState.discovered)
+        assertEquals(2, finalState.processed)
         assertEquals(1, finalState.total)
         assertEquals(1, finalState.scanned)
         assertEquals(listOf(oldCorrupt.absolutePath), finalState.definitelyCorrupt.map { it.path })
@@ -119,6 +123,8 @@ class IntegrityScannerStreamingTest {
         val finalState = scanner.scan(listOf(file.absolutePath))
 
         assertEquals(1, finalState.deferredCount)
+        assertEquals(1, finalState.discovered)
+        assertEquals(1, finalState.processed)
         assertEquals(0, finalState.total)
         assertEquals(0, finalState.scanned)
         assertTrue(finalState.definitelyCorrupt.isEmpty())
