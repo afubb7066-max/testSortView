@@ -45,7 +45,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28])
+@Config(sdk = [28], qualifiers = "w480dp-h900dp")
 @LooperMode(LooperMode.Mode.PAUSED)
 class ComposeUiRegressionTest {
 
