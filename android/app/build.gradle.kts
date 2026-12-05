@@ -19,17 +19,16 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.6.2"
+        versionCode = 24
+        versionName = "1.6.5"
     }
 
-    // Phase 5 release signing: the release-apk.yml workflow exposes the
-    // four GitHub Secrets as environment variables; when they are absent
-    // (a plain local build) the release APK is simply built unsigned so
-    // assembleRelease keeps succeeding everywhere.
+    // Android development versioning is independent from the desktop repo.
+    // Treat an unset OR blank keystore path as unsigned: GitHub Actions passes
+    // an empty string for an unsigned workflow_dispatch build.
     signingConfigs {
         create("release") {
-            val ksPath = System.getenv("SORTVIEW_KEYSTORE_FILE")
+            val ksPath = System.getenv("SORTVIEW_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
             if (ksPath != null) {
                 storeFile = File(ksPath)
                 storePassword = System.getenv("SORTVIEW_KEYSTORE_PASSWORD")
@@ -51,7 +50,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (System.getenv("SORTVIEW_KEYSTORE_FILE") != null) {
+            if (System.getenv("SORTVIEW_KEYSTORE_FILE")?.isNotBlank() == true) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }

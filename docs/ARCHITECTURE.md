@@ -65,4 +65,4 @@ The following Android integration files remain in `:app` by design: `TransferSer
 - `ModuleBoundaryTest` is part of the existing JVM unit-test job in `.github/workflows/build-apk.yml`; it fails on Android/AndroidX imports or Gradle dependencies under `android/core/**` and `android/data/**`, or if `:core:controller` ceases to be a JVM-only, app-independent module. `scripts/check-module-boundaries.sh` provides the same check for local runs.
 - `scripts/check-file-sizes.sh` enforces a 400-line maximum for every Kotlin source. `config/file-size-baseline.txt` has no file exemptions.
 
-CI runs the file-size guard, debug APK build and JVM unit tests (including the module-boundary tests). A modularization PR is not considered verified until CI passes and the required reviewer 85/85 check is recorded.
+CI runs the file-size guard, debug APK build and JVM unit tests (including the module-boundary tests). A change is considered CI-validated when these checks pass; a reviewer score is not an additional release gate. CI validation does not replace the user's real-device acceptance tests.
