@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Preserve user settings, saved category sets, and category avatars. -->
+    <exclude domain="file" path="sessions/" />
+    <exclude domain="file" path="reviewed/" />
+    <exclude domain="file" path="undo_journal.json" />
+    <!-- Legacy cache under filesDir, if present. -->
+    <exclude domain="file" path="cache/" />
+    <!-- Regenerable files under Context.cacheDir. -->
+    <exclude domain="cache" path="." />
+</full-backup-content>

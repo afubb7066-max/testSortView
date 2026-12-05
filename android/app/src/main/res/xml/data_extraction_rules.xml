@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Preserve user settings, saved category sets, and category avatars. -->
+        <exclude domain="file" path="sessions/" />
+        <exclude domain="file" path="reviewed/" />
+        <exclude domain="file" path="undo_journal.json" />
+        <!-- Legacy cache under filesDir, if present. -->
+        <exclude domain="file" path="cache/" />
+        <!-- Regenerable files under Context.cacheDir. -->
+        <exclude domain="cache" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Do not restore transient scan/review/undo state on a new device. -->
+        <exclude domain="file" path="sessions/" />
+        <exclude domain="file" path="reviewed/" />
+        <exclude domain="file" path="undo_journal.json" />
+        <exclude domain="file" path="cache/" />
+        <exclude domain="cache" path="." />
+    </device-transfer>
+</data-extraction-rules>

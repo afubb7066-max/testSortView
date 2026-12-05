@@ -6,6 +6,7 @@
 
 - در بررسی عمیق ویدیو، کدکِ ناموجود یا پشتیبانی‌نشده دیگر به‌اشتباه «سالم» فرض نمی‌شود؛ نتیجهٔ نامطمئن برای بازبینی دستی در دستهٔ «مشکوک» می‌ماند.
 - انتخاب خودکار فقط برای فایل‌های تصویری/ویدیویی با نتیجهٔ قطعیِ `DEFINITELY_CORRUPT` انجام می‌شود؛ موارد `SUSPECT` خودکار انتخاب نمی‌شوند.
+- سیاست پشتیبان‌گیری اندروید تنظیمات و تصویرهای دسته‌ها را نگه می‌دارد، اما نشست‌ها، وضعیت بازبینی، دفترچهٔ Undo و cache را از پشتیبان ابری و انتقال دستگاه کنار می‌گذارد.
 - نسخهٔ کش پروب به ۸ رسیده است تا نتیجه‌های قدیمی‌تر دوباره استفاده نشوند؛ برای سیاست‌های Quick/Deep و انتخاب خودکار تست‌های رگرسیون JVM اضافه شده‌اند.
 - **نسخهٔ ساخت:** `versionName 1.6.5` / `versionCode 24`. این کاندید هنوز tag یا Release ندارد و روی گوشی واقعی یا نمونهٔ ویدیوی گزارش‌شده تأیید نشده است؛ بهبود دقت میدانی ادعا نمی‌شود.
 
@@ -13,6 +14,7 @@
 
 - Deep video checks no longer treat an unavailable or unsupported decoder as proof that a file is healthy; uncertain results remain in the manual-review “Suspect” list.
 - Automatic preselection is limited to image/video results marked `DEFINITELY_CORRUPT`; `SUSPECT` items are never auto-selected.
+- Android backup keeps settings and category avatars, while excluding sessions, review state, the undo journal, and cache data from cloud backup and device transfer.
 - Probe cache version 8 invalidates older cached decisions, with JVM regression coverage for Quick/Deep policy and automatic selection.
 - **Build version:** `versionName 1.6.5` / `versionCode 24`. This candidate has no tag or Release and has not been confirmed on a real device or against the reported video sample; no real-world accuracy improvement is claimed.
 
