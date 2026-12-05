@@ -127,6 +127,71 @@ jobs:
           SORTVIEW_KEY_PASSWORD: ${{ secrets.SORTVIEW_KEY_PASSWORD }}
         run: gradle -p android --no-daemon assembleRelease
 
+      - name: Report release lint findings
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          reports = sorted(Path("android/app/build").rglob("lint-results-release.xml"))
+          if not reports:
+              print("::warning::No release lint XML report was found under android/app/build.")
+              raise SystemExit(0)
+
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          summary = ["## Release lint findings", ""]
+          issue_count = 0
+
+          def escape_command(value):
+              return (value.replace("%", "%25").replace("\r", "%0D")
+                           .replace("\n", "%0A").replace(":", "%3A")
+                           .replace(",", "%2C"))
+
+          for report in reports:
+              root = ET.parse(report).getroot()
+              for issue in root.iter("issue"):
+                  issue_count += 1
+                  severity = issue.get("severity", "Warning")
+                  level = "error" if severity.lower() in {"error", "fatal"} else "warning"
+                  issue_id = issue.get("id", "Lint")
+                  message = " ".join((issue.get("message") or "").split())
+                  location = issue.find("location")
+                  file_name = ""
+                  line = ""
+                  if location is not None:
+                      raw_file = location.get("file", "")
+                      if raw_file:
+                          candidate = Path(raw_file)
+                          if candidate.is_absolute():
+                              try:
+                                  candidate = candidate.resolve().relative_to(workspace)
+                              except ValueError:
+                                  candidate = Path(raw_file)
+                          file_name = str(candidate)
+                      line = location.get("line", "")
+                  props = []
+                  if file_name:
+                      props.append(f"file={escape_command(file_name)}")
+                  if line:
+                      props.append(f"line={escape_command(line)}")
+                  metadata = f" {','.join(props)}" if props else ""
+                  text = escape_command(f"[{issue_id}/{severity}] {message}")
+                  print(f"::{level}{metadata}::{text}")
+                  summary.append(f"- **{issue_id} / {severity}**: {message}")
+                  if file_name:
+                      summary[-1] += f" (`{file_name}:{line}`)"
+
+          if issue_count == 0:
+              summary.append("No lint issues were listed in the generated XML report.")
+          summary_path.write_text("\n".join(summary) + "\n", encoding="utf-8")
+          print(f"Reported {issue_count} lint issue(s) from {len(reports)} release report(s).")
+          PY
+
       # Resource shrinking may shorten packaged resource paths, so verify
       # the five raster icon configurations from aapt2's resource table.
       - name: Verify raster launcher PNGs inside the APK
