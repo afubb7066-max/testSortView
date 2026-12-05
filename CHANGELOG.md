@@ -1,3 +1,35 @@
+# SortView Android — تاریخچهٔ تغییرات / Change history
+
+## 1.6.5 — کاندید توسعه، منتشرنشده / Development candidate, unreleased
+
+### فارسی
+
+- در بررسی عمیق ویدیو، کدکِ ناموجود یا پشتیبانی‌نشده دیگر به‌اشتباه «سالم» فرض نمی‌شود؛ نتیجهٔ نامطمئن برای بازبینی دستی در دستهٔ «مشکوک» می‌ماند.
+- انتخاب خودکار فقط برای فایل‌های تصویری/ویدیویی با نتیجهٔ قطعیِ `DEFINITELY_CORRUPT` انجام می‌شود؛ موارد `SUSPECT` خودکار انتخاب نمی‌شوند.
+- نسخهٔ کش پروب به ۸ رسیده است تا نتیجه‌های قدیمی‌تر دوباره استفاده نشوند؛ برای سیاست‌های Quick/Deep و انتخاب خودکار تست‌های رگرسیون JVM اضافه شده‌اند.
+- **نسخهٔ ساخت:** `versionName 1.6.5` / `versionCode 24`. این کاندید هنوز tag یا Release ندارد و روی گوشی واقعی یا نمونهٔ ویدیوی گزارش‌شده تأیید نشده است؛ بهبود دقت میدانی ادعا نمی‌شود.
+
+### English
+
+- Deep video checks no longer treat an unavailable or unsupported decoder as proof that a file is healthy; uncertain results remain in the manual-review “Suspect” list.
+- Automatic preselection is limited to image/video results marked `DEFINITELY_CORRUPT`; `SUSPECT` items are never auto-selected.
+- Probe cache version 8 invalidates older cached decisions, with JVM regression coverage for Quick/Deep policy and automatic selection.
+- **Build version:** `versionName 1.6.5` / `versionCode 24`. This candidate has no tag or Release and has not been confirmed on a real device or against the reported video sample; no real-world accuracy improvement is claimed.
+
+## خلاصهٔ تکمیلی تگ‌های مخزن اندروید / Android repository tag-history summary
+
+این خلاصه برای پرکردن فاصلهٔ مستندات قبلی است؛ تگ‌ها دست‌نخورده می‌مانند. جزئیات تفکیک نسخهٔ دسکتاپ و اندروید در [`docs/VERSIONING.md`](docs/VERSIONING.md) آمده است.
+
+- **`v1.6.0`** — تگ موجود، بدون APK پیوست‌شده.
+- **`v1.6.1`** — اصلاح پایداری/بیلد در کش اسکن سلامت فایل.
+- **`v1.6.2`** — مقاوم‌سازی بررسی سلامت رسانه و آرشیو؛ نتیجه‌های نامطمئن/پشتیبانی‌نشده برای بازبینی نگه داشته می‌شوند.
+- **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
+- **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
+
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` در زمان ساخت همگی `versionName 1.6.2` و `versionCode 23` داشتند. نام تگ و نسخهٔ داخل APK هم‌خوان نبود؛ کاندید فعلی این را با `1.6.5` / `24` اصلاح می‌کند، بدون جابه‌جایی یا بازنویسی تگ‌های قبلی. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+
+---
+
 ## 1.5.3 — 2026-12-02
 
 «تفکیک مغزِ برنامه» — `SortViewModel` با ۲۱۵۱ خط و حدود ۱۰۰ تابع، به پنج کنترلرِ متمرکز تقسیم شد. **تغییرِ ساختاریِ محض: هیچ رفتاری، هیچ متنی، هیچ نام یا نوعِ StateFlow ای عوض نشده** — صفحه‌ها در خودِ ریفکتور (بخش‌های `refactor part 0..6`) حتی یک خط دست نخورده‌اند و API عمومیِ `SortViewModel` بایت‌به‌بایت همان است؛ فقط بخشِ رفعِ باگِ انتهای همین مدخل، دو باگِ پیکر را (۲۳ خطِ `StoragePickerScreen`) و گیرندهٔ حافظه‌ها را در همان فایل بسته است.
@@ -443,9 +475,16 @@
 - لایسنس GPL-3.0-or-later (دست‌نخورده) + ROADMAP با قرارداد سازگاری با دسکتاپ
 - `desktop/` به مخزن مرجع mohammadjafari-dev/SortView (v1.10.3) اشاره می‌کند
 
-## آینده
+## موارد باز / Open items
 
-- تست v1.1.0 روی گوشی: ورود به فید (دکمه «فید» در گرید یا انتخاب پوشه‌ی جدید)، پخش ویدیو/موسیقی و seek و دوضربه، ارسال با داک/شیت/سوایپ، فعال شدن Undo بعد از چند انتقال (رفع کامل قفل)، زوم عکس و برگشت به گرید — اگر کرش شد، گزارش از «درباره سورت‌ویو → گزارش آخرین کرش» کپی و برای توسعه‌دهنده ارسال شود.
-- بقیه پاریت‌ها: سوییچ زبان درون‌برنامه‌ای (Fa/En)، برچسب نام فایل زیر تامبنیل‌ها، فونت Vazirmatn + آیکون‌های اختصاصی، حجم فایل و لینک مخزن در «درباره»، دکمه «+ پوشه جدید» داخل پوشه‌یاب، صفحه‌ی HomeSetupScreen مستقل (فعلاً گرید نقش صفحه تنظیمات را دارد).
-- کاهش حجم با فعال‌کردن R8/minify + قوانین keep (Media3 و commons-compress) — حدود نصف‌شدن APK.
-- پوشش تست خودکار TransferEngine و سرویس پس‌زمینه.
+### فارسی
+
+- کاندید `1.6.5` هنوز روی گوشی واقعی و نمونهٔ ویدیوی گزارش‌شده آزموده نشده است؛ نتیجهٔ این بررسی را کاربر پس از نصب اعلام می‌کند. تا آن زمان دقت تشخیص در دنیای واقعی تأییدشده محسوب نمی‌شود.
+- برنامهٔ توسعهٔ بعدی و وضعیت هر قابلیت در [`TODOLIST.md`](TODOLIST.md) است؛ این بخش جایگزین فهرست کارها نیست.
+- انتشار عمومی آینده به‌صورت snapshot تمیز Android با نام برنامه‌ریزی‌شدهٔ `v1.0.0` انجام می‌شود؛ مقصد دقیق جداگانه انتخاب خواهد شد. این کار با انتشار دسکتاپ `v1.10.3` ادغام نمی‌شود و برای کاندید فعلی tag/Release ساخته نشده است.
+
+### English
+
+- Candidate `1.6.5` has not yet been tested on a real device or against the reported video sample; the user will report that result after installing it. Real-world detection accuracy is not yet confirmed.
+- The active development backlog is in [`TODOLIST.md`](TODOLIST.md).
+- The planned public Android release is a clean-history snapshot labelled `v1.0.0`; its exact destination will be selected separately. It is independent of desktop `v1.10.3`, and the current candidate has no tag or Release.
