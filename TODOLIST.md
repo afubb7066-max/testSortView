@@ -8,7 +8,7 @@
 >
 > **وضعیت معماری:** هفت ماژول Gradle، کنترلرهای JVM، آداپتورهای اندرویدی در `:app`، گارد حجم فایل و گارد مرز ماژول‌ها در شاخهٔ جاری وجود دارند. مرجع ساختار [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است.
 >
-> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای پیاده‌سازی S08 در commit `5f67b3dfab3886022657060993f371d4d1898724`. این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
+> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای پیاده‌سازی و تست‌های S09 در commit `892222c9ccdecad7601cb52054f3824aef736440`. این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
 
 ## 🔺 وضعیت جاری و backlog
 
@@ -46,18 +46,18 @@
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
 - **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۹۶ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `5f67b3d`):** ۱۱۴ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۱ فایل Kotlin زیر `src/test` (۴۹ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۳۷ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
+- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `892222c`):** ۱۱۵ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۲ فایل Kotlin زیر `src/test` (۵۰ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۴۵ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
 ---
 
 ## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
 - **S48:** تست‌های JVM و CI ادغام‌شده سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. گیت `[DEVICE]` برای انتشار باز است.
 - **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 با اجرای موفق `Release APK` در run `47568983390` و Build APK در run `47569025154` تکمیل شد. `unsigned_artifact=true` یک APK آزمایشی بدون امضا ساخت و فقط به‌عنوان artifact آپلود کرد؛ هیچ tag یا Release ایجاد نشد. S31a همچنان منتظر پذیرش دستگاهی و تصمیم انتشار است.
 - **پشتیبان‌گیری:** پس از کشف و حذف domain نامعتبر `cache`، گارد `scripts/check-backup-rules.py` اضافه شد؛ `cacheDir` طبق پیش‌فرض Android بیرون از backup است و `filesDir/cache/` صریحاً حذف می‌شود. Debug run `47579624143` و unsigned Release/R8 run `47579624123` برای نسخهٔ اصلاح‌شده سبز شدند؛ هیچ Release عمومی نساختیم. پذیرش دستگاهی جداگانه باز است.
 - **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
-- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S09`–`S18`؛ `S04` تا `S08` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
+- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S10`–`S18`؛ `S04` تا `S09` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
 
 ---
 
@@ -235,11 +235,12 @@
   - **تست رگرسیون:** تست JVM پوشش debounce و آخرین موقعیت، flush پیش از بازگشت، حفظ موقعیت هنگام جابه‌جایی میان پوشه‌ها، ترجیح path و clamp ایندکس را دارد؛ `PathsTest` نیز مرز volume داخلی/SD را می‌سنجد.
   - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند؛ CI مربوط به PR #43 (run [47704239971](https://github.com/afubb7066-max/testSortView/actions/runs/47704239971)) با build و JVM tests موفق شد. در محیط محلی Java/Gradle موجود نبود؛ آزمون واقعی گوشی همچنان خارج از پوشش CI است.
 
-- [ ] **S09 — ذخیره‌ساز مستقل «مرور شد» (`ReviewedStore`) با اثرانگشت فایل**
+- [x] **S09 — ذخیره‌ساز مستقل «مرور شد» (`ReviewedStore`) با اثرانگشت فایل**
   - **پیش‌نیاز:** `S02`، `S07`.
   - **فایل‌ها:** `data/session/ReviewedStore.kt`، `ReviewedStoreTest.kt`.
-  - **کار:** ذخیره جداگانه از نشست در `filesDir/reviewed/<folderKey>.tsv` با رکورد **`{path, size, mtime}`** و نوشتن دسته‌ای/debounced؛ **بررسی تنبل اثرانگشت** فقط هنگام نمایش همان یک صفحه (روی `IO`، نه حین اسکن عادی — R5) تا اگر فایلی بعداً ویرایش یا جایگزین شد برای همیشه «مرورشده» نماند. **سقف پیش‌فرض: ۵۰٬۰۰۰ ورودی** (حذف LRU قدیمی‌ترین‌ها). متدها: `mark(path, size, mtime)`, `unmark(path)`, `isReviewed(path, size, mtime)`, `pruneMissing(presentPaths)`, `clear`.
-  - **تست:** افزودن/حذف/Undo، تغییر `size`/`mtime` ← ابطال خودکار، فیلتر O(1)، پاکسازی پس از اسکن کامل، تست سرعت روی ۲۰٬۰۰۰ ورودی و اعمال سقف ۵۰٬۰۰۰.
+  - **انجام شد:** store مستقل برای هر `folderKey` زیر `filesDir/reviewed/<folderKey>.tsv`؛ هر ردیف سه فیلد `{path, size, mtime}` دارد و path برای TSV به‌صورت URL-safe Base64 کد می‌شود. `LinkedHashMap` با ترتیب دسترسی O(1) lookup و LRU پایدار بر اساس ترتیب ردیف‌ها فراهم می‌کند؛ سقف پیش‌فرض ۵۰٬۰۰۰ ورودی است. تغییرها پس از debounce برابر ۵۰۰ms به‌صورت دسته‌ای و با جایگزینی اتمی نوشته می‌شوند؛ `flush()` نیز همگام است. `isReviewed` فقط برای صفحهٔ درخواستی اثرانگشت size/mtime را روی IO می‌سنجد و مورد stale را حذف می‌کند؛ `pruneMissing` فقط پس از اسکن کامل باید فراخوانی شود. API شامل `mark`, `unmark` (برای Undo)، `isReviewed`, `pruneMissing`, `clear` و `count` است.
+  - **تست رگرسیون:** هشت تست JVM round-trip/Undo، مسیرهای دارای tab/newline، نوشتن debounced بدون flush دستی، تغییر size/mtime، پاکسازی پس از listing کامل، clear، LRU پایدار پس از reopen، سقف ۵۰٬۰۰۰ و ۲۰٬۰۰۰ lookup را می‌سنجند.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند؛ CI مربوط به PR #44، run [47705990781](https://github.com/afubb7066-max/testSortView/actions/runs/47705990781)، با build و JVM tests موفق شد. در محیط محلی Java/Gradle موجود نبود. اتصال UI و فیلتر نمایش، مطابق S10، هنوز انجام نشده است.
 
 - [ ] **S10 — رابط «مرور شد» + منوی یکپارچه `FeedToolsSheet`**
   - **پیش‌نیاز:** `S05`، `S09`.
