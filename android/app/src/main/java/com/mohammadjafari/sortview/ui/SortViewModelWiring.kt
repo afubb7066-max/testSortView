@@ -102,6 +102,7 @@ internal fun createSortControllerBundle(
     )
 
     val categorySets = CategorySetController(
+        scope = scope,
         state = state,
         sets = CategorySetsStore(graph.categorySets),
         config = settings,

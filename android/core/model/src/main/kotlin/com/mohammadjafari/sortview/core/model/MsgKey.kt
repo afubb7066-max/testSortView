@@ -35,6 +35,7 @@ enum class MsgKey(val resourceName: String) {
     MSG_EXPORTED_TO("msg_exported_to"),
     MSG_FOLDER_NOT_EXIST("msg_folder_not_exist"),
     MSG_IMPORTED_N("msg_imported_n"),
+    MSG_IMPORTING_SET("msg_importing_set"),
     MSG_INVALID_CATEGORY_INDEX("msg_invalid_category_index"),
     MSG_INVALID_DESTINATION_TRANSFER("msg_invalid_destination_transfer"),
     MSG_MOVED_AS_NAME("msg_moved_as_name"),

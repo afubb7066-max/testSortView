@@ -29,11 +29,10 @@ class CategorySets(
         out.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
     }
 
-    /** import_category_set_from_file (main.py L2771-2781): read + normalize. */
+    /** Bounded SAF import; the caller runs stream IO and JSON parsing off the main thread. */
     fun importFrom(uri: Uri): List<Category> {
-        val text = resolver.openInputStream(uri)?.use { stream ->
-            stream.readBytes().toString(Charsets.UTF_8)
-        } ?: throw IOException("cannot open input stream: $uri")
-        return store.parseSet(text)
+        val stream = resolver.openInputStream(uri)
+            ?: throw IOException("cannot open input stream: $uri")
+        return stream.use(store::importSet)
     }
 }

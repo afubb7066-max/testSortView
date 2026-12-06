@@ -62,6 +62,7 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.MSG_EXPORTED_TO -> R.string.msg_exported_to
     MsgKey.MSG_FOLDER_NOT_EXIST -> R.string.msg_folder_not_exist
     MsgKey.MSG_IMPORTED_N -> R.string.msg_imported_n
+    MsgKey.MSG_IMPORTING_SET -> R.string.msg_importing_set
     MsgKey.MSG_INVALID_CATEGORY_INDEX -> R.string.msg_invalid_category_index
     MsgKey.MSG_INVALID_DESTINATION_TRANSFER -> R.string.msg_invalid_destination_transfer
     MsgKey.MSG_MOVED_AS_NAME -> R.string.msg_moved_as_name
