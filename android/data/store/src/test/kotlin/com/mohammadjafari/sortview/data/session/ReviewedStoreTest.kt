@@ -6,6 +6,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,6 +43,29 @@ class ReviewedStoreTest {
             val afterUndo = store(filesDir, folder, scope)
             assertFalse(afterUndo.isReviewed(unusualPath, size = 123L, mtime = 456L))
             assertEquals(0, afterUndo.count())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun mutationsPersistAfterTheDebounceWithoutExplicitFlush() = runBlocking {
+        val filesDir = tmp.newFolder("files")
+        val folder = tmp.newFolder("folder")
+        val scope = testScope()
+        try {
+            val store = store(filesDir, folder, scope, debounceMillis = 40L)
+            store.mark("/folder/first.jpg", 10L, 100L)
+            delay(20L)
+            store.mark("/folder/second.jpg", 20L, 200L)
+
+            val tsv = reviewedFile(filesDir, folder)
+            withTimeout(5_000L) {
+                while (!tsv.isFile || tsv.readLines().size != 2) delay(10L)
+            }
+            val reopened = store(filesDir, folder, scope)
+            assertTrue(reopened.isReviewed("/folder/first.jpg", 10L, 100L))
+            assertTrue(reopened.isReviewed("/folder/second.jpg", 20L, 200L))
         } finally {
             scope.cancel()
         }
@@ -90,6 +116,26 @@ class ReviewedStoreTest {
     }
 
     @Test
+    fun clearRemovesAndPersistsAnEmptyFolderSet() {
+        val filesDir = tmp.newFolder("files")
+        val folder = tmp.newFolder("folder")
+        val scope = testScope()
+        try {
+            val store = store(filesDir, folder, scope)
+            store.mark("/folder/one.jpg", 1L, 10L)
+            store.mark("/folder/two.jpg", 2L, 20L)
+            assertTrue(store.flush())
+
+            store.clear()
+            assertEquals(0, store.count())
+            assertTrue(store.flush())
+            assertEquals(0, store(filesDir, folder, scope).count())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun accessOrderEvictsTheLeastRecentlyUsedEntry() {
         val filesDir = tmp.newFolder("files")
         val folder = tmp.newFolder("folder")
@@ -109,8 +155,12 @@ class ReviewedStoreTest {
             assertTrue(store.flush())
 
             val reopened = store(filesDir, folder, scope, maxEntries = 3)
-            assertFalse(reopened.isReviewed("/folder/b", 2L, 2L))
-            assertTrue(reopened.isReviewed("/folder/c", 3L, 3L))
+            assertEquals(3, reopened.count())
+            reopened.mark("/folder/e", 5L, 5L)
+            assertFalse(reopened.isReviewed("/folder/c", 3L, 3L))
+            assertTrue(reopened.isReviewed("/folder/a", 1L, 1L))
+            assertTrue(reopened.isReviewed("/folder/d", 4L, 4L))
+            assertTrue(reopened.isReviewed("/folder/e", 5L, 5L))
         } finally {
             scope.cancel()
         }
@@ -174,13 +224,14 @@ class ReviewedStoreTest {
         folder: File,
         scope: CoroutineScope,
         maxEntries: Int = ReviewedStore.MAX_ENTRIES,
+        debounceMillis: Long = TEST_DEBOUNCE_MS,
     ) = ReviewedStore(
         filesDir = filesDir,
         folderPath = folder.path,
         volumeId = TEST_VOLUME,
         scope = scope,
         maxEntries = maxEntries,
-        debounceMillis = TEST_DEBOUNCE_MS,
+        debounceMillis = debounceMillis,
         ioDispatcher = Dispatchers.IO,
     )
 
