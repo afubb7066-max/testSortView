@@ -1,6 +1,6 @@
 # ممیزی جاری سورس، آزمون و مستندات Android
 
-> **مبنای کد:** `090b5455df428d9538909b023678915519d1bbf6` (head کدی PR #40؛ شامل سقف و مسیر IO برای import مجموعهٔ دسته). موجودی قبلی بر مبنای `9fc10502414a103df69dbddf129f79cfd63ccc70` بود؛ PRهای #37–#39 مستنداتی بودند و این PR کد/آزمون‌های import را تغییر داد. شمارها و اندازهٔ فایل‌ها snapshot همین SHA هستند و با تغییر کد عوض می‌شوند.
+> **مبنای کد:** `85c13e4ff92fcdf7098bf8ec87b990a8210bb34b` (head کدی PR #41؛ شامل استخراج Grid و Selection در S06). snapshot پیشین `090b5455df428d9538909b023678915519d1bbf6` مبنای PR #40 برای import مجموعهٔ دسته بود؛ PRهای #37–#39 مستنداتی بودند. شمارها و اندازهٔ فایل‌ها snapshot همین SHA هستند و با تغییر کد عوض می‌شوند.
 >
 > **محدوده:** ماژول‌های Android، کد و تست‌های Kotlin، workflowهای ساخت، guardهای مخزن، `README.md`، `ROADMAP.md`، `TODOLIST.md`، `CHANGELOG.md`، `docs/ARCHITECTURE.md`، سیاست نسخه‌گذاری و ممیزی تاریخی. گزارش قدیمی [`INDEPENDENT-AUDIT-FA.md`](INDEPENDENT-AUDIT-FA.md) عمداً دست‌نخورده است؛ آن گزارش snapshot commit `a682931…` است و معیار وضعیت امروز نیست.
 >
@@ -9,13 +9,14 @@
 ## جمع‌بندی
 
 - ساختار فعلی هفت ماژول Gradle دارد: `:app` برای UI و اتصال‌های Android، و شش ماژول JVM برای مدل، Probe، Scan، Transfer، Controller و Store. گارد مرز ماژول‌ها نیز همین جدایی را در سورس کنترل می‌کند.
-- در هفت ماژول runtime، **۱۰۹ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۴۷ فایل Kotlin** هست: ۴۵ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۱۸** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
+- در هفت ماژول runtime، **۱۱۱ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۴۹ فایل Kotlin** هست: ۴۷ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۲۷** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
 - همهٔ فایل‌های Kotlin زیر سقف ۴۰۰ خط‌اند و baseline اندازه هیچ استثنای مسیری ندارد. نزدیک‌ترین فایل‌های اصلی به سقف: `FeedScreen.kt` با ۳۹۸، `TransferEngine.kt` با ۳۹۷ و `FeedOverlays.kt` با ۳۹۵ خط. این‌ها خطای فعلی نیستند، اما حاشیهٔ تغییر کمی دارند.
 - اجرای محلی سه guard در این ممیزی موفق بود: `check-file-sizes.sh`، `check-module-boundaries.sh` و `check-backup-rules.py`. `git diff --check` نیز پاک بود.
 - برای snapshot قبلی، اجرای GitHub Actions پس از merge با شناسهٔ [47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836) موفق بود: guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK. Runner اخطارهای deprecation مربوط به Node.js 20 و `actions/setup-java@v4` داد؛ مهاجرت Actionها باقی است. این نتیجه **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
-- برای کد مبنای این گزارش، PR #40 در اجرای [47697758741](https://github.com/afubb7066-max/testSortView/actions/runs/47697758741) guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. این CI، آزمون JVM/Robolectric است و **DocumentsProvider واقعی یا گوشی/emulator را نمی‌آزماید**.
+- PR #40، که import محدودشدهٔ مجموعهٔ دسته را افزود، در اجرای [47697758741](https://github.com/afubb7066-max/testSortView/actions/runs/47697758741) guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند.
+- برای کد مبنای فعلی، PR #41 در اجرای [47700380419](https://github.com/afubb7066-max/testSortView/actions/runs/47700380419) guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. این CI، آزمون JVM/Robolectric است و **گوشی یا emulator را نمی‌آزماید**.
 - در این workspace Java، Gradle و Gradle Wrapper مخزن در دسترس نبود؛ بنابراین تست Gradle محلی اجرا نشد. اعتبارسنجی build/JVM برای کد این PR از اجرای CI بالا می‌آید.
-- پس از تکمیل bounded import و به‌روزرسانی backlog، `TODOLIST.md` در این snapshot **۲۳ مورد انجام‌شده و ۵۰ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
+- پس از تکمیل S06، `TODOLIST.md` در این snapshot **۲۴ مورد انجام‌شده و ۴۹ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
 
 ## موجودی و ساختار کد
 
@@ -35,16 +36,16 @@
 
 | ماژول runtime | فایل Kotlin اصلی | فایل زیر `src/test` | annotation `@Test` |
 |---|---:|---:|---:|
-| `:app` | ۵۷ | ۹ | ۵۲ |
+| `:app` | ۵۹ | ۱۱ | ۶۱ |
 | `:core:model` | ۱۲ | ۷ | ۶۴ |
 | `:core:probe` | ۱۵ | ۸ | ۴۳ |
 | `:core:scan` | ۳ | ۳ | ۳۶ |
 | `:core:transfer` | ۴ | ۲ | ۹ |
 | `:core:controller` | ۱۰ | ۷ | ۶۰ |
 | `:data:store` | ۸ | ۱۱ | ۵۴ |
-| **مجموع هفت ماژول** | **۱۰۹** | **۴۷** | **۳۱۸** |
+| **مجموع هفت ماژول** | **۱۱۱** | **۴۹** | **۳۲۷** |
 
-`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۴۷ فایل تست، ۴۵ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
+`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۴۹ فایل تست، ۴۷ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
 
 ### اندازهٔ فایل‌ها و استخراج UI
 
@@ -55,7 +56,7 @@
 - فایل‌های تست هم زیر همین حد هستند؛ نزدیک‌ترین نمونه‌ها `FeedControllerTest.kt` با ۳۹۷ و `ArchitectureBoundariesTest.kt` با ۳۸۸ خط‌اند. baseline خالی است، پس هر فایل جدید هم مستقیماً زیر سقف guard قرار دارد.
 - **S04 انجام شده:** شیت ارسال در `ui/feed/FeedSendSheet.kt` جداست؛ تست Compose/Robolectric پیمایش هر ۳۰ دسته را می‌سنجد.
 - **S05 انجام شده با نام‌گذاری متفاوت از طرح اولیه:** `FeedSettingsDialog` و `FeedSwipeGuideDialog` در `ui/feed/FeedDialogs.kt` استخراج شده‌اند؛ فایل مستقل `FeedSettingsDialog.kt` ساخته نشده است. این تغییر در سورس هست و build/JVM suite در CI مبنا سبز بوده است.
-- **S06 هنوز انجام نشده:** `SortScreen.kt` خودش `LazyVerticalGrid` و بخش انتخاب را نگه می‌دارد؛ `ui/grid/SortGridContent.kt` و `GridSelectionController.kt` در سورس یافت نشدند. `S43` (استخراج `CategoryBar`) نیز باز است.
+- **S06 انجام شد:** گرید و نوار انتخاب در `ui/grid/SortGridContent.kt` و گذارهای انتخاب در `GridSelectionController.kt` هستند؛ `SortScreen.kt` اکنون ۲۹۴ خط دارد. `config/file-size-baseline.txt` خالی مانده و استثنایی لازم نبود. **S43** (استخراج `CategoryBar`) همچنان باز است.
 - **S40** هنوز backlog استخراج مسئولیت‌های باقی‌ماندهٔ Feed است؛ `FeedScreen.kt` با ۳۹۸ خط فقط دو خط زیر سقف قرار دارد.
 - **S41 و S42 بخشی اجرا شده‌اند، اما معیار کاملشان باز است:** صفحهٔ حافظه‌ها در `PickerStoragesPage.kt`، مرورگر و breadcrumb در `PickerBrowsePage.kt`، chrome در `PickerChrome.kt` و دیالوگ‌ها در `PickerDialogs.kt` هستند؛ `StoragePickerScreen.kt` اکنون ۳۲۷ خط است. شکاف‌های دقیق در بخش «کارهای باز» آمده‌اند.
 
@@ -141,7 +142,7 @@
 
 - **S41 — recents پس از SAF:** داشبورد `PickerStoragesPage` و حلقهٔ recent مسیرهای انتخابی داخل picker وجود دارد. `rememberPickerPath` در `StoragePickerScreen.performPick` صدا زده می‌شود؛ نتیجهٔ SAF در call siteهایی مثل `SetupSourceCard`/`SortControls` به `applySourceTreeUri` می‌رود و به این recorder وصل نیست. مانده: قراردادِ تبدیل URI به مسیر قابل‌ذخیره را مشخص کنید، نتیجه‌های مناسب SAF را در recent ring ثبت کنید و رفتار permission/URI نامعتبر را تست کنید.
 - **S42 — اندازهٔ فایل‌های پسوندناشناخته:** browse، breadcrumb و dialogها استخراج شده‌اند؛ بااین‌حال `PickerListing` اندازهٔ فایل بدون پسوند شناخته‌شده را فقط وقتی `sort == LARGEST` می‌خواند. در مرتب‌سازی پیش‌فرض `NAME` مقدار `sizeBytes` برابر `-1` می‌ماند و `FileRow` چیزی برای نمایش ندارد. مانده: خواندن اندازه روی IO با سیاست کارایی روشن و تست برای sortهای مختلف.
-- **S06 / S43:** استخراج grid و منطق انتخاب از `SortScreen.kt` و سپس `CategoryBar` انجام نشده است.
+- **S06 / S43:** استخراج grid و منطق انتخاب در S06 تکمیل شد؛ استخراج `CategoryBar` در S43 باقی است.
 - **S40:** `FeedScreen.kt` ۳۹۸ خط است؛ استخراج مسئولیت‌های رسانه/پخش/ژست‌های باقی‌مانده را پیش از رشد بیشتر ادامه دهید.
 
 ### backlog محصول و کیفیت
