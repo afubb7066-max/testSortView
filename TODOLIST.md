@@ -8,14 +8,14 @@
 >
 > **وضعیت معماری:** هفت ماژول Gradle، کنترلرهای JVM، آداپتورهای اندرویدی در `:app`، گارد حجم فایل و گارد مرز ماژول‌ها در شاخهٔ جاری وجود دارند. مرجع ساختار [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است.
 >
-> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای کد `9fc10502414a103df69dbddf129f79cfd63ccc70` (سورس برنامه از snapshot قبلی `4a58232` تغییر نکرده؛ این بازبینی شمار آزمون و شکاف‌ها را دقیق‌تر می‌کند). این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
+> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای پیاده‌سازی S08 در commit `5f67b3dfab3886022657060993f371d4d1898724`. این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
 
 ## 🔺 وضعیت جاری و backlog
 
 - [x] **S48 — پیاده‌سازی و پوشش JVM:** پروب ویدیوی Quick/Deep سیاست صریح دارد؛ codec پشتیبانی‌نشده/ناموجود نتیجهٔ سالم قطعی نمی‌دهد؛ موارد نامطمئن `SUSPECT` می‌مانند؛ انتخاب خودکار فقط رسانهٔ `DEFINITELY_CORRUPT` را برمی‌گزیند. `PROBE_VERSION = 8` نتیجه‌های کش قدیمی را رد می‌کند و تست‌های رگرسیون در CI ادغام‌شده سبز بوده‌اند.
 - [ ] **`[DEVICE]` — پذیرش S48:** نمونهٔ ویدیوی گزارش‌شده یا گوشی واقعی هنوز بررسی نشده است. تا آزمون کاربر، بهبود دقت میدانی اعلام نشود؛ فریم سیاه یا بی‌صدایی به‌تنهایی `DEFINITELY_CORRUPT` نیست.
 - [ ] **انتشار S48:** APK امضاشده و tag تازه فقط پس از بررسی دستگاهی و تصمیم انتشار؛ tagهای قبلی جابه‌جا/تکرار نشوند.
-- [ ] **Backlog — اسکن پوشهٔ بزرگ:** بازیابی مطمئن کش/موقعیت فایل پس از خروج و ورود و جلوگیری از اسکن‌های بی‌دلیل در پوشه‌های بزرگ.
+- [ ] **Backlog — اسکن پوشهٔ بزرگ:** تازگی/اعتبارسنجی مطمئن ScanCache و جلوگیری از اسکن‌های بی‌دلیل در پوشه‌های بزرگ؛ بازیابی موقعیت Pager per-folder در S08 پیاده‌سازی شده است.
 - [ ] **Backlog — «بازکردن با»:** فهرست‌کردن برنامه‌های سازگار نصب‌شده و اجازهٔ انتخاب مقصد بازکردن.
 - [ ] **Backlog — مقصد ساخت دسته:** ممیزی مسیرهای ساخت سریع دسته و درخواست مقصد از کاربر هرجا که مسیر فعلی پیش‌فرضِ ناخواسته می‌سازد.
 - [ ] **Backlog — ایمنی/دوام عملیات فایل:** `UndoCoordinator` در حافظه است؛ journal و recovery پس از crash نداریم. `TransferService` از نوع `dataSync` است و callback `onTimeout` ندارد. پیش‌بررسی فضای آزاد هم پیاده نشده؛ queue نیز back-pressure ندارد و `completedBacklog` فقط ۱۰۲۴ نتیجهٔ بدون collector را نگه می‌دارد. حلقهٔ enqueue همگام است؛ batch بسیار بزرگ باید با benchmark/طراحی صف سنجیده شود.
@@ -45,19 +45,19 @@
 - **زنجیره ابزار:** AGP `8.7.3` | Kotlin `2.0.21` | Gradle `8.10.2` | JDK `17`.
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
-- **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۸۵ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `c95ee28`):** ۱۱۲ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۰ فایل Kotlin زیر `src/test` (۴۸ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۳۲ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
+- **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۹۶ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
+- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `5f67b3d`):** ۱۱۴ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۱ فایل Kotlin زیر `src/test` (۴۹ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۳۷ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
 ---
 
 ## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
 - **S48:** تست‌های JVM و CI ادغام‌شده سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. گیت `[DEVICE]` برای انتشار باز است.
 - **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 با اجرای موفق `Release APK` در run `47568983390` و Build APK در run `47569025154` تکمیل شد. `unsigned_artifact=true` یک APK آزمایشی بدون امضا ساخت و فقط به‌عنوان artifact آپلود کرد؛ هیچ tag یا Release ایجاد نشد. S31a همچنان منتظر پذیرش دستگاهی و تصمیم انتشار است.
 - **پشتیبان‌گیری:** پس از کشف و حذف domain نامعتبر `cache`، گارد `scripts/check-backup-rules.py` اضافه شد؛ `cacheDir` طبق پیش‌فرض Android بیرون از backup است و `filesDir/cache/` صریحاً حذف می‌شود. Debug run `47579624143` و unsigned Release/R8 run `47579624123` برای نسخهٔ اصلاح‌شده سبز شدند؛ هیچ Release عمومی نساختیم. پذیرش دستگاهی جداگانه باز است.
 - **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
-- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S08`–`S18`؛ `S04` تا `S07` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
+- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S09`–`S18`؛ `S04` تا `S08` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
 
 ---
 
@@ -75,7 +75,7 @@
 ## ۲) خط قرمزهای معماری و ایمنی
 
 - **[R1] سقف حجم فایل:** فایل `.kt` جدید حداکثر **۴۰۰ خط** (ترجیحاً ۲۰۰–۳۵۰ خط). `SortViewModel.kt` فقط Facade نازک است.
-- **[R2] عدم رشد فایل‌های بزرگ UI (اندازهٔ جاری در snapshot ممیزی):** `FeedScreen.kt` (۳۹۸)، `StoragePickerScreen.kt` (۳۲۷)، `SortScreen.kt` (۲۹۴)، `PreviewDialog.kt` (۱۲۳) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود؛ `FeedScreen.kt` تنها ۲ خط تا سقف guard فاصله دارد.
+- **[R2] عدم رشد فایل‌های بزرگ UI (اندازهٔ جاری در snapshot ممیزی):** `FeedScreen.kt` (۳۹۱)، `StoragePickerScreen.kt` (۳۲۷)، `SortScreen.kt` (۲۹۴)، `PreviewDialog.kt` (۱۲۳) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود؛ اثرهای Pager در `ui/feed/FeedPagerEffects.kt` جدا شده‌اند تا صفحه زیر سقف بماند.
 - **[R3] ایمنی مطلق فایل‌ها:** هرگز فایل کاربر را خودکار حذف یا رونویسی نکن. تمام جابه‌جایی‌ها از `TransferEngine` + `UndoController` + `UndoJournal` *(پس از `S13`)* عبور می‌کنند.
 - **[R4] ایمنی پوشه در Undo:** فقط پوشه‌های ساخته‌شده در همان عملیات (`createdDirs`) که اکنون خالی‌اند هنگام Undo حذف شوند؛ هیچ پوشه از‌قبل‌موجودی هرگز پاک نشود.
 - **[R5] بدون لگ روی Main Thread و اسکن عادی:** هیچ `stat` / `length()` / `lastModified()` / `BitmapFactory` / `MediaMetadataRetriever` / `ExifInterface` روی Main Thread یا وسط اسکن عادی پوشه اجرا نشود.
@@ -228,10 +228,12 @@
   - **تست رگرسیون:** `FolderSessionStoreTest` round-trip همهٔ فیلدها، canonicalization و جداسازی volume ID، LRU/سقف ۳۰، قرنطینهٔ JSON خراب و رد هویت خالی را بررسی می‌کند.
   - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند و CI مربوط به PR #42 (run [47702908405](https://github.com/afubb7066-max/testSortView/actions/runs/47702908405)) با build و JVM tests موفق بود.
 
-- [ ] **S08 — اتصال ذخیره و بازیابی موقعیت فید (Resume)**
+- [x] **S08 — اتصال ذخیره و بازیابی موقعیت فید (Resume)**
   - **پیش‌نیاز:** `S07`.
-  - **فایل‌ها:** `ui/controller/FeedController.kt` (یا `FeedSessionCoordinator.kt`)، `ui/FeedScreen.kt`، `MainActivity.kt`، تست JVM.
-  - **کار:** ذخیره `lastViewedPath`/`lastViewedIndex` هنگام تغییر صفحه با debounce ~۵۰۰ms + `flush()` اجباری در `ON_STOP`؛ هنگام باز کردن پوشه (از `ScanCache` یا اسکن عادی) رفتن مستقیم `VerticalPager` روی `lastViewedPath` (وگرنه `lastViewedIndex` کلمپ‌شده).
+  - **فایل‌ها:** `core/controller/FeedSessionCoordinator.kt`، `ui/feed/FeedPagerEffects.kt`، `ui/FeedScreen.kt`، `SortViewModel`/wiring، `AppGraph` و تست‌های JVM.
+  - **انجام شد:** هنگام bootstrap و هر انتخاب پوشه، نشست همان volume/path باز می‌شود؛ شناسهٔ volume از منطق مشترک `Paths.storageVolumeId` می‌آید. اثرهای Pager پس از آماده‌شدن نشست و فایل‌ها ابتدا `lastViewedPath` را می‌یابند و در نبود آن `lastViewedIndex` را به بازهٔ صفحه‌ها clamp می‌کنند. صفحهٔ settled با debounce برابر ۵۰۰ms ذخیره می‌شود؛ در `ON_STOP` موقعیت settled جاری ابتدا به coordinator داده و `flush()` همگام/اجباری می‌شود؛ خروج از Feed نیز flush می‌کند. `update()` فقط دو فیلد موقعیت را تغییر می‌دهد تا `lastOpened` و فرادادهٔ دیگر نشست بازنویسی نشوند. فهرست چه از ScanCache بیاید و چه از اسکن عادی، همان مسیر بازیابی را طی می‌کند.
+  - **تست رگرسیون:** تست JVM پوشش debounce و آخرین موقعیت، flush پیش از بازگشت، حفظ موقعیت هنگام جابه‌جایی میان پوشه‌ها، ترجیح path و clamp ایندکس را دارد؛ `PathsTest` نیز مرز volume داخلی/SD را می‌سنجد.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند؛ CI مربوط به PR #43 (run [47704239971](https://github.com/afubb7066-max/testSortView/actions/runs/47704239971)) با build و JVM tests موفق شد. در محیط محلی Java/Gradle موجود نبود؛ آزمون واقعی گوشی همچنان خارج از پوشش CI است.
 
 - [ ] **S09 — ذخیره‌ساز مستقل «مرور شد» (`ReviewedStore`) با اثرانگشت فایل**
   - **پیش‌نیاز:** `S02`، `S07`.
