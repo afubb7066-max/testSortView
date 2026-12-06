@@ -46,18 +46,18 @@
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
 - **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۸۵ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `090b545`):** ۱۰۹ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۴۷ فایل Kotlin زیر `src/test` (۴۵ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۱۸ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. پنج آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
+- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `85c13e4`):** ۱۱۱ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۴۹ فایل Kotlin زیر `src/test` (۴۷ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۲۷ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
 ---
 
 ## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
 - **S48:** تست‌های JVM و CI ادغام‌شده سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. گیت `[DEVICE]` برای انتشار باز است.
 - **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 با اجرای موفق `Release APK` در run `47568983390` و Build APK در run `47569025154` تکمیل شد. `unsigned_artifact=true` یک APK آزمایشی بدون امضا ساخت و فقط به‌عنوان artifact آپلود کرد؛ هیچ tag یا Release ایجاد نشد. S31a همچنان منتظر پذیرش دستگاهی و تصمیم انتشار است.
 - **پشتیبان‌گیری:** پس از کشف و حذف domain نامعتبر `cache`، گارد `scripts/check-backup-rules.py` اضافه شد؛ `cacheDir` طبق پیش‌فرض Android بیرون از backup است و `filesDir/cache/` صریحاً حذف می‌شود. Debug run `47579624143` و unsigned Release/R8 run `47579624123` برای نسخهٔ اصلاح‌شده سبز شدند؛ هیچ Release عمومی نساختیم. پذیرش دستگاهی جداگانه باز است.
 - **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
-- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S06`–`S18`؛ `S04` و `S05` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
+- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S07`–`S18`؛ `S04` تا `S06` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
 
 ---
 
@@ -75,7 +75,7 @@
 ## ۲) خط قرمزهای معماری و ایمنی
 
 - **[R1] سقف حجم فایل:** فایل `.kt` جدید حداکثر **۴۰۰ خط** (ترجیحاً ۲۰۰–۳۵۰ خط). `SortViewModel.kt` فقط Facade نازک است.
-- **[R2] عدم رشد فایل‌های بزرگ UI (اندازهٔ جاری در snapshot ممیزی):** `FeedScreen.kt` (۳۹۸)، `StoragePickerScreen.kt` (۳۲۷)، `SortScreen.kt` (۳۳۵)، `PreviewDialog.kt` (۱۲۳) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود؛ `FeedScreen.kt` تنها ۲ خط تا سقف guard فاصله دارد.
+- **[R2] عدم رشد فایل‌های بزرگ UI (اندازهٔ جاری در snapshot ممیزی):** `FeedScreen.kt` (۳۹۸)، `StoragePickerScreen.kt` (۳۲۷)، `SortScreen.kt` (۲۹۴)، `PreviewDialog.kt` (۱۲۳) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود؛ `FeedScreen.kt` تنها ۲ خط تا سقف guard فاصله دارد.
 - **[R3] ایمنی مطلق فایل‌ها:** هرگز فایل کاربر را خودکار حذف یا رونویسی نکن. تمام جابه‌جایی‌ها از `TransferEngine` + `UndoController` + `UndoJournal` *(پس از `S13`)* عبور می‌کنند.
 - **[R4] ایمنی پوشه در Undo:** فقط پوشه‌های ساخته‌شده در همان عملیات (`createdDirs`) که اکنون خالی‌اند هنگام Undo حذف شوند؛ هیچ پوشه از‌قبل‌موجودی هرگز پاک نشود.
 - **[R5] بدون لگ روی Main Thread و اسکن عادی:** هیچ `stat` / `length()` / `lastModified()` / `BitmapFactory` / `MediaMetadataRetriever` / `ExifInterface` روی Main Thread یا وسط اسکن عادی پوشه اجرا نشود.
@@ -214,10 +214,12 @@
   - **انجام شد:** `FeedSettingsDialog` و `FeedSwipeGuideDialog` به‌همراه دیالوگ اجرایی در `FeedDialogs.kt` قرار دارند؛ فایل مستقل `FeedSettingsDialog.kt` طرح اولیه ساخته نشده است.
   - **اعتبارسنجی:** build دیباگ و JVM tests در CI مبنای ممیزی موفق‌اند؛ `FeedScreen.kt` با ۳۹۸ خط زیر سقف است.
 
-- [ ] **S06 — ماژولارسازی پیش‌نیاز `SortScreen.kt`: استخراج Grid و Selection**
+- [x] **S06 — ماژولارسازی پیش‌نیاز `SortScreen.kt`: استخراج Grid و Selection**
   - **پیش‌نیاز:** `S01` *(پیش از افزودن انتخاب بازه‌ای در گرید انجام می‌شود تا `SortScreen` رشد نکند)*.
-  - **فایل‌ها:** `ui/grid/SortGridContent.kt`، `ui/grid/GridSelectionController.kt` (جدید)، `ui/SortScreen.kt`، `config/file-size-baseline.txt`.
-  - **کار:** استخراج نمای گرید و منطق انتخاب چندتایی از `SortScreen.kt` بدون تغییر رفتار + کاهش baseline.
+  - **فایل‌ها:** `ui/grid/SortGridContent.kt`، `ui/grid/GridSelectionController.kt`، `ui/SortScreen.kt`.
+  - **انجام شد:** گرید، pull-to-refresh، نوار انتخاب و مسیریابی ژست‌ها به `SortGridContent.kt`/`GridSelectionToolbar` منتقل شدند. گذارهای انتخاب خالص در `GridSelectionController` قرار دارند و `SortViewModel` آن‌ها را صدا می‌زند؛ رفتار tap/long-press، preview، select-all، clear و Back حفظ شد. `SortScreen.kt` از ۳۳۵ به ۲۹۴ خط رسید.
+  - **تست رگرسیون:** `GridSelectionControllerTest` گذارهای انتخاب را می‌سنجد؛ `SortGridContentTest` بازکردن preview با tap عادی، callback انتخاب در حالت selection و long-press را بررسی می‌کند.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند و CI مربوط به PR #41 (run [47700380419](https://github.com/afubb7066-max/testSortView/actions/runs/47700380419)) با `assembleDebug` و `testDebugUnitTest` موفق بود. baseline خالی ماند و نیازی به استثنا/ویرایش آن نبود.
 
 - [ ] **S07 — ذخیره‌ساز نشست هر پوشه (`FolderSessionStore`)**
   - **پیش‌نیاز:** `S02`.

@@ -12,6 +12,7 @@ import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.ui.grid.GridSelectionController
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -163,14 +164,13 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         if (!f.isFile) return
         val ext = Paths.splitName(f.name).second.drop(1).lowercase()
         val group = groupForExtension(ext)
-        _state.update {
-            it.copy(
+        _state.update { state ->
+            GridSelectionController.selectOnly(state, path).copy(
                 previewPath = path,
-                selection = setOf(path),
                 status = when (group) {
                     MediaGroup.AUDIO -> statusOf(R.string.msg_playing_audio_embedded)
                     MediaGroup.VIDEO -> statusOf(R.string.msg_playing_embedded)
-                    else -> it.status
+                    else -> state.status
                 },
             )
         }
@@ -195,28 +195,23 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- selection ----------------
 
     fun onTileTap(path: String) {
-        _state.update {
-            val sel = if (path in it.selection) it.selection - path else it.selection + path
-            it.copy(selection = sel)
-        }
+        _state.update { GridSelectionController.onTileTap(it, path) }
     }
 
     fun onTileLongPress(path: String) {
-        _state.update { it.copy(selectionMode = true, selection = it.selection + path) }
+        _state.update { GridSelectionController.onTileLongPress(it, path) }
     }
 
     fun exitSelectionMode() {
-        _state.update { it.copy(selectionMode = false, selection = emptySet()) }
+        _state.update { GridSelectionController.exitSelectionMode(it) }
     }
 
     fun selectAll() {
-        _state.update {
-            it.copy(selectionMode = true, selection = it.files.map { f -> f.path }.toSet())
-        }
+        _state.update { GridSelectionController.selectAll(it) }
     }
 
     fun clearSelection() {
-        _state.update { it.copy(selection = emptySet()) }
+        _state.update { GridSelectionController.clearSelection(it) }
     }
 
     // ---------------- transfers, undo & digit shortcuts ----------------
