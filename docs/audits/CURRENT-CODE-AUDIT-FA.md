@@ -1,6 +1,6 @@
 # ممیزی جاری سورس، آزمون و مستندات Android
 
-> **مبنای کد:** `9fc10502414a103df69dbddf129f79cfd63ccc70` (main جاری در شروع بازبینی دقیق‌تر). PRهای #37 و #38 مستنداتی بودند؛ درخت سورس Android نسبت به snapshot کد `4a5823262a45180d89ef7613d6aaa2d5a0baee06` تغییر نکرده است. شمارها و اندازهٔ فایل‌ها snapshot هستند و با تغییر کد عوض می‌شوند.
+> **مبنای کد:** `090b5455df428d9538909b023678915519d1bbf6` (head کدی PR #40؛ شامل سقف و مسیر IO برای import مجموعهٔ دسته). موجودی قبلی بر مبنای `9fc10502414a103df69dbddf129f79cfd63ccc70` بود؛ PRهای #37–#39 مستنداتی بودند و این PR کد/آزمون‌های import را تغییر داد. شمارها و اندازهٔ فایل‌ها snapshot همین SHA هستند و با تغییر کد عوض می‌شوند.
 >
 > **محدوده:** ماژول‌های Android، کد و تست‌های Kotlin، workflowهای ساخت، guardهای مخزن، `README.md`، `ROADMAP.md`، `TODOLIST.md`، `CHANGELOG.md`، `docs/ARCHITECTURE.md`، سیاست نسخه‌گذاری و ممیزی تاریخی. گزارش قدیمی [`INDEPENDENT-AUDIT-FA.md`](INDEPENDENT-AUDIT-FA.md) عمداً دست‌نخورده است؛ آن گزارش snapshot commit `a682931…` است و معیار وضعیت امروز نیست.
 >
@@ -9,12 +9,13 @@
 ## جمع‌بندی
 
 - ساختار فعلی هفت ماژول Gradle دارد: `:app` برای UI و اتصال‌های Android، و شش ماژول JVM برای مدل، Probe، Scan، Transfer، Controller و Store. گارد مرز ماژول‌ها نیز همین جدایی را در سورس کنترل می‌کند.
-- در هفت ماژول runtime، **۱۰۹ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۴۵ فایل Kotlin** هست: ۴۳ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۱۱** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
+- در هفت ماژول runtime، **۱۰۹ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۴۷ فایل Kotlin** هست: ۴۵ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۱۸** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
 - همهٔ فایل‌های Kotlin زیر سقف ۴۰۰ خط‌اند و baseline اندازه هیچ استثنای مسیری ندارد. نزدیک‌ترین فایل‌های اصلی به سقف: `FeedScreen.kt` با ۳۹۸، `TransferEngine.kt` با ۳۹۷ و `FeedOverlays.kt` با ۳۹۵ خط. این‌ها خطای فعلی نیستند، اما حاشیهٔ تغییر کمی دارند.
 - اجرای محلی سه guard در این ممیزی موفق بود: `check-file-sizes.sh`، `check-module-boundaries.sh` و `check-backup-rules.py`. `git diff --check` نیز پاک بود.
-- برای SHA مبنا، اجرای GitHub Actions پس از merge با شناسهٔ [47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836) موفق بود: guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK. Runner همان‌جا اخطارهای deprecation مربوط به Node.js 20 و `actions/setup-java@v4` داد؛ build سبز است اما مهاجرت Actionها باقی است. این نتیجه **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
-- در محیط این ممیزی Java/Gradle و Gradle Wrapper مخزن در دسترس نیست؛ بنابراین تست Gradle دوباره به‌صورت محلی اجرا نشده است. برای تغییر مستندات این PR، CI همان مرجع اجرای build و JVM tests خواهد بود.
-- پس از همگام‌سازی S04/S05 و افزودن یافته‌های این بازبینی، `TODOLIST.md` در این snapshot **۲۲ مورد انجام‌شده و ۵۱ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
+- برای snapshot قبلی، اجرای GitHub Actions پس از merge با شناسهٔ [47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836) موفق بود: guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK. Runner اخطارهای deprecation مربوط به Node.js 20 و `actions/setup-java@v4` داد؛ مهاجرت Actionها باقی است. این نتیجه **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
+- برای کد مبنای این گزارش، PR #40 در اجرای [47697758741](https://github.com/afubb7066-max/testSortView/actions/runs/47697758741) guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. این CI، آزمون JVM/Robolectric است و **DocumentsProvider واقعی یا گوشی/emulator را نمی‌آزماید**.
+- در این workspace Java، Gradle و Gradle Wrapper مخزن در دسترس نبود؛ بنابراین تست Gradle محلی اجرا نشد. اعتبارسنجی build/JVM برای کد این PR از اجرای CI بالا می‌آید.
+- پس از تکمیل bounded import و به‌روزرسانی backlog، `TODOLIST.md` در این snapshot **۲۳ مورد انجام‌شده و ۵۰ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
 
 ## موجودی و ساختار کد
 
@@ -34,16 +35,16 @@
 
 | ماژول runtime | فایل Kotlin اصلی | فایل زیر `src/test` | annotation `@Test` |
 |---|---:|---:|---:|
-| `:app` | ۵۷ | ۸ | ۵۰ |
+| `:app` | ۵۷ | ۹ | ۵۲ |
 | `:core:model` | ۱۲ | ۷ | ۶۴ |
 | `:core:probe` | ۱۵ | ۸ | ۴۳ |
 | `:core:scan` | ۳ | ۳ | ۳۶ |
 | `:core:transfer` | ۴ | ۲ | ۹ |
-| `:core:controller` | ۱۰ | ۷ | ۵۹ |
-| `:data:store` | ۸ | ۱۰ | ۵۰ |
-| **مجموع هفت ماژول** | **۱۰۹** | **۴۵** | **۳۱۱** |
+| `:core:controller` | ۱۰ | ۷ | ۶۰ |
+| `:data:store` | ۸ | ۱۱ | ۵۴ |
+| **مجموع هفت ماژول** | **۱۰۹** | **۴۷** | **۳۱۸** |
 
-`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۴۵ فایل تست، ۴۳ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
+`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۴۷ فایل تست، ۴۵ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
 
 ### اندازهٔ فایل‌ها و استخراج UI
 
@@ -79,9 +80,9 @@
 
 ## واردکردن مجموعهٔ دسته‌ها از SAF
 
-- **رفتار تأییدشده:** `ToolsMenu`، `OpenDocument` را با MIME برابر `*/*` باز می‌کند و callback مستقیماً `SortViewModel` → `CategorySetController` → `CategorySets.importFrom` را صدا می‌زند؛ در این مسیر dispatcher/coroutine برای IO وجود ندارد. آداپتور، کل stream را با `readBytes()` به `ByteArray` می‌خواند و UTF-8 `String` می‌سازد؛ سپس `CategorySetStore.parseSet` کل JSON را parse و normalize می‌کند. در آداپتور، controller، store یا normalizer سقف صریح byte/count برای import پیدا نشد.
-- **ریسک، نه خرابی مشاهده‌شده:** فایل SAF بسیار بزرگ (یا هر فایل بزرگ چون picker `*/*` می‌پذیرد) می‌تواند هم‌زمان با parse حافظهٔ قابل‌توجهی بگیرد و UI را متوقف کند؛ OOM نیز در `catch (Exception)` controller گرفته نمی‌شود. این مسیر user-initiated است و هیچ OOM/ANR واقعی در ممیزی مشاهده نشده است.
-- **شکاف آزمون و اقدام:** در `AppConfigAndSetsStoreTest` آزمون مرتبط فقط `CategorySetStore` را با مجموعهٔ کوچک save/list/normalize می‌کند؛ تست controller برای import از fake استفاده می‌کند و تست adapter، ورودی نزدیک/بالاتر از سقف، یا DocumentsProvider واقعی وجود ندارد. محدودیت bounded-stream/تعداد entry تعیین و پیش از parse اعمال، خواندن/parse به IO منتقل، و خطا به UI برگردانده شود؛ برای حد دقیق و بیش‌ازحد تست stream اضافه و روی دستگاه SAF بررسی شود.
+- **رفتار جاری تأییدشده:** picker همچنان `OpenDocument` را با MIME برابر `*/*` باز می‌کند. callback به `CategorySetController` می‌رسد؛ controller اکنون import و بررسی مقصدهای دستهٔ واردشده را در `ioDispatcher` (در wiring تولیدی `Dispatchers.IO`) اجرا می‌کند، وضعیت «در حال import» می‌دهد و نتیجه را با دسته‌های جاری ادغام می‌کند تا تغییرات UI حین خواندن overwrite نشوند. `CategorySets.importFrom` stream را از `ContentResolver` می‌گیرد و با `use` می‌بندد. `CategorySetStore.importSet` حداکثر **۱٬۰۴۸٬۵۷۶ بایت** می‌خواند (حد دقیق پذیرفته می‌شود؛ برای تشخیص اضافه فقط یک بایت sentinel می‌خواند)، سپس JSON را parse می‌کند و پیش از normalization حداکثر **۱۰٬۰۰۰ عضو خام `categories`** را می‌پذیرد. عبور از هر سقف از مسیر خطای import به UI می‌رسد.
+- **محدودیت باقی‌مانده، نه خرابی مشاهده‌شده:** این سقف‌ها روی SAF import است؛ `parseSet` برای فایل‌های مجموعهٔ محلی و save/export محدودیت متناظر ندارد، پس یک export خیلی بزرگ ممکن است دوباره import نشود. سقف byte مصرف ورودی را محدود می‌کند، اما parser همچنان JSON tree می‌سازد؛ OOM/ANR واقعی مشاهده نشده و حذف کامل ریسک حافظه ادعا نمی‌شود.
+- **پوشش و شکاف آزمون:** `CategorySetStoreImportTest` حد دقیق/یک‌بایت بیش‌ازحد و حد/بیش‌ازحد تعداد entry (از جمله تکراری‌های خام) را می‌آزماید؛ `CategorySetControllerTest` اجرای کار روی dispatcher IO و حفظ تغییر دسته حین خواندن را می‌سنجد. `CategorySetsImportTest` با Robolectric و `ShadowContentResolver` مسیر adapter را برای URI محتوایی، بستن stream و انتشار خطای سقف می‌آزماید. این **DocumentsProvider واقعی، system picker/grant یا آزمون گوشی/emulator نیست**؛ بررسی end-to-end روی Android واقعی همچنان در backlog آزمون Android است.
 
 ## مجوزها، backup و مرزهای اشتراک‌گذاری
 
@@ -98,10 +99,10 @@
 - workflow اصلی `.github/workflows/build-apk.yml` روی push به `main`، pull request و اجرای دستی فعال است؛ JDK 17 و Gradle 8.10.2 می‌گیرد، guard حجم و backup را اجرا می‌کند، سپس `assembleDebug` و `testDebugUnitTest` را اجرا و APK را به‌صورت artifact بارگذاری می‌کند.
 - workflow انتشار `.github/workflows/release-apk.yml` guard پشتیبان‌گیری، JVM tests، `assembleRelease` و بررسی PNGهای launcher را اجرا می‌کند، اما `check-file-sizes.sh` را اجرا نمی‌کند. PR CI فقط `assembleDebug` می‌سازد؛ Release/R8 بیلد در PR اجرا نمی‌شود. guard حجم در Build APK/PR فعال و سبز است؛ برای هم‌ترازی، همان guard را به workflow انتشار اضافه کنید.
 - هیچ‌یک از workflowها task واقعی `lint` را اجرا نمی‌کند. گام `Report release lint findings` فقط در شکست، `scripts/report-android-lint.py` را اجرا می‌کند؛ این اسکریپت گزارش‌گر است نه lint task. همچنین هیچ plugin/reportی از JaCoCo/Kover و هیچ تنظیم `dependabot.yml`/اسکن زمان‌بندی‌شدهٔ dependency در این checkout پیدا نشد. پس CI فعلی build و آزمون JVM را ثابت می‌کند، نه lint-clean، پوشش درصدی یا ارزیابی دوره‌ای dependencyها.
-- اجرای جاری روی SHA مبنا پس از merge، [run 47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836)، موفق بود. اخطارهای deprecation گفتند چند Action نسخهٔ `v4` هنوز runtime Node.js 20 را هدف می‌گیرند و `actions/setup-java@v4` دیگر به‌روزرسانی نمی‌شود؛ مهاجرت کنترل‌شدهٔ نسخه‌های Action در هر دو workflow باقی است.
-- در `ComposeUiRegressionTest.kt` سه آزمون Robolectric/Compose مشخص وجود دارد: پیمایش ۳۰ ردیف مرورگر، semantics و هدف ۴۸dp برای چهار دکمهٔ Feed rail، و پیمایش هر ۳۰ دسته در شیت ارسال. این‌ها آزمون JVM هستند، نه instrumentation/device tests.
+- اجرای جاری برای کد مبنا در PR #40، [run 47697758741](https://github.com/afubb7066-max/testSortView/actions/runs/47697758741)، موفق بود؛ guardها، `assembleDebug`، `testDebugUnitTest` و آپلود APK پاس شدند. اخطارهای Node.js 20 / `actions/setup-java@v4` هنوز باقی‌اند؛ این CI پذیرش runtime روی دستگاه را ثابت نمی‌کند.
+- در `ComposeUiRegressionTest.kt` سه آزمون Robolectric/Compose مشخص وجود دارد: پیمایش ۳۰ ردیف مرورگر، semantics و هدف ۴۸dp برای چهار دکمهٔ Feed rail، و پیمایش هر ۳۰ دسته در شیت ارسال. دو آزمون دیگر در `CategorySetsImportTest.kt` با `ShadowContentResolver` stream واردشده را آزمایش می‌کنند؛ مجموع این پنج آزمون JVM/Robolectric، instrumentation/device tests نیست.
 - شکاف تست انتقال: `:core:transfer` فقط ۲ فایل/۹ annotation دارد و تست‌های موجود انتقال موفق، عدم رونویسی، batch ۱۲۰، مقصد نامعتبر، progress/backlog و **لغو jobهای صف‌شده** را می‌سنجند. هیچ تستی مسیر cross-volume `copyExclusiveThenRemove` را با fail کردن hardlink/rename مجبور نمی‌کند؛ پوشه‌های `TemporaryFolder` branch انتخابی را تضمین نمی‌کنند. کمبود فضا، read/write failure، source mutation حین copy، kill وسط کپی، collision با writer بیرونی و لغوِ copy فعال هم failure-injection ندارند. `UndoControllerTest` با temp directory هم‌حافظه و `renameTo` شبیه‌سازی می‌کند؛ fallback کپیِ `UndoRestorer` را مجبور نمی‌کند.
-- شکاف Android: `:app` هشت فایل/۵۰ annotation دارد که سه موردش Compose/Robolectric هستند؛ آزمون‌های Android `MainActivity`/permission prompt، SAF system provider/grant، `TransferService`/Android 15 timeout، Media3 pause/resume و disposalِ PDF وسط render وجود ندارند. رفتار واقعی روی SD، permission denial و lifecycle گوشی باید با integration test یا checklist دستگاهی پوشش داده شود.
+- شکاف Android: `:app` ۹ فایل تست/۵۲ annotation دارد؛ پنج annotation از Compose/Robolectric (سه رگرسیون Compose و دو تست adapter import) هستند، نه instrumentation. آزمون‌های Android `MainActivity`/permission prompt، SAF system DocumentsProvider/grant واقعی، `TransferService`/Android 15 timeout، Media3 pause/resume و disposalِ PDF وسط render وجود ندارند. رفتار واقعی روی SD، permission denial و lifecycle گوشی باید با integration test یا checklist دستگاهی پوشش داده شود.
 - `AndroidPrefs` آزمون‌های schema/default/زبان دارد، اما تست concurrent `load–merge–save` روی فایل واقعی، ترتیب jobهای Feed، خطای نوشتن/دیسک پر، quarantine خراب و ماندگاری پس از restart ندارد. تست‌های `FeedController` برای حفظ recentها fake درون‌حافظه‌ای‌اند؛ interleaving واقعی `AndroidPrefs` را بازتولید نمی‌کنند. `AppConfigStore` هم تست هم‌زمانی/failed-replacement ندارد.
 - در snapshot جاری هیچ `androidTest` directory وجود ندارد. بنابراین معیارهای گوشی واقعیِ `ROADMAP.md` و پیوست‌های `[DEVICE]` در TODO هنوز وظیفهٔ کاربر/آزمون دستگاه‌اند.
 - جست‌وجوی `TODO`/`FIXME`/`XXX`/`HACK` در فایل‌های Kotlin/Java این snapshot نتیجه‌ای نداشت. این فقط جست‌وجوی annotationهای متنی است و جای مرور backlog رسمی را نمی‌گیرد.

@@ -51,7 +51,7 @@ Ports (`ScanPort`, `TransferPort`, `ConfigPort`, `ThumbPort<T>`, `CategorySetsPo
 Android framework values stop at the `:app` boundary:
 
 - `ThumbPort<T>` is bound to `Bitmap` by the app's `ThumbEnginePort` adapter.
-- SAF `Uri` values are converted to strings by `SortViewModel`; the app's `CategorySetsStore` converts those strings back to `Uri` for `CategorySets`.
+- SAF `Uri` values are converted to strings by `SortViewModel`; the app's `CategorySetsStore` converts those strings back to `Uri` for `CategorySets`. Category-set imports run on the controller's IO dispatcher, and `CategorySetStore` caps an imported stream at 1 MiB / 10,000 raw category entries.
 - Avatar storage paths and image dimensions are domain values. `AndroidAvatarImageAdapter` performs `ContentResolver` access, bitmap decode/crop and JPEG encoding.
 - `MediaScannerConnection`, `TransferService`, app resources (including the localized untitled category name), tree-URI resolution and application-scoped graph construction stay in `:app` wiring.
 
