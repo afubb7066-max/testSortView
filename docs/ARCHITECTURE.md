@@ -59,7 +59,7 @@ The following Android integration files remain in `:app` by design: `TransferSer
 
 ## Data persistence and Android backup
 
-`config.json`, `android_prefs.json`, saved category sets and category-avatar images remain included in app backup. The API 30-and-lower `backup_rules.xml` and API 31+ `data_extraction_rules.xml` explicitly exclude `sessions/`, `reviewed/`, `undo_journal.json`, and a legacy `filesDir/cache/`. Android omits `Context.cacheDir` from backup by default; API 31+ applies the explicit exclusions to both cloud backup and device transfer. The scan cache is already stored under `noBackupFilesDir`; thumbnail and probe caches use `cacheDir`. `scripts/check-backup-rules.py` guards the supported backup domains and intended policy in CI.
+`config.json`, `android_prefs.json`, saved category sets and category-avatar images remain included in app backup. `FolderSessionStore` in `:data:store` persists one versioned `AtomicJsonStore` document per canonical volume/folder key under `filesDir/sessions/`, with a 30-folder LRU cap; the reviewed-file set remains a separate store. The API 30-and-lower `backup_rules.xml` and API 31+ `data_extraction_rules.xml` explicitly exclude `sessions/`, `reviewed/`, `undo_journal.json`, and a legacy `filesDir/cache/`. Android omits `Context.cacheDir` from backup by default; API 31+ applies the explicit exclusions to both cloud backup and device transfer. The scan cache is already stored under `noBackupFilesDir`; thumbnail and probe caches use `cacheDir`. `scripts/check-backup-rules.py` guards the supported backup domains and intended policy in CI.
 
 ## Tests and CI guards
 
