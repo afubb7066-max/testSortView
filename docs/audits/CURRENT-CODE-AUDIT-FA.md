@@ -1,6 +1,6 @@
 # ممیزی جاری سورس، آزمون و مستندات Android
 
-> **مبنای کد:** `4a5823262a45180d89ef7613d6aaa2d5a0baee06` (شاخهٔ توسعهٔ اندروید، پیش از تغییر مستنداتی این گزارش). شمارها و اندازهٔ فایل‌ها snapshot هستند و با تغییر کد عوض می‌شوند.
+> **مبنای کد:** `9fc10502414a103df69dbddf129f79cfd63ccc70` (main جاری در شروع بازبینی دقیق‌تر). PRهای #37 و #38 مستنداتی بودند؛ درخت سورس Android نسبت به snapshot کد `4a5823262a45180d89ef7613d6aaa2d5a0baee06` تغییر نکرده است. شمارها و اندازهٔ فایل‌ها snapshot هستند و با تغییر کد عوض می‌شوند.
 >
 > **محدوده:** ماژول‌های Android، کد و تست‌های Kotlin، workflowهای ساخت، guardهای مخزن، `README.md`، `ROADMAP.md`، `TODOLIST.md`، `CHANGELOG.md`، `docs/ARCHITECTURE.md`، سیاست نسخه‌گذاری و ممیزی تاریخی. گزارش قدیمی [`INDEPENDENT-AUDIT-FA.md`](INDEPENDENT-AUDIT-FA.md) عمداً دست‌نخورده است؛ آن گزارش snapshot commit `a682931…` است و معیار وضعیت امروز نیست.
 >
@@ -9,12 +9,12 @@
 ## جمع‌بندی
 
 - ساختار فعلی هفت ماژول Gradle دارد: `:app` برای UI و اتصال‌های Android، و شش ماژول JVM برای مدل، Probe، Scan، Transfer، Controller و Store. گارد مرز ماژول‌ها نیز همین جدایی را در سورس کنترل می‌کند.
-- در snapshot مبنا **۱۱۰ فایل Kotlin اصلی، ۴۵ فایل Kotlin تست و ۳۱۱ annotation از نوع `@Test`** وجود دارد. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
+- در هفت ماژول runtime، **۱۰۹ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۴۵ فایل Kotlin** هست: ۴۳ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۱۱** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
 - همهٔ فایل‌های Kotlin زیر سقف ۴۰۰ خط‌اند و baseline اندازه هیچ استثنای مسیری ندارد. نزدیک‌ترین فایل‌های اصلی به سقف: `FeedScreen.kt` با ۳۹۸، `TransferEngine.kt` با ۳۹۷ و `FeedOverlays.kt` با ۳۹۵ خط. این‌ها خطای فعلی نیستند، اما حاشیهٔ تغییر کمی دارند.
 - اجرای محلی سه guard در این ممیزی موفق بود: `check-file-sizes.sh`، `check-module-boundaries.sh` و `check-backup-rules.py`. `git diff --check` نیز پاک بود.
-- برای همان SHA مبنا، اجرای GitHub Actions با شناسهٔ [47675375694](https://github.com/afubb7066-max/testSortView/actions/runs/47675375694) موفق گزارش شده است: گاردها، `assembleDebug`، `testDebugUnitTest` و آپلود APK. این نتیجه فقط شاهد CI همان کد است؛ **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
+- برای SHA مبنا، اجرای GitHub Actions پس از merge با شناسهٔ [47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836) موفق بود: guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK. Runner همان‌جا اخطارهای deprecation مربوط به Node.js 20 و `actions/setup-java@v4` داد؛ build سبز است اما مهاجرت Actionها باقی است. این نتیجه **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
 - در محیط این ممیزی Java/Gradle و Gradle Wrapper مخزن در دسترس نیست؛ بنابراین تست Gradle دوباره به‌صورت محلی اجرا نشده است. برای تغییر مستندات این PR، CI همان مرجع اجرای build و JVM tests خواهد بود.
-- بعد از همگام‌سازی checkboxهای S04/S05 با کد موجود، `TODOLIST.md` در این snapshot **۲۲ مورد انجام‌شده و ۴۳ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
+- پس از همگام‌سازی S04/S05 و افزودن یافته‌های این بازبینی، `TODOLIST.md` در این snapshot **۲۲ مورد انجام‌شده و ۵۱ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
 
 ## موجودی و ساختار کد
 
@@ -29,6 +29,21 @@
 | `:core:transfer` | صف و انتقال فایل با سیاست عدم رونویسی |
 | `:core:controller` | کنترلرهای JVM و orchestration بدون وابستگی به `:app` |
 | `:data:store` | prefs و ذخیره‌سازها/ماشین حالت‌های داده |
+
+### توزیع کد و تست‌ها برحسب ماژول
+
+| ماژول runtime | فایل Kotlin اصلی | فایل زیر `src/test` | annotation `@Test` |
+|---|---:|---:|---:|
+| `:app` | ۵۷ | ۸ | ۵۰ |
+| `:core:model` | ۱۲ | ۷ | ۶۴ |
+| `:core:probe` | ۱۵ | ۸ | ۴۳ |
+| `:core:scan` | ۳ | ۳ | ۳۶ |
+| `:core:transfer` | ۴ | ۲ | ۹ |
+| `:core:controller` | ۱۰ | ۷ | ۵۹ |
+| `:data:store` | ۸ | ۱۰ | ۵۰ |
+| **مجموع هفت ماژول** | **۱۰۹** | **۴۵** | **۳۱۱** |
+
+`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۴۵ فایل تست، ۴۳ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
 
 ### اندازهٔ فایل‌ها و استخراج UI
 
@@ -45,28 +60,58 @@
 
 ### انتقال فایل و دوام عملیات
 
-- `TransferEngine` برای نام مقصد از رزرو یکتا و `CREATE_NEW` در مسیر کپی استفاده می‌کند؛ مسیر کپی با chunkها می‌نویسد، `force(true)` را best-effort فراخوانی می‌کند، اندازه را پیش از حذف مبدأ می‌سنجد و در خطا مقصد نیمه‌کاره را پاک می‌کند. در نتیجه، **پیش‌بررسی فضای آزاد وجود ندارد**، اما این به‌تنهایی شاهدی بر حذف مبدأ پیش از کپی موفق نیست.
-- Undo فعلی در `UndoCoordinator` در حافظه نگه داشته می‌شود (حداکثر ۵۰ دور). `UndoJournal`، بازیابی بعد از crash و اعتبارسنجی ماندگار فایل مقصد هنوز در کد پیاده نشده‌اند.
-- `TransferService` از نوع `dataSync` است، ولی `onTimeout(startId, fgsType)` ندارد. مسیر timeout/توقف امن Android 15 باید پیاده‌سازی و آزمایش شود.
-- `AndroidPrefs` برای هر `load`/`save` از قفل درون‌پردازه استفاده می‌کند، اما read–merge–write یک تراکنش واحد نیست؛ نوشتن مستقیم با فایل موقت/rename و fallback کپی انجام می‌شود و `AtomicJsonStore` یا `force(true)` را به کار نمی‌گیرد. در `PickerSupport.rememberPickerPath` خواندن و نوشتن دو فراخوانی جدا هستند. این یک مورد سخت‌سازی/آزمون همزمانی است؛ ممیزی فعلی وقوع خرابی داده را ادعا نمی‌کند.
-- قواعد backup guard فعلی اجرا شدند و موفق‌اند؛ backup در این snapshot «گاردِ در حال انجام» نیست. Undo journal باید همچنان طبق سیاست موجود از backup کنار گذاشته شود.
+- `TransferEngine` مسیرهای موفق hardlink → rename در همان volume → کپی انحصاری `CREATE_NEW` را پیاده کرده؛ کپی با chunk، `force(true)` best-effort و **برابری طول فایل** قبل از حذف مبدأ کنترل می‌شود. این guard، hash/برابری محتوا یا تغییر هم‌زمان مبدأ با همان طول/mtime را تشخیص نمی‌دهد؛ مسیر کپی هم فایل را با نام نهایی می‌سازد. اگر پردازه وسط کپی کشته شود، `catch` فرصت پاک‌کردن مقصد ناقص را ندارد (مبدأ تا مرحلهٔ حذف زنده می‌ماند، اما فایل نیمه‌کاره می‌تواند بماند). اگر پردازه بعد از حذف مبدأ و پیش از ثبت رویداد پایان یابد، حرکت انجام شده ولی undo درون‌حافظه‌ای از دست می‌رود. پس ادعای «مبدأ در مسیر عادی پیش از تأیید اندازه حذف نمی‌شود» درست است، اما recovery پس از crash و مقابله با writer هم‌زمان آزموده/حل نشده‌اند.
+- **ریسک race در ایمنی مقصد، نه overwrite مشاهده‌شده:** `reservedDestinations` فقط داخل همان engine رقابت workerها را هماهنگ می‌کند؛ copy با `CREATE_NEW` نام را هنگام بازکردن انحصاری می‌گیرد، اما فایل مقصد را با نام نهایی می‌سازد و قفل writer بیرونی ندارد. در hardlink، بعد از `createLink` فقط طول مقصد/مبدأ مقایسه می‌شود و پیش از حذف مبدأ هویت inode دوباره بررسی نمی‌شود؛ در rename، placeholder با `createFile` claim و سپس با `REPLACE_EXISTING` جابه‌جا می‌شود. Undo نیز `uniqueDestination` را از existence check می‌سازد و بعد `File.renameTo` می‌زند. writer بیرونی که میان این مراحل فایل را تغییر/جایگزین کند ممکن است از بررسی‌های فعلی عبور کند؛ رفتار دقیق rename به filesystem وابسته است. تست‌ها collision هم‌زمان از process دیگر را اجرا نمی‌کنند.
+- `UndoController` در `:core/controller` pipeline ارسال/Undo را اجرا می‌کند؛ جفت‌های مبدأ/مقصد در `UndoCoordinator` از `:data:store` در حافظه و حداکثر ۵۰ دور نگه داشته می‌شوند. `UndoJournal` و recovery بعد از crash پیاده نشده‌اند. `TransferCoordinator.completedBacklog` نیز جفت‌های تمام‌شدهٔ بدون UI collector را به ۱۰۲۴ مورد محدود می‌کند؛ enqueue بی‌سقف دارد و برای batch بزرگ‌تر، تکمیل‌های قدیمی ممکن است دیگر قابل reconcile/undo نباشند. معیار قابل‌آزمون: journal پایدار برای مرزهای قبل/بعد از حذف مبدأ، recovery مقصدهای نهایی/نیمه‌کاره، و تست batch بزرگ‌تر از cap.
+- `TransferService` از نوع `dataSync` است، ولی هیچ callback `onTimeout` ندارد. محدودیت Android 15 و توقف کنترل‌شده، حفظ/پاک‌سازی مقصد نیمه‌کاره و ادامه/بازیابی صف باید با تست مناسب پیاده شود؛ آزمون فعلی این lifecycle را اجرا نمی‌کند.
+- `AndroidPrefs` برای هر `load` و `save` قفل جداگانه دارد، نه یک قفل روی تراکنش read–merge–write. `FeedController.saveFeedPrefs` برای هر تغییر IO job جدا می‌سازد؛ `PickerSupport.rememberPickerPath` نیز read/merge/save جدا دارد. interleaving می‌تواند recent یا فیلد Feed جدید را با snapshot قدیمی overwrite کند؛ تست‌ها این merge را فقط با fake می‌سنجند. `save` خطا را بی‌صدا می‌بلعد، fsync ندارد و فایل خراب را قرنطینه نمی‌کند؛ تست «corrupt JSON» فقط failure پارسر را آزمایش می‌کند.
+- ریسک ذخیره‌سازی به `android_prefs.json` محدود نیست: `AppSettings.saveConfig` برای هر تغییر `Dispatchers.IO` job مستقل می‌سازد و `AppConfigStore.save` از temp ثابت `config.json.tmp` بدون lock استفاده می‌کند؛ job قدیمی‌تر می‌تواند دیرتر بنویسد، و fallback ابتدا فایل سالم قبلی را delete می‌کند و سپس rename دوم را امتحان می‌کند. نوشتن/rename error بلعیده می‌شود. `AppConfigStore.load` نیز JSON معتبرِ غیر-object را به `{}` تبدیل می‌کند، بی‌آنکه فایل را قرنطینه کند. اقدام: serial writer برای سازگاری config، fallback بدون حذف نسخهٔ سالم، error reporting و real-store tests برای ordering/IO/corruption؛ برای prefs، API transaction واحد و recovery با `*.corrupt`.
+- گارد backup exclusions تعریف‌شده را می‌سنجد، نه فهرست همهٔ فایل‌های runtime. Undo journal باید همچنان از backup کنار گذاشته شود؛ هدف ماندگاری scan cache در `noBackupFilesDir` و cacheهای probe/thumbnail در `cacheDir` است.
+
+## اسکن، cache و I/O در رابط
+
+- **رفتار تأییدشده:** `FolderScanner` در recursive mode هر زیرپوشه‌ای را که نامش در `HEAVY_DIRS` است رد می‌کند؛ از جمله هر `Android/` و هر `cache/`، نه فقط `Android/data`/`obb`. بنابراین `Android/media` و پوشه‌های کاربری با نام‌های عام cache نیز از listing بازگشتی حذف می‌شوند؛ فایل حذف یا تغییر داده نمی‌شود. **ریسک/تصمیم محصولی:** کاربر ممکن است نتواند از آن مسیرها فایل انتخاب و sort کند؛ این سیاست شاید عمدی باشد و باید شفاف شود. **شکاف تست:** `FolderScannerTest` فقط `.thumbnails` را برای skip می‌آزماید، نه `Android/media`/`cache` یا case variants.
+- **ریسک استاتیک:** همان اسکنر دایرکتوری را با `File.isDirectory` تشخیص می‌دهد و برای symlinkها visited-set/canonical-root guard ندارد؛ `isDirectory` لینک را دنبال می‌کند. لینک به والد یا بیرون از پوشهٔ انتخابی می‌تواند traversal تکراری/چرخه‌ای یا خارج از محدوده بسازد. **شکاف آزمون:** `FolderScannerTest` symlink cycle/escape را نمی‌سازد؛ قابلیت/رفتار روی volume واقعی Android نیز بررسی نشده است.
+- **رفتار/ریسک تازگی:** همگام‌سازی `ON_RESUME` در `ScanController` فقط `Paths.topLevelFingerprint` ریشه را می‌سنجد؛ تغییر یک فایل در زیرپوشهٔ موجود، وقتی نام top-level عوض نشده، rescan را فعال نمی‌کند. کش سرد `ScanCache` گسترده‌تر است ولی stamp را فقط برای ریشه و والد فایل‌های داخل listing ذخیره می‌کند؛ دایرکتوری خالی یا پوشه‌ای که همهٔ فایل‌هایش با فیلتر حذف شده‌اند stamp ندارد، پس افزودن فایل به آن ممکن است کش را fresh نشان دهد. stamp نام‌محور همچنین جابه‌جایی file↔directory با نام یکسان را نمی‌بیند. **شکاف تست:** `ScanCacheTest` add/remove/rename ریشه و تغییر داخل زیرپوشهٔ stamp‌شده را می‌آزماید؛ افزودن فایل داخل زیرپوشهٔ خالی/filtered یا type-swap را نه. `ScanControllerTest` برای resume فقط افزودن top-level را می‌سنجد.
+- **محدودیت cache:** کلید `ProbeCache` شامل `volumeId|canonicalPath|size|mtime|probeVersion|depth` و thumbnail شامل `canonicalPath|mtime|size|requestedPx|android-v1` است؛ هیچ‌کدام fingerprint محتوای فایل نیستند. بازنویسی همان مسیر با اندازه و mtime یکسان/هم‌دقت می‌تواند نتیجه یا thumbnail قبلی را بازاستفاده کند. `FileProbe`/`IntegrityScanner` نیز تازگی را با size/mtime قبل/بعد می‌سنجند. **این خرابی مشاهده‌شده نیست. شکاف تست:** `ProbeCacheTest` تغییر path/size/mtime/depth/version را می‌آزماید، نه payload متفاوت با همان size/mtime؛ تست مستقیم برای کلید/invalidations دیسکی thumbnail پیدا نشد (آزمون clear-cache controller موضوع دیگری است).
+- مسیرهای معمول اسکن/لیست/اندازهٔ Feed عموماً به `Dispatchers.IO` رفته‌اند، اما چند stat/path resolution هنوز از callbackهای UI فراخوانی می‌شود: `SortViewModel.openPreview` در `FeedPages`/`SortScreen` روی `File.isFile` می‌زند؛ `FeedController.sendPathToCategory` هنگام tap همین کار را می‌کند؛ `CategoryController.applyCategoryFolderPath` و `AppSettings.applySourceFolderPath` نوع مسیر را هم‌زمان چک می‌کنند. `AndroidStorageDestinationValidator.isValidDestination` نیز canonical/exists/isDirectory/canWrite و بارگذاری volume را synchronously انجام می‌دهد و از submit/quick-add/tap صدا زده می‌شود؛ `resolveLocalTreeUri` در callback SAF نیز کشف volume و بررسی directory را روی همان thread انجام می‌دهد. علاوه بر آن، `UndoController.doEnqueue` در حلقهٔ batch به‌ازای هر منبع `Paths.samePath` (canonical-path comparison) انجام می‌دهد و در wiring تولیدی روی `viewModelScope` است. این‌ها نقض/ریسک مشخص R5 برای FUSE/SD و انتخاب‌های بزرگ‌اند، نه اثبات لگ مشاهده‌شده. انتقال این بررسی‌ها به IO با نتیجهٔ برگشتی امن و تست StrictMode/دستگاه لازم است.
+- مثبت: `ScanCache` و `PickerListing.list` در picker روی IO اجرا می‌شوند، اندازهٔ Feed با `produceState + Dispatchers.IO` خوانده می‌شود، `VideoPane`/`AudioPane` پخش‌کننده را در `DisposableEffect` آزاد می‌کنند و PDF با Mutex ترتیب render/close را حفظ می‌کند. بااین‌حال برای lifecycle پخش، پیش‌نمایش PDF، permission و volume واقعی آزمون دستگاهی وجود ندارد.
+
+## واردکردن مجموعهٔ دسته‌ها از SAF
+
+- **رفتار تأییدشده:** `ToolsMenu`، `OpenDocument` را با MIME برابر `*/*` باز می‌کند و callback مستقیماً `SortViewModel` → `CategorySetController` → `CategorySets.importFrom` را صدا می‌زند؛ در این مسیر dispatcher/coroutine برای IO وجود ندارد. آداپتور، کل stream را با `readBytes()` به `ByteArray` می‌خواند و UTF-8 `String` می‌سازد؛ سپس `CategorySetStore.parseSet` کل JSON را parse و normalize می‌کند. در آداپتور، controller، store یا normalizer سقف صریح byte/count برای import پیدا نشد.
+- **ریسک، نه خرابی مشاهده‌شده:** فایل SAF بسیار بزرگ (یا هر فایل بزرگ چون picker `*/*` می‌پذیرد) می‌تواند هم‌زمان با parse حافظهٔ قابل‌توجهی بگیرد و UI را متوقف کند؛ OOM نیز در `catch (Exception)` controller گرفته نمی‌شود. این مسیر user-initiated است و هیچ OOM/ANR واقعی در ممیزی مشاهده نشده است.
+- **شکاف آزمون و اقدام:** در `AppConfigAndSetsStoreTest` آزمون مرتبط فقط `CategorySetStore` را با مجموعهٔ کوچک save/list/normalize می‌کند؛ تست controller برای import از fake استفاده می‌کند و تست adapter، ورودی نزدیک/بالاتر از سقف، یا DocumentsProvider واقعی وجود ندارد. محدودیت bounded-stream/تعداد entry تعیین و پیش از parse اعمال، خواندن/parse به IO منتقل، و خطا به UI برگردانده شود؛ برای حد دقیق و بیش‌ازحد تست stream اضافه و روی دستگاه SAF بررسی شود.
+
+## مجوزها، backup و مرزهای اشتراک‌گذاری
+
+- `AndroidManifest.xml` از `allowBackup="true"` استفاده می‌کند و قواعد فعلی exclusion-only هستند. `SortViewApp` فایل `filesDir/crash_log.txt` را برای stack traceها می‌نویسد؛ این نام در هیچ‌یک از دو XML backup و در `EXPECTED_EXCLUDES` گارد نیست، بنابراین از backup دامنهٔ `file` مستثنا نشده است. `IntegrityIgnoreStore` نیز `filesDir/integrity_ignore.json` حاوی امضاهای `canonicalPath|size|mtime` می‌نویسد و در exclusions نیست؛ این ممکن است عمدی باشد، ولی سیاست حفظ pathهای حساس باید روشن شود. `config.json`/`android_prefs.json` هم مسیر پوشه‌ها دارند و عمداً در backup باقی‌اند. برای crash log، تصمیم باز cloud/device transfer است؛ اگر باید محلی بماند هر دو XML و guard را هماهنگ و policy test اضافه کنید.
+- مرز componentها در manifest محدود است: `MainActivity` تنها Activity صادرشده و launcher است؛ `FileProvider` و `TransferService` هر دو `exported=false` هستند. بااین‌حال `file_paths.xml` هم `root-path path="."` و هم `external-path path="."` تعریف می‌کند. مسیر فعلی `SystemPlayer` فقط فایل انتخاب‌شدهٔ کاربر را با read grant به `ACTION_VIEW` می‌دهد؛ افشای داده از این مسیر اثبات نشده، اما دامنهٔ مجاز provider بسیار گسترده است و هر API share تازه باید محدود/بازبینی شود.
+- `TreeUriResolver.resolveWith` `relativePath` را با `File(root, rel).canonicalFile` resolve می‌کند، اما بعد از canonical شدن تضمین نمی‌کند مقصد هنوز زیر volume root است؛ `splitTreeDocumentId` نیز `..` را رد نمی‌کند. authority در `resolve` به DocumentsProvider سیستم محدود و URI از انتخاب کاربر می‌آید، پس این گزارش exploit خارجی ادعا نمی‌کند؛ بااین‌حال confinement و تست IDهای traversal لازم است.
+- `resolveLocalTreeUri` برای هر انتخاب، grant پایدار READ+WRITE می‌گیرد و هیچ‌وقت آن را release نمی‌کند، درحالی‌که پس از تبدیل URI به File عملیات با `java.io.File` انجام می‌شود و به آن grant ارجاع نمی‌دهد. انتخاب‌های مکرر می‌توانند مجوزهای بی‌استفاده انباشته کنند؛ ضرورت نگه‌داشتن grant و پاک‌سازی/عدم‌اخذ آن را تعیین و تست کنید.
+- SAF در این نسخه **جایگزین مجوز فایل نیست**: `MainActivity` بدون `MANAGE_EXTERNAL_STORAGE` (API 30+) وارد رابط اصلی نمی‌شود؛ `OpenDocumentTree` فقط مسیر محلی را برای File-based engine انتخاب می‌کند. بنابراین SAF فعلی، fallback دسترسیِ قابل‌استفاده در سیاست Google Play نیست؛ `ROADMAP.md` محدودیت مجوز ویژه را ثبت کرده و مقصد عمومی هنوز انتخاب نشده است. پیش از هدف‌گیری Play باید معماری دسترسی مبتنی بر `ContentResolver`/SAF و سیاست انتشار جداگانه تصمیم‌گیری شود؛ این ممیزی درباره sideload ادعای ردشدن نمی‌کند.
 
 ## تست‌ها، CI و اعتبار مستندات
 
 ### شواهد آزمون
 
 - workflow اصلی `.github/workflows/build-apk.yml` روی push به `main`، pull request و اجرای دستی فعال است؛ JDK 17 و Gradle 8.10.2 می‌گیرد، guard حجم و backup را اجرا می‌کند، سپس `assembleDebug` و `testDebugUnitTest` را اجرا و APK را به‌صورت artifact بارگذاری می‌کند.
-- workflow انتشار `.github/workflows/release-apk.yml` guard پشتیبان‌گیری، JVM tests، `assembleRelease` و بررسی PNGهای launcher را اجرا می‌کند، اما `check-file-sizes.sh` را اجرا نمی‌کند. guard حجم در Build APK/PR فعال است و اکنون سبز است؛ برای هم‌ترازی، اجرای همان guard در workflow انتشار کار باقی‌ماندهٔ کم‌ریسکی است.
-- CI مستنداتی PR #37 و اجرای پس از merge در `main` هر دو موفق شدند (runهای [47676032529](https://github.com/afubb7066-max/testSortView/actions/runs/47676032529) و [47676139089](https://github.com/afubb7066-max/testSortView/actions/runs/47676139089)). اجرای پس از merge اخطارهای deprecation داد: چند Action نسخهٔ `v4` هنوز Node.js 20 را هدف می‌گیرند و `actions/setup-java@v4` دیگر به‌روزرسانی نمی‌شود. فعلاً build سبز است؛ مهاجرت کنترل‌شدهٔ نسخه‌های Action در هر دو workflow انتشار و Build، کار نگه‌داری باز است.
+- workflow انتشار `.github/workflows/release-apk.yml` guard پشتیبان‌گیری، JVM tests، `assembleRelease` و بررسی PNGهای launcher را اجرا می‌کند، اما `check-file-sizes.sh` را اجرا نمی‌کند. PR CI فقط `assembleDebug` می‌سازد؛ Release/R8 بیلد در PR اجرا نمی‌شود. guard حجم در Build APK/PR فعال و سبز است؛ برای هم‌ترازی، همان guard را به workflow انتشار اضافه کنید.
+- هیچ‌یک از workflowها task واقعی `lint` را اجرا نمی‌کند. گام `Report release lint findings` فقط در شکست، `scripts/report-android-lint.py` را اجرا می‌کند؛ این اسکریپت گزارش‌گر است نه lint task. همچنین هیچ plugin/reportی از JaCoCo/Kover و هیچ تنظیم `dependabot.yml`/اسکن زمان‌بندی‌شدهٔ dependency در این checkout پیدا نشد. پس CI فعلی build و آزمون JVM را ثابت می‌کند، نه lint-clean، پوشش درصدی یا ارزیابی دوره‌ای dependencyها.
+- اجرای جاری روی SHA مبنا پس از merge، [run 47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836)، موفق بود. اخطارهای deprecation گفتند چند Action نسخهٔ `v4` هنوز runtime Node.js 20 را هدف می‌گیرند و `actions/setup-java@v4` دیگر به‌روزرسانی نمی‌شود؛ مهاجرت کنترل‌شدهٔ نسخه‌های Action در هر دو workflow باقی است.
 - در `ComposeUiRegressionTest.kt` سه آزمون Robolectric/Compose مشخص وجود دارد: پیمایش ۳۰ ردیف مرورگر، semantics و هدف ۴۸dp برای چهار دکمهٔ Feed rail، و پیمایش هر ۳۰ دسته در شیت ارسال. این‌ها آزمون JVM هستند، نه instrumentation/device tests.
+- شکاف تست انتقال: `:core:transfer` فقط ۲ فایل/۹ annotation دارد و تست‌های موجود انتقال موفق، عدم رونویسی، batch ۱۲۰، مقصد نامعتبر، progress/backlog و **لغو jobهای صف‌شده** را می‌سنجند. هیچ تستی مسیر cross-volume `copyExclusiveThenRemove` را با fail کردن hardlink/rename مجبور نمی‌کند؛ پوشه‌های `TemporaryFolder` branch انتخابی را تضمین نمی‌کنند. کمبود فضا، read/write failure، source mutation حین copy، kill وسط کپی، collision با writer بیرونی و لغوِ copy فعال هم failure-injection ندارند. `UndoControllerTest` با temp directory هم‌حافظه و `renameTo` شبیه‌سازی می‌کند؛ fallback کپیِ `UndoRestorer` را مجبور نمی‌کند.
+- شکاف Android: `:app` هشت فایل/۵۰ annotation دارد که سه موردش Compose/Robolectric هستند؛ آزمون‌های Android `MainActivity`/permission prompt، SAF system provider/grant، `TransferService`/Android 15 timeout، Media3 pause/resume و disposalِ PDF وسط render وجود ندارند. رفتار واقعی روی SD، permission denial و lifecycle گوشی باید با integration test یا checklist دستگاهی پوشش داده شود.
+- `AndroidPrefs` آزمون‌های schema/default/زبان دارد، اما تست concurrent `load–merge–save` روی فایل واقعی، ترتیب jobهای Feed، خطای نوشتن/دیسک پر، quarantine خراب و ماندگاری پس از restart ندارد. تست‌های `FeedController` برای حفظ recentها fake درون‌حافظه‌ای‌اند؛ interleaving واقعی `AndroidPrefs` را بازتولید نمی‌کنند. `AppConfigStore` هم تست هم‌زمانی/failed-replacement ندارد.
 - در snapshot جاری هیچ `androidTest` directory وجود ندارد. بنابراین معیارهای گوشی واقعیِ `ROADMAP.md` و پیوست‌های `[DEVICE]` در TODO هنوز وظیفهٔ کاربر/آزمون دستگاه‌اند.
 - جست‌وجوی `TODO`/`FIXME`/`XXX`/`HACK` در فایل‌های Kotlin/Java این snapshot نتیجه‌ای نداشت. این فقط جست‌وجوی annotationهای متنی است و جای مرور backlog رسمی را نمی‌گیرد.
 
 ### مستندات
 
 - `README.md`، `CHANGELOG.md` و `docs/VERSIONING.md` کاندید توسعهٔ Android را `versionName 1.6.5` / `versionCode 24` و آخرین tag را `v1.6.4` معرفی می‌کنند؛ می‌گویند این کاندید هنوز منتشر نشده و آزمون دستگاهی نشده است. این وضعیت با backlog جاری سازگار است.
-- `TODOLIST.md` پیش از این ممیزی شمار قدیمی ۳۰۸ تست/۴۲ فایل را داشت و checkboxهای S04/S05 نیز با اجزای موجود در سورس همگام نبودند. همین PR شمار و وضعیت S04/S05 را اصلاح می‌کند؛ جزئیات S41/S42 همچنان به‌عنوان کار نیمه‌تمام علامت می‌مانند.
-- `ROADMAP.md` هنوز ۶ معیار پذیرش/انتشار باز دارد؛ آن‌ها را نباید از سبز بودن CI نتیجه گرفت.
+- ممیزی قبلی شمارها را از snapshot ۳۰۸ annotation/۴۲ فایل به‌روز کرد و S04/S05 را با سورس هماهنگ ساخت. این بازبینی عمیق‌تر تفکیک ماژولی، دو فایل helper بدون `@Test`، race احتمالی prefs، backup فایل crash log و نبود lint CI را نیز ثبت می‌کند؛ S41/S42 همچنان نیمه‌تمام‌اند.
+- این پاس بخش‌های ناسازگار `ROADMAP.md` را با سورس تطبیق و اصلاح کرد: جدول انتقال اکنون دو coroutine worker/`Channel.UNLIMITED` و زنجیرهٔ hardlink → rename → copy fallback را می‌گوید؛ `UndoController` در `:core/controller` pipeline را اجرا می‌کند و stack درون‌حافظه‌ای `UndoCoordinator` در `:data:store` است (نه ViewModel). قرارداد انتقال نیز بین fast-pathها و copy length-check تمایز می‌گذارد؛ ریسک انتشار نیز روشن می‌کند SAF فعلی fallback دسترسی نیست.
+- `ROADMAP.md` همچنان ۶ معیار پذیرش/انتشار باز دارد؛ سبز بودن CI آن‌ها را انجام‌شده نمی‌کند.
 - `INDEPENDENT-AUDIT-FA.md` آرشیوی و مقید به SHA تاریخی `a682931…` است. نگه‌داشتن اعداد تاریخی آن اشکال ندارد، به شرط آنکه به‌عنوان وضعیت فعلی نقل نشود.
 
 ## کارهای باز و ترتیب پیشنهادی
@@ -81,10 +126,15 @@
 
 | مورد باز | شاهد در کد مبنا | اقدام باقیمانده | ردیابی |
 |---|---|---|---|
-| Undo پس از crash | `UndoCoordinator` درون‌حافظه‌ای؛ `UndoJournal` پیدا نشد | مدل/ماشین حالت write-ahead، اتصال به هر مرحلهٔ Transfer، recovery و تست قطع در هر وضعیت؛ اعتبارسنجی مقصد و پاکسازی فقط `createdDirs` خالی | `S11`–`S13` |
-| timeout سرویس Android 15 | `TransferService` بدون `onTimeout`; Manifest نوع `dataSync` دارد | توقف کنترل‌شدهٔ صف/سرویس پیش از مهلت سیستم، حفظ مبدأ/مقصد نیمه‌کاره و تست منطق توقف | `S12b` |
-| فضا و ارسال گروهی | `TransferEngine` پیش‌بررسی فضای آزاد ندارد؛ گزارش batch/result نیز وجود ندارد | بررسی ظرفیت مقصد بر اساس هم‌حافظه/بین‌حافظه‌ای روی IO، حاشیهٔ امن، نتیجهٔ هر فایل و Undo یک batch | `S15` |
-| دوام prefs | `AndroidPrefs` قفل per-call دارد، نه تراکنش ترکیبی read/merge/write؛ بدون `AtomicJsonStore`/`fsync` | تعریف تراکنش به‌روزرسانی، پایداری نوشتن، بازیابی و تست همزمانی/خرابی؛ حفظ co-writerهای `recentPickerPaths` | backlog دوام prefs؛ هم‌راستا با R6 |
+| Undo پس از crash | `UndoCoordinator` درون‌حافظه‌ای؛ `UndoJournal` پیدا نشد | journal write-ahead برای مرزهای قبل/بعد از حذف مبدأ، recovery، اعتبارسنجی مقصد/پاکسازی فقط `createdDirs` خالی و تست crash در هر وضعیت | `S11`–`S13` |
+| timeout سرویس Android 15 | `TransferService` بدون callback `onTimeout`; Manifest نوع `dataSync` دارد | توقف صف پیش از مهلت، حالت نیمه‌کارهٔ امن، گزارش به UI و تست timeout در API 35 | `S12b` |
+| فضای خالی و ارسال گروهی | `TransferEngine` پیش‌بررسی فضا ندارد؛ queue unbounded و حلقهٔ enqueue در controller همگام است | ظرفیت/حاشیهٔ امن بر اساس volume، back-pressure/صف chunked، نتیجهٔ هر فایل و Undo یک batch؛ benchmark ۲۰هزار فایل | `S15`, `S47` |
+| crash وسط copy و مرز no-overwrite | کپی مقصد را با نام نهایی می‌سازد و cleanup فقط در `catch` است؛ fast rename/Undo بین check و replace قفل بین‌پردازه‌ای ندارند | temp+publish مقاوم به crash یا recovery startup، target reservation بدون replace خارجی، مقایسهٔ source قبل/بعد و failure-injection برای هر branch/race | ایمنی فایل؛ هم‌راستا با `R3` |
+| R5 — filesystem I/O روی UI thread | `openPreview`/`sendPathToCategory` روی main `isFile` می‌زنند؛ pick/validation/TreeUriResolver stat همگام دارند؛ `doEnqueue` در حلقهٔ batch برای هر منبع path را canonical-comparison می‌کند | تمام stat/canonical/volume checks را off-main و نتیجه را امن به state برگردانید؛ تست StrictMode و کار روی SD/FUSE، به‌ویژه selection بزرگ | `R5` |
+| تازگی scan/cache | resume فقط نام‌های ریشه را fingerprint می‌کند؛ ScanCache پوشه‌های خالی/filtered و type swap را نمی‌بیند؛ recursive walker skip-list و symlink guard محدودیت دارد | freshness برای nested/empty/filter-only، سیاست قابل‌مشاهدهٔ exclusionها، no-follow/visited-set و تست same-name/type و symlink cycle | backlog scan بزرگ؛ `S47` |
+| SAF path/grant policy | URI به File با canonical resolve می‌شود، بدون root confinement؛ persistent READ/WRITE grant بی‌مصرف release نمی‌شود؛ All-files permission هنوز الزامی است | confinement، تصمیم دربارهٔ grant و release، ثبت recentهای SAF و fallback واقعیِ مبتنی بر ContentResolver فقط اگر Play هدف شد | `S41`; backlog SAF/انتشار |
+| race و دوام prefs/config | `AndroidPrefs` و `AppConfigStore` هر دو writeهای هم‌زمان/غیرتراکنشی دارند؛ خطاها بلعیده می‌شوند، corruption policy ناسازگار است | writer واحد، error reporting، حفظ نسخهٔ سالم هنگام rename failure، recovery و تست real-store با barrier/IO/corruption | backlog دوام prefs؛ هم‌راستا با `R6` |
+| حریم خصوصی backup | `crash_log.txt` و `integrity_ignore.json` path-bearing در دو XML و `EXPECTED_EXCLUDES` نیستند؛ config/prefs هم مسیر دارند | تصمیم محصولی برای هر دامنه؛ در صورت local-only، XMLهای cloud/device و guard را با policy test هماهنگ کنید | backlog حریم خصوصی backup |
 
 ### شکاف‌های دقیق در پیاده‌سازی‌های جزئی
 
@@ -104,8 +154,14 @@
 - تنظیمات یکپارچه، accessibility و گزارش عیب‌یابی (`S46`)، بنچمارک ۲۰٬۰۰۰ فایل و بازبینی R8 (`S47`).
 - «بازکردن با»: اکنون `SystemPlayer` از `ACTION_VIEW`/`FileProvider` و resolver سیستمی استفاده می‌کند؛ پیاده‌سازی اختصاصی برای فهرست برنامه‌های سازگار و انتخاب مقصد هنوز در backlog است.
 - مقصد ساخت دسته: مسیر Feed quick-add ورودی مقصد دارد؛ مسیرهای ساخت سریع دیگر باید جداگانه مرور شوند تا پیش‌فرض ناخواسته یا مسیر بدون اعتبارسنجی نماند. این مورد درخواستِ ممیزی مسیرهاست، نه ادعای اثبات‌شدهٔ وجود یک مسیر خراب.
+- **R5 / latency UI:** تمام `File.isFile/isDirectory`, canonicalization, `canWrite` و volume discoveryِ reachable از UI را IO منتقل کنید؛ `openPreview`, Feed send, category/source pick, destination validation و SAF resolver مسیرهای مشخص‌اند. با StrictMode و SD/FUSE بررسی کنید که هیچ disk stat روی main نماند.
+- **scan/cache correctness:** تصمیم بگیرید آیا recursive scan باید `Android/media` و user `cache/` را حذف کند؛ no-follow/visited-set برای symlink، fingerprint nested dirs، stamp پوشه‌های خالی/filtered و cache invalidation برای same-name/type/same-size/time را تست کنید. بنچمارک ۲۰٬۰۰۰ فایل و پیشرفت/مصرف حافظهٔ traversal را نیز اجرا کنید.
+- **SAF/FileProvider:** `TreeUriResolver` را به volume root محدود و traversal IDs را رد کنید؛ grantهای persistent را فقط در صورت استفاده نگه دارید و هنگام تغییر release کنید؛ SAF فعلی را با All-files gate اشتباه نگیرید. مسیرهای broad provider را پیش از هر share جدید بازبینی کنید.
+- **افزایش پوشش تست پرخطر:** برای `:core:transfer` (۲ فایل/۹ annotation) branch کپی cross-volume را با injection مجبور و برای read/write error، دیسک پر، cancel mid-copy، source mutation، crash/partial recovery و collision بیرونی تست کنید؛ fallback کپی Undo نیز آزمون شود. برای `TransferService`/timeout، permission grant/denial، lifecycle Media3/PDF و SD، تست مناسب یا checklist دستگاهی لازم است.
+- **کیفیت CI:** Android Lint را واقعاً اجرا کنید، file-size guard را به Release workflow ببرید، Actionهای deprecated را ارتقا دهید و سیاست dependency review تعیین کنید. فعلاً هیچ درصد coverage یا lint-clean ادعا نشده؛ CI سبز، JVM suite است نه آزمون دستگاهی.
+- **گیت انتشار عمومی:** پیش از انتخاب Google Play، `MANAGE_EXTERNAL_STORAGE` را با مسیر دسترسی SAF واقعاً مبتنی بر ContentResolver بازطراحی/ارزیابی کنید؛ `TreeUriResolver` فعلی fallback دسترسی نیست. مقصد عمومی هنوز انتخاب نشده است.
 - تست‌های عملکرد/بازیابی اسکن، آزمون دستگاهی، و نگه‌داری TODO/مستندات همگام با سورس.
 
 ## نتیجه
 
-زیرساخت ماژولار، guardها و CI برای build دیباگ/JVM tests شواهد مثبت و قابل‌تکرار دارند. از این شواهد نباید نتیجهٔ آزمون گوشی، انتشار امضاشده، دوام Undo بعد از crash یا پذیرش واقعی S48 گرفته شود. کارهای باز و وابستگی‌های محصولی به‌تفصیل در [`TODOLIST.md`](../../TODOLIST.md) باقی می‌مانند؛ تغییر این PR فقط ممیزی/ثبت وضعیت و اصلاح ردیابی مستندات است.
+زیرساخت ماژولار، guardها و CI برای build دیباگ/JVM tests شواهد مثبت و قابل‌تکرار دارند. این یک بازبینی ایستای سورس و مستندات است، نه ممیزی امنیتی رسمی یا تأیید runtime روی دستگاه. از CI نباید نتیجهٔ آزمون گوشی، انتشار امضاشده، دوام Undo بعد از crash یا پذیرش واقعی S48 گرفته شود. کارهای باز و وابستگی‌های محصولی به‌تفصیل در [`TODOLIST.md`](../../TODOLIST.md) باقی می‌مانند؛ تغییر مستنداتی این بازبینی کد اجرایی را عوض نمی‌کند.
