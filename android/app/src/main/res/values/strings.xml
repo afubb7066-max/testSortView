@@ -282,6 +282,7 @@
     <string name="msg_exported_to">Exported to: {path}</string>
     <string name="err_set_export">Failed to export set: {e}</string>
     <string name="msg_imported_n">Imported {n} categories.</string>
+    <string name="msg_importing_set">Importing category set…</string>
     <string name="err_set_import">Failed to import: {e}</string>
 
     <!-- Phase 4: thumbnail cache + about (cache texts: app_i18n.py keys) -->

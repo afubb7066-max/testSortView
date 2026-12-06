@@ -4,18 +4,30 @@ import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class CategorySetControllerTest {
     private class Sets : CategorySetsPort {
         var names = listOf("saved.json")
         var stored = listOf(Category("Saved", "/saved"))
         var imported = listOf<Category>()
+        var importBlock: (String) -> List<Category> = { imported }
         var exported: List<Category>? = null
         var exportedUri: String? = null
         var saves = 0
@@ -32,7 +44,7 @@ class CategorySetControllerTest {
             exportedUri = uri
             exported = categories
         }
-        override fun importFrom(uri: String) = imported
+        override fun importFrom(uri: String) = importBlock(uri)
     }
 
     private class Config : ConfigPort {
@@ -40,11 +52,27 @@ class CategorySetControllerTest {
         override fun saveConfig() { saves++ }
     }
 
+    private fun controller(
+        state: MutableStateFlow<SortUiState>,
+        sets: Sets,
+        config: ConfigPort,
+        validator: DestinationPathValidator = com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.Unconfined + Job()),
+        ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    ) = CategorySetController(
+        scope = scope,
+        state = state,
+        sets = sets,
+        config = config,
+        destinationValidator = validator,
+        ioDispatcher = ioDispatcher,
+    )
+
     @Test
     fun saveCategorySetClosesDialogAndReportsSavedName() {
         val state = MutableStateFlow(SortUiState(categories = listOf(Category("A", "/a"))))
         val sets = Sets()
-        val controller = CategorySetController(state, sets, Config())
+        val controller = controller(state, sets, Config())
         controller.startSaveCategorySet()
         controller.saveCategorySet("  my-set  ")
 
@@ -60,7 +88,7 @@ class CategorySetControllerTest {
         val state = MutableStateFlow(SortUiState(categories = listOf(initial)))
         val sets = Sets()
         val config = Config()
-        val controller = CategorySetController(state, sets, config)
+        val controller = controller(state, sets, config)
         controller.startLoadCategorySet()
         assertTrue(state.value.setLoadDialog)
         assertEquals(listOf("saved.json"), state.value.setFiles)
@@ -82,7 +110,7 @@ class CategorySetControllerTest {
             imported = listOf(Category("New", "/new"), Category("", ""))
         }
         val config = Config()
-        val controller = CategorySetController(state, sets, config)
+        val controller = controller(state, sets, config)
         controller.exportCategorySetTo("content://provider/export")
         assertEquals("content://provider/export", sets.exportedUri)
         assertEquals(listOf(Category("Old", "/old")), sets.exported)
@@ -101,7 +129,7 @@ class CategorySetControllerTest {
         val validator = object : DestinationPathValidator {
             override fun isValidDestination(destination: File): Boolean = destination.path != "/outside"
         }
-        val controller = CategorySetController(state, sets, Config(), validator)
+        val controller = controller(state, sets, Config(), validator)
 
         controller.importCategorySetFrom("content://provider/import")
 
@@ -113,12 +141,68 @@ class CategorySetControllerTest {
     fun emptyListAndEmptyImportReportSpecificErrors() {
         val state = MutableStateFlow(SortUiState())
         val sets = Sets().apply { names = emptyList() }
-        val controller = CategorySetController(state, sets, Config())
+        val controller = controller(state, sets, Config())
         controller.startLoadCategorySet()
         assertEquals(MsgKey.ERR_NO_SETS, state.value.status?.parts?.first()?.msgKey)
 
         sets.imported = emptyList()
         controller.importCategorySetFrom("content://provider/empty")
         assertEquals(MsgKey.ERR_SET_NO_VALID_FILE, state.value.status?.parts?.first()?.msgKey)
+    }
+
+    @Test
+    fun importRunsOnIoAndMergesCategoriesAddedWhileTheProviderIsReading() {
+        val original = Category("Original", "/original")
+        val addedDuringImport = Category("While importing", "/during")
+        val imported = Category("Imported", "/imported")
+        val state = MutableStateFlow(SortUiState(categories = listOf(original)))
+        val sets = Sets().apply { this.imported = listOf(imported) }
+        val enteredProvider = CountDownLatch(1)
+        val finishProvider = CountDownLatch(1)
+        val providerThread = AtomicReference<String>()
+        sets.importBlock = {
+            providerThread.set(Thread.currentThread().name)
+            enteredProvider.countDown()
+            check(finishProvider.await(5, TimeUnit.SECONDS))
+            sets.imported
+        }
+        val saved = CountDownLatch(1)
+        val config = object : ConfigPort {
+            override fun saveConfig() { saved.countDown() }
+        }
+        val scope = CoroutineScope(Dispatchers.Unconfined + Job())
+        val ioDispatcher = Executors.newSingleThreadExecutor { task ->
+            Thread(task, "category-import-io").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
+        val validator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File) = true
+        }
+        val controller = controller(
+            state = state,
+            sets = sets,
+            config = config,
+            validator = validator,
+            scope = scope,
+            ioDispatcher = ioDispatcher,
+        )
+
+        try {
+            controller.importCategorySetFrom("content://provider/import")
+            assertTrue("provider read did not start", enteredProvider.await(5, TimeUnit.SECONDS))
+            state.update { it.copy(categories = it.categories + addedDuringImport) }
+            finishProvider.countDown()
+
+            assertTrue("import did not finish", saved.await(5, TimeUnit.SECONDS))
+            assertEquals("category-import-io", providerThread.get())
+            assertEquals(
+                listOf(original, addedDuringImport, imported),
+                state.value.categories,
+            )
+            assertEquals(MsgKey.MSG_IMPORTED_N, state.value.status?.parts?.first()?.msgKey)
+        } finally {
+            finishProvider.countDown()
+            scope.cancel()
+            ioDispatcher.close()
+        }
     }
 }

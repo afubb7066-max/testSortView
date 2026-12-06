@@ -8,15 +8,23 @@ import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Pure category-set workflows; SAF URI adaptation is supplied by `:app`. */
 class CategorySetController(
+    private val scope: CoroutineScope,
     private val state: MutableStateFlow<SortUiState>,
     private val sets: CategorySetsPort,
     private val config: ConfigPort,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private fun invalidPaths(categories: List<Category>): List<String> =
         categories.filterNot { destinationValidator.isValidDestination(File(it.path)) }.map { it.path }
@@ -126,25 +134,40 @@ class CategorySetController(
     }
 
     fun importCategorySetFrom(uri: String) {
-        try {
-            val newCats = sets.importFrom(uri)
-            if (newCats.isEmpty()) {
-                state.update { it.copy(status = statusOf(MsgKey.ERR_SET_NO_VALID_FILE)) }
-                return
-            }
-            val merged = normalizeCategories(state.value.categories + newCats)
-            val invalidCategoryPaths = invalidPaths(merged)
-            state.update {
-                it.copy(
-                    categories = merged,
-                    invalidCategoryPaths = invalidCategoryPaths,
-                    status = statusOf(MsgKey.MSG_IMPORTED_N, "n" to newCats.size),
-                )
-            }
-            config.saveConfig()
-        } catch (e: Exception) {
-            state.update {
-                it.copy(status = statusOf(MsgKey.ERR_SET_IMPORT, "e" to (e.message ?: e.toString())))
+        scope.launch {
+            state.update { it.copy(status = statusOf(MsgKey.MSG_IMPORTING_SET)) }
+            try {
+                val (newCats, importedInvalidPaths) = withContext(ioDispatcher) {
+                    val categories = sets.importFrom(uri)
+                    categories to invalidPaths(categories)
+                }
+                if (newCats.isEmpty()) {
+                    state.update { it.copy(status = statusOf(MsgKey.ERR_SET_NO_VALID_FILE)) }
+                    return@launch
+                }
+
+                val importedPaths = newCats.mapTo(mutableSetOf()) { it.path }
+                state.update { current ->
+                    val merged = normalizeCategories(current.categories + newCats)
+                    val mergedPaths = merged.mapTo(mutableSetOf()) { it.path }
+                    val priorInvalid = current.invalidCategoryPaths.filter {
+                        it !in importedPaths && it in mergedPaths
+                    }
+                    val invalidCategoryPaths = (priorInvalid + importedInvalidPaths.filter { it in mergedPaths })
+                        .distinct()
+                    current.copy(
+                        categories = merged,
+                        invalidCategoryPaths = invalidCategoryPaths,
+                        status = statusOf(MsgKey.MSG_IMPORTED_N, "n" to newCats.size),
+                    )
+                }
+                config.saveConfig()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                state.update {
+                    it.copy(status = statusOf(MsgKey.ERR_SET_IMPORT, "e" to (e.message ?: e.toString())))
+                }
             }
         }
     }
