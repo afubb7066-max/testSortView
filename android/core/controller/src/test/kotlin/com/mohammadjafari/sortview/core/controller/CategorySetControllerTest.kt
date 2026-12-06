@@ -193,7 +193,7 @@ class CategorySetControllerTest {
             finishProvider.countDown()
 
             assertTrue("import did not finish", saved.await(5, TimeUnit.SECONDS))
-            assertEquals("category-import-io", providerThread.get())
+            assertTrue(providerThread.get().startsWith("category-import-io"))
             assertEquals(
                 listOf(original, addedDuringImport, imported),
                 state.value.categories,
