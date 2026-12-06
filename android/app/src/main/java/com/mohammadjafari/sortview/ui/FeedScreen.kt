@@ -43,13 +43,13 @@ import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.SystemPlayer
-import com.mohammadjafari.sortview.media.playsAsVideo
 import com.mohammadjafari.sortview.ui.feed.FeedBottomOverlay
 import com.mohammadjafari.sortview.ui.feed.FeedCategoryActionDialog
 import com.mohammadjafari.sortview.ui.feed.FeedCenterIndicators
 import com.mohammadjafari.sortview.ui.feed.FeedConfirmExeDialog
 import com.mohammadjafari.sortview.ui.feed.FeedEmptyState
 import com.mohammadjafari.sortview.ui.feed.FeedLoadingState
+import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedPagerViewport
 import com.mohammadjafari.sortview.ui.feed.FeedRightRail
 import com.mohammadjafari.sortview.ui.feed.FeedScrims
@@ -59,10 +59,8 @@ import com.mohammadjafari.sortview.ui.feed.FeedSwipeGuideDialog
 import com.mohammadjafari.sortview.ui.feed.FeedTopBar
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import java.io.File
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * Reels-style feed sorting surface, decomposed into focused modules under
@@ -132,12 +130,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
     } == true
 
-    LaunchedEffect(settledPage, settledFile?.path) {
-        val f = settledFile ?: return@LaunchedEffect
-        if (f.group == MediaGroup.VIDEO && f.ext.lowercase() == "ts" && videoVerdicts[f.path] == null) {
-            videoVerdicts[f.path] = withContext(Dispatchers.IO) { playsAsVideo(File(f.path), f.ext) }
-        }
-    }
+    FeedPagerEffects(vm, pagerState, feedFiles, videoVerdicts)
 
     val playerState = rememberFeedPlayerState(
         settledPage = settledPage,

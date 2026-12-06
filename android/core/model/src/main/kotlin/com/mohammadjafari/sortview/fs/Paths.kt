@@ -201,14 +201,14 @@ object Paths {
      */
     fun sameStorageVolume(a: File, b: File): Boolean {
         return try {
-            volumeKey(a) == volumeKey(b)
+            storageVolumeId(a) == storageVolumeId(b)
         } catch (_: Exception) {
             false
         }
     }
 
-    /** Stable per-volume key of a path (see [sameStorageVolume]). */
-    private fun volumeKey(f: File): String {
+    /** Stable per-volume identity of a path, shared by transfers and folder sessions. */
+    fun storageVolumeId(f: File): String {
         val canon = f.canonicalFile.absolutePath.trimEnd('/')
         val parts = canon.split('/').filter { it.isNotEmpty() }
         if (parts.isEmpty()) return "/"

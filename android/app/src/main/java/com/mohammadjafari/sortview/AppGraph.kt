@@ -7,6 +7,7 @@ import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
 import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
+import com.mohammadjafari.sortview.data.session.FolderSessionStore
 import com.mohammadjafari.sortview.fs.AndroidStorageDestinationValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferCoordinator
@@ -35,6 +36,10 @@ class AppGraph(private val app: Application) {
 
     val androidPrefs: AndroidPrefs by lazy {
         AndroidPrefs(app.filesDir)
+    }
+
+    val folderSessionStore: FolderSessionStore by lazy {
+        FolderSessionStore(app.filesDir)
     }
 
     /** Mounted-volume knowledge lives in the Android app and is injected into pure domain code. */

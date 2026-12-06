@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.FeedPrefs
+import com.mohammadjafari.sortview.data.session.FolderSession
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
@@ -42,6 +43,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val category get() = controllers.category
 
     val feedPrefs: StateFlow<FeedPrefs> get() = feed.feedPrefs
+
+    val feedSession: StateFlow<FolderSession?> get() = controllers.feedSession.session
 
     init {
         controllers.bootstrap(_state)
@@ -101,7 +104,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applySourceTreeUri(uri: Uri) {
         val resolved = resolveLocalTreeUri(getApplication(), uri, _state) ?: return
-        settings.applySourceFolderPath(resolved.path)
+        applyConfirmedSourceFolderPath(resolved.path)
     }
 
     fun applyCategoryTreeUri(uri: Uri) {
@@ -118,7 +121,15 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun resolveQuickCategoryTreeUri(uri: Uri): String? =
         resolveLocalTreeUri(getApplication(), uri, _state)?.path
 
-    fun applySourcePickedPath(path: String) = settings.applySourceFolderPath(path)
+    fun applySourcePickedPath(path: String) = applyConfirmedSourceFolderPath(path)
+
+    private fun applyConfirmedSourceFolderPath(path: String) {
+        val previousEvent = _state.value.folderSelectionEvent
+        settings.applySourceFolderPath(path)
+        if (_state.value.folderSelectionEvent != previousEvent) {
+            controllers.feedSession.openFolder(_state.value.candidateFolder)
+        }
+    }
 
     fun applyCategoryPickedPath(path: String) = category.applyCategoryFolderPath(path)
 
@@ -232,6 +243,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun onDigit(k: Int) = category.onDigit(k)
 
     // ---------------- feed mode & category avatars ----------------
+
+    fun recordFeedPosition(session: FolderSession, path: String, index: Int) =
+        controllers.feedSession.recordPosition(session, path, index)
+
+    fun flushFeedSession(): Boolean = controllers.feedSession.flush()
 
     fun setSwipeLeftCategory(path: String?) = feed.setSwipeLeftCategory(path)
 

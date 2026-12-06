@@ -103,6 +103,13 @@ class PathsTest {
     }
 
     @Test
+    fun storageVolumeIdMatchesTransferVolumeBoundaries() {
+        assertEquals("storage/emulated/0", Paths.storageVolumeId(File("/storage/emulated/0/DCIM")))
+        assertEquals("storage/ABCD-1234", Paths.storageVolumeId(File("/storage/ABCD-1234/DCIM")))
+        assertEquals("tmp", Paths.storageVolumeId(File("/tmp/sortview")))
+    }
+
+    @Test
     fun safeFilenameStemKeepsSafeCharactersOnly() {
         assertEquals("my photo_2", Paths.safeFilenameStem("my photo_2"))
         assertNotEquals("", Paths.safeFilenameStem("***"))
