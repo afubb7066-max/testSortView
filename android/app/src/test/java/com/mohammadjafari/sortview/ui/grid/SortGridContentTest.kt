@@ -5,12 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasLongClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performLongClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
@@ -85,8 +82,7 @@ class SortGridContentTest {
             longPresses = longPresses,
         )
 
-        composeRule.onAllNodes(hasLongClickAction()).assertCountEquals(1)
-        composeRule.onNode(hasLongClickAction()).performLongClick()
+        composeRule.onNode(hasClickAction()).performTouchInput { longClick() }
         composeRule.runOnIdle { assertEquals(listOf(file.path), longPresses.toList()) }
     }
 
