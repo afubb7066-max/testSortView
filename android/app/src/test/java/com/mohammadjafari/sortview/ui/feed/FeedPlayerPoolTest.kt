@@ -89,7 +89,8 @@ class FeedPlayerPoolTest {
         pool.preload(file("/feed/new-next.mp4"))
 
         assertEquals(1, oldNext.clearCount)
-        assertNull(oldNext.path)
+        assertEquals(2, oldNext.prepareCount)
+        assertEquals("/feed/new-next.mp4", oldNext.path)
         assertEquals("/feed/new-next.mp4", pool.prefetchedPath)
         assertEquals(2, pool.playerCount)
     }
