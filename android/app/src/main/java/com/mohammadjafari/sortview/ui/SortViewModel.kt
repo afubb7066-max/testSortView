@@ -40,6 +40,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val undoCtl get() = controllers.undoCtl
     private val settings get() = controllers.settings
     private val feed get() = controllers.feed
+    private val feedReviewed get() = controllers.feedReviewed
     private val category get() = controllers.category
 
     val feedPrefs: StateFlow<FeedPrefs> get() = feed.feedPrefs
@@ -127,7 +128,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         val previousEvent = _state.value.folderSelectionEvent
         settings.applySourceFolderPath(path)
         if (_state.value.folderSelectionEvent != previousEvent) {
-            controllers.feedSession.openFolder(_state.value.candidateFolder)
+            val folder = _state.value.candidateFolder
+            controllers.feedSession.openFolder(folder)
+            controllers.feedReviewed.openFolder(folder)
         }
     }
 
@@ -248,6 +251,15 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         controllers.feedSession.recordPosition(session, path, index)
 
     fun flushFeedSession(): Boolean = controllers.feedSession.flush()
+
+    fun checkReviewedPage(path: String) = feedReviewed.checkPage(path)
+
+    suspend fun toggleReviewed(path: String): Boolean = feedReviewed.toggle(path)
+
+    suspend fun setReviewed(path: String, reviewed: Boolean) =
+        feedReviewed.setReviewed(path, reviewed)
+
+    suspend fun clearReviewed() = feedReviewed.clear()
 
     fun setSwipeLeftCategory(path: String?) = feed.setSwipeLeftCategory(path)
 

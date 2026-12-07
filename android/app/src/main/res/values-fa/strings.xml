@@ -103,6 +103,27 @@
     <string name="feed_loading_folder">در حال بارگذاری پوشه\u2026</string>
     <string name="feed_back_to_setup">بازگشت به صفحه‌ی مدیریت</string>
     <string name="feed_search">جست‌وجو</string>
+    <string name="feed_reviewed_title">مرور شد</string>
+    <string name="feed_reviewed_mark">علامت‌گذاری به‌عنوان مرورشده</string>
+    <string name="feed_reviewed_unmark">برداشتن نشان مرور</string>
+    <string name="feed_reviewed_count">%1$d مورد مرورشده</string>
+    <string name="feed_reviewed_marked">فایل به‌عنوان مرورشده ثبت شد</string>
+    <string name="feed_reviewed_unmarked">نشان مرور برداشته شد</string>
+    <string name="feed_reviewed_undo">واگرد</string>
+    <string name="feed_reviewed_update_failed">تغییر وضعیت مرورشدن ممکن نشد</string>
+    <string name="feed_tools_title">ابزارها</string>
+    <string name="feed_tools_more">ابزارهای بیشتر</string>
+    <string name="feed_show_reviewed">نمایش فایل‌های مرورشده</string>
+    <string name="feed_show_reviewed_hint">وقتی خاموش است، فایل مرورشده پس از بررسی اثرانگشت از فید رد می‌شود.</string>
+    <string name="feed_clear_reviewed">پاک‌کردن نشان‌های مرورشده</string>
+    <string name="feed_clear_reviewed_title">نشان‌های مرورشده پاک شوند؟</string>
+    <string name="feed_clear_reviewed_body">فقط نشان‌های این پوشه پاک می‌شوند؛ فایل‌ها تغییری نمی‌کنند.</string>
+    <string name="feed_clear_reviewed_confirm">پاک‌کردن نشان‌ها</string>
+    <string name="feed_tools_sort">ترتیب مرتب‌سازی</string>
+    <string name="feed_tools_filter">فیلترها</string>
+    <string name="feed_tools_range">انتخاب بازه</string>
+    <string name="feed_tools_corrupt">یافتن فایل‌های خراب</string>
+    <string name="feed_tools_coming_soon">به‌زودی</string>
 
     <!-- نسخه‌ی ۱.۲.۰: رفع باگ‌های فید + ظاهر اینستاگرامی -->
     <string name="feed_already_in_category">این فایل از قبل در {name} است</string>

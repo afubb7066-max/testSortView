@@ -31,6 +31,9 @@ internal fun FeedPagerEffects(
     pagerState: PagerState,
     feedFiles: List<SortFile>,
     videoVerdicts: MutableMap<String, Boolean>,
+    reviewedStoreReady: Boolean,
+    scanning: Boolean,
+    scanGeneration: Int,
 ) {
     val session by vm.feedSession.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -58,6 +61,11 @@ internal fun FeedPagerEffects(
                 playsAsVideo(File(file.path), file.ext)
             }
         }
+    }
+
+    LaunchedEffect(settledPage, settledFile?.path, reviewedStoreReady, scanning, scanGeneration) {
+        val file = settledFile ?: return@LaunchedEffect
+        if (reviewedStoreReady && !scanning) vm.checkReviewedPage(file.path)
     }
 
     LaunchedEffect(sessionKey, feedFiles) {

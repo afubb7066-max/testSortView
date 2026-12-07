@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -32,6 +33,8 @@ import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.ui.feed.FEED_SEND_CATEGORY_GRID_TEST_TAG
 import com.mohammadjafari.sortview.ui.feed.FeedRightRail
 import com.mohammadjafari.sortview.ui.feed.FeedSendSheet
+import com.mohammadjafari.sortview.ui.feed.FeedToolsSheet
+import com.mohammadjafari.sortview.ui.feed.FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG
 import com.mohammadjafari.sortview.ui.picker.BrowsePage
 import com.mohammadjafari.sortview.ui.picker.PICKER_BROWSE_LIST_TEST_TAG
 import java.io.File
@@ -126,19 +129,22 @@ class ComposeUiRegressionTest {
                         currentIsMedia = true,
                         soundOn = true,
                         feedUndoDepth = 2,
+                        reviewedReady = true,
+                        currentReviewed = false,
                         onOpenSend = { actions.intValue++ },
                         onUndoLast = { actions.intValue++ },
                         onToggleSound = { actions.intValue++ },
-                        onOpenWith = { actions.intValue++ },
+                        onToggleReviewed = { actions.intValue++ },
+                        onOpenTools = { actions.intValue++ },
                     )
                 }
             }
         }
 
         val buttons = composeRule.onAllNodes(hasClickAction())
-        buttons.assertCountEquals(4)
+        buttons.assertCountEquals(5)
         val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
-        repeat(4) { index ->
+        repeat(5) { index ->
             val button = buttons[index]
             button.assertIsDisplayed()
             button.assertHasClickAction()
@@ -151,7 +157,36 @@ class ComposeUiRegressionTest {
             assertTrue("Rail target height was ${bounds.height}px", bounds.height >= minimumTargetPx)
             button.performClick()
         }
-        composeRule.runOnIdle { assertEquals(4, actions.intValue) }
+        composeRule.runOnIdle { assertEquals(5, actions.intValue) }
+    }
+
+    @Test
+    fun feedToolsToggleReviewedAndConfirmClear() {
+        val showReviewed = mutableStateOf(false)
+        val clearCalls = mutableIntStateOf(0)
+        val currentFile = SortFile("/media/clip.mp4", "clip.mp4", MediaGroup.VIDEO)
+        composeRule.setContent {
+            MaterialTheme {
+                FeedToolsSheet(
+                    reviewedCount = 7,
+                    showReviewed = showReviewed.value,
+                    currentFile = currentFile,
+                    onShowReviewedChange = { showReviewed.value = it },
+                    onClearReviewed = { clearCalls.intValue++ },
+                    onOpenWith = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("7 reviewed").assertIsDisplayed()
+        composeRule.onNodeWithTag(FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG).performClick()
+        composeRule.runOnIdle { assertTrue(showReviewed.value) }
+
+        composeRule.onNodeWithText("Clear reviewed marks").performClick()
+        composeRule.onNodeWithText("Clear reviewed marks?").assertIsDisplayed()
+        composeRule.onNodeWithText("Clear marks").performClick()
+        composeRule.runOnIdle { assertEquals(1, clearCalls.intValue) }
     }
 
     @Test

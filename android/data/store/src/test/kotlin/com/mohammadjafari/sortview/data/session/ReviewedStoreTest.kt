@@ -94,6 +94,28 @@ class ReviewedStoreTest {
     }
 
     @Test
+    fun reviewedPathsSnapshotsWithoutValidatingOrChangingLruOrder() {
+        val filesDir = tmp.newFolder("files")
+        val folder = tmp.newFolder("folder")
+        val scope = testScope()
+        try {
+            val store = store(filesDir, folder, scope, maxEntries = 2)
+            store.mark("/folder/a", 1L, 1L)
+            store.mark("/folder/b", 2L, 2L)
+
+            assertEquals(setOf("/folder/a", "/folder/b"), store.reviewedPaths())
+            store.mark("/folder/c", 3L, 3L)
+
+            val remaining = store.reviewedPaths()
+            assertFalse("/folder/a" in remaining)
+            assertTrue("/folder/b" in remaining)
+            assertTrue("/folder/c" in remaining)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun pruneMissingRemovesOnlyEntriesAbsentFromTheCompletedListing() {
         val filesDir = tmp.newFolder("files")
         val folder = tmp.newFolder("folder")
