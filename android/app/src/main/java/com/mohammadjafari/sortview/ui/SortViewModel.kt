@@ -48,7 +48,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     val feedSession: StateFlow<FolderSession?> get() = controllers.feedSession.session
 
     init {
-        controllers.bootstrap(_state)
+        controllers.bootstrap(_state, viewModelScope)
     }
 
     // ---------------- scanning & settings ----------------

@@ -3,6 +3,8 @@ package com.mohammadjafari.sortview.fs
 import java.io.File
 import java.io.IOException
 import java.math.BigInteger
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * Pure path / naming helpers — behavioral ports of the desktop helpers in
@@ -52,7 +54,7 @@ object Paths {
         val (stem, suffix) = splitName(base.name)
         var candidate = base
         var i = 1
-        while (candidate.exists() || candidate.absolutePath in reserved) {
+        while (Files.exists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS) || candidate.absolutePath in reserved) {
             candidate = File(parent, "$stem ($i)$suffix")
             i++
         }

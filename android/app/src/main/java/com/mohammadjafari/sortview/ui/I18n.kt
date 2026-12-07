@@ -86,6 +86,8 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.MSG_THUMB_CLEARED -> R.string.msg_thumb_cleared
     MsgKey.MSG_TRANSFER_FINISHED -> R.string.msg_transfer_finished
     MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED -> R.string.msg_undo_journal_write_failed
+    MsgKey.MSG_UNDO_NOT_SAFE -> R.string.msg_undo_not_safe
+    MsgKey.MSG_UNDO_RECOVERY_INCOMPLETE -> R.string.msg_undo_recovery_incomplete
     MsgKey.MSG_UNDOING_LAST_MOVE -> R.string.msg_undoing_last_move
     MsgKey.MSG_UNDONE_BACK_MOVED -> R.string.msg_undone_back_moved
     MsgKey.MSG_UNDONE_BACK_N -> R.string.msg_undone_back_n

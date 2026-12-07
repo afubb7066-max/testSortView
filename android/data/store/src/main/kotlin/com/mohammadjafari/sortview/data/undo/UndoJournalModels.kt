@@ -20,6 +20,8 @@ enum class JournalEntryState {
     SOURCE_REMOVED,
     RENAMED,
     COMMITTED,
+    UNDOING,
+    UNDONE,
     FAILED,
 }
 
@@ -45,6 +47,8 @@ data class JournalEntry(
     val state: JournalEntryState = JournalEntryState.PREPARED,
     val sourceFingerprint: JournalFileFingerprint? = null,
     val destinationFingerprint: JournalFileFingerprint? = null,
+    val recoveryMarkerPath: String? = null,
+    val undoDestinationPath: String? = null,
     val failureReason: String? = null,
 ) {
     init {
@@ -52,6 +56,15 @@ data class JournalEntry(
         require(sourcePath.isNotBlank()) { "sourcePath must not be blank" }
         require(destinationPath.isNotBlank()) { "destinationPath must not be blank" }
         require(state.isValidFor(transferMode)) { "$state is not valid for $transferMode" }
+        require(recoveryMarkerPath == null || recoveryMarkerPath.isNotBlank()) {
+            "recoveryMarkerPath must not be blank"
+        }
+        require(undoDestinationPath == null || undoDestinationPath.isNotBlank()) {
+            "undoDestinationPath must not be blank"
+        }
+        require(state != JournalEntryState.UNDOING || undoDestinationPath != null) {
+            "UNDOING entries require an undo destination"
+        }
         require(failureReason == null || state == JournalEntryState.FAILED) {
             "failureReason is only valid for FAILED entries"
         }
@@ -62,6 +75,7 @@ data class JournalEntry(
         nextState: JournalEntryState,
         destinationFingerprint: JournalFileFingerprint? = null,
         failureReason: String? = null,
+        undoDestinationPath: String? = null,
     ): JournalEntry {
         require(canTransitionTo(nextState)) {
             "illegal $transferMode journal transition: $state -> $nextState"
@@ -76,9 +90,13 @@ data class JournalEntry(
                 JournalEntryState.COMMITTED,
             ),
         ) { "destination fingerprint is only recorded after a destination exists" }
+        require(undoDestinationPath == null || nextState == JournalEntryState.UNDOING) {
+            "undoDestinationPath is only set while an Undo is in progress"
+        }
         return copy(
             state = nextState,
             destinationFingerprint = destinationFingerprint ?: this.destinationFingerprint,
+            undoDestinationPath = undoDestinationPath ?: this.undoDestinationPath,
             failureReason = if (nextState == JournalEntryState.FAILED) failureReason else null,
         )
     }
@@ -92,18 +110,22 @@ data class JournalEntry(
             JournalEntryState.VERIFIED -> nextState == JournalEntryState.SOURCE_REMOVED || nextState == JournalEntryState.FAILED
             // Once the source is removed, recovery must finalize rather than lose the undo record.
             JournalEntryState.SOURCE_REMOVED -> nextState == JournalEntryState.COMMITTED
+            JournalEntryState.COMMITTED -> nextState == JournalEntryState.UNDOING || nextState == JournalEntryState.UNDONE
+            JournalEntryState.UNDOING -> nextState == JournalEntryState.COMMITTED || nextState == JournalEntryState.UNDONE
             JournalEntryState.RENAMED,
-            JournalEntryState.COMMITTED,
+            JournalEntryState.UNDONE,
             JournalEntryState.FAILED -> false
         }
         JournalTransferMode.RENAME -> when (state) {
             JournalEntryState.PREPARED -> nextState == JournalEntryState.RENAMED || nextState == JournalEntryState.FAILED
             // A successful rename is already an irreversible move; recovery finalizes it.
             JournalEntryState.RENAMED -> nextState == JournalEntryState.COMMITTED
+            JournalEntryState.COMMITTED -> nextState == JournalEntryState.UNDOING || nextState == JournalEntryState.UNDONE
+            JournalEntryState.UNDOING -> nextState == JournalEntryState.COMMITTED || nextState == JournalEntryState.UNDONE
             JournalEntryState.COPYING,
             JournalEntryState.VERIFIED,
             JournalEntryState.SOURCE_REMOVED,
-            JournalEntryState.COMMITTED,
+            JournalEntryState.UNDONE,
             JournalEntryState.FAILED -> false
         }
     }

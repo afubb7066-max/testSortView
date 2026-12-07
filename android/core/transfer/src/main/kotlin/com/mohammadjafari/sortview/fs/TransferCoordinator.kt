@@ -44,7 +44,7 @@ interface TransferHubPort {
     val progress: StateFlow<TransferProgress>
     val droppedVersion: StateFlow<Int>
     fun acknowledge(src: String, dst: String)
-    fun drainCompleted(): List<Pair<String, String>>
+    fun drainCompleted(): List<TransferEvent.Finished>
     fun takeDropped(): Int
     fun isIdle(): Boolean
 }
@@ -54,7 +54,7 @@ object NoOpTransferHubPort : TransferHubPort {
     override val progress: StateFlow<TransferProgress> = MutableStateFlow(TransferProgress())
     override val droppedVersion: StateFlow<Int> = MutableStateFlow(0)
     override fun acknowledge(src: String, dst: String) = Unit
-    override fun drainCompleted(): List<Pair<String, String>> = emptyList()
+    override fun drainCompleted(): List<TransferEvent.Finished> = emptyList()
     override fun takeDropped(): Int = 0
     override fun isIdle(): Boolean = true
 }
@@ -83,7 +83,7 @@ class TransferCoordinator(
     private val _droppedVersion = MutableStateFlow(0)
     override val droppedVersion: StateFlow<Int> = _droppedVersion
 
-    private val completedBacklog = ConcurrentLinkedQueue<Pair<String, String>>()
+    private val completedBacklog = ConcurrentLinkedQueue<TransferEvent.Finished>()
     private val acknowledged = ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     @Volatile
@@ -109,31 +109,35 @@ class TransferCoordinator(
         }
         scope.launch {
             engine.events.collect { ev ->
-                if (ev is TransferEvent.Finished) backlogAdd(ev.src to ev.newPath)
+                if (ev is TransferEvent.Finished) backlogAdd(ev)
             }
         }
     }
 
-    private fun backlogAdd(pair: Pair<String, String>) {
+    private fun backlogAdd(event: TransferEvent.Finished) {
+        val pair = event.src to event.newPath
         if (!acknowledged.remove(pair)) {
-            completedBacklog.add(pair)
+            completedBacklog.add(event)
             while (completedBacklog.size > BACKLOG_CAP) completedBacklog.poll()
         }
     }
 
     override fun acknowledge(src: String, dst: String) {
         val pair = src to dst
-        if (!completedBacklog.remove(pair)) {
-            acknowledged.add(pair)
+        val iterator = completedBacklog.iterator()
+        while (iterator.hasNext()) {
+            val event = iterator.next()
+            if (event.src == src && event.newPath == dst && completedBacklog.remove(event)) return
         }
+        acknowledged.add(pair)
     }
 
-    override fun drainCompleted(): List<Pair<String, String>> {
+    override fun drainCompleted(): List<TransferEvent.Finished> {
         acknowledged.clear()
-        val out = mutableListOf<Pair<String, String>>()
+        val out = mutableListOf<TransferEvent.Finished>()
         while (true) {
-            val p = completedBacklog.poll() ?: break
-            out.add(p)
+            val event = completedBacklog.poll() ?: break
+            out.add(event)
         }
         return out
     }

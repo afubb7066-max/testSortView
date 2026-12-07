@@ -25,6 +25,7 @@ import com.mohammadjafari.sortview.ui.controller.ThumbEnginePort
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
 /** Holds the domain controllers wired to a [SortViewModel] instance. */
@@ -157,17 +158,26 @@ internal fun createSortControllerBundle(
  * reconciles moves completed while UI was closed, restores persisted config,
  * and opens the saved folder via disk scan cache when present.
  */
-internal fun SortControllerBundle.bootstrap(state: MutableStateFlow<SortUiState>) {
-    undoCtl.attach()
-    undoCtl.reconcileOrphanedTransfers()
-    val folder = settings.applyInitialRestore()
-    settings.saveConfig()
-    if (folder.isNotEmpty()) {
-        feedSession.openFolder(folder)
-        feedReviewed.openFolder(folder)
-        scan.openFolderWithCache(folder)
-    } else {
-        state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
+internal fun SortControllerBundle.bootstrap(
+    state: MutableStateFlow<SortUiState>,
+    scope: CoroutineScope,
+) {
+    scope.launch {
+        val recoveryIncomplete = undoCtl.recoverJournalAtStartup()
+        undoCtl.attach()
+        undoCtl.reconcileOrphanedTransfers()
+        val folder = settings.applyInitialRestore()
+        settings.saveConfig()
+        if (folder.isNotEmpty()) {
+            feedSession.openFolder(folder)
+            feedReviewed.openFolder(folder)
+            scan.openFolderWithCache(folder)
+        } else {
+            state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
+        }
+        if (recoveryIncomplete) {
+            state.update { it.copy(status = statusOf(com.mohammadjafari.sortview.core.model.MsgKey.MSG_UNDO_RECOVERY_INCOMPLETE)) }
+        }
     }
 }
 

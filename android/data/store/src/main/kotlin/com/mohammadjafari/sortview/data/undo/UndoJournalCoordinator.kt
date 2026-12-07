@@ -19,7 +19,30 @@ class UndoJournalCoordinator(
     fun newTicket(roundId: String): TransferJournalTicket =
         TransferJournalTicket(roundId, UUID.randomUUID().toString())
 
-    /** PREPARED records for one queue batch share a single durable append. */
+    /** Reconcile durable checkpoints after a process restart; callers must dispatch this off Main. */
+    fun recoverAfterCrash(): UndoRecoveryReport = UndoRecovery(store).recover()
+
+    /** Apply the platform's mounted/writable-volume check before interpreting missing paths. */
+    fun recoverAfterCrash(isStorageDirectoryAvailable: (File) -> Boolean): UndoRecoveryReport =
+        UndoRecovery(store, isStorageDirectoryAvailable).recover()
+
+    fun findEntry(ticket: TransferJournalTicket): JournalEntry? =
+        store.findEntry(ticket.roundId, ticket.entryId)
+
+    fun prepareUndo(ticket: TransferJournalTicket, targetPath: String): JournalEntry =
+        store.prepareUndo(ticket.roundId, ticket.entryId, targetPath)
+
+    fun completeUndo(ticket: TransferJournalTicket): JournalEntry =
+        store.completeUndo(ticket.roundId, ticket.entryId)
+
+    fun revertUndo(ticket: TransferJournalTicket): JournalEntry =
+        store.revertUndo(ticket.roundId, ticket.entryId)
+
+    /** Stop offering Undo after the destination was removed outside the app. */
+    fun markUnavailable(ticket: TransferJournalTicket): JournalEntry =
+        store.transitionEntry(ticket.roundId, ticket.entryId, JournalEntryState.UNDONE)
+
+    /** PREPARED records for one enqueue batch share a single durable append. */
     override fun recordBatch(updates: List<TransferJournalUpdate>) {
         require(updates.all { it.milestone == TransferJournalMilestone.PREPARED }) {
             "recordBatch accepts PREPARED entries only"
@@ -89,6 +112,7 @@ class UndoJournalCoordinator(
             transferMode = JournalTransferMode.RENAME,
             destinationPath = requireNotNull(update.destinationPath) { "RENAME_PREPARED requires destinationPath" },
             sourceFingerprint = sourceFingerprint.toJournalFingerprint(),
+            recoveryMarkerPath = update.recoveryMarkerPath,
         )
     }
 

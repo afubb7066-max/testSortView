@@ -219,6 +219,8 @@
     <string name="msg_transfer_finished">انتقال تمام شد</string>
     <string name="msg_error_moving">خطا در انتقال {name}: {err}</string>
     <string name="msg_undo_journal_write_failed">تاریخچهٔ بازگردانی ذخیره نشد. انتقال متوقف شد و فایل مبدأ حفظ شد.</string>
+    <string name="msg_undo_not_safe">بازگردانی انجام نشد؛ فایل تغییر کرده یا حافظهٔ آن در دسترس نیست. فایل‌ها دست‌نخورده ماندند.</string>
+    <string name="msg_undo_recovery_incomplete">برخی انتقال‌های ناتمام با اطمینان بازیابی نشدند؛ فایل‌ها دست‌نخورده ماندند.</string>
     <string name="msg_invalid_destination_transfer">{name} منتقل نشد: مقصد نامعتبر یا در دسترس نیست. مسیر دسته را ویرایش و دوباره تلاش کنید؛ فایل اصلی حفظ شد.</string>
     <string name="msg_cancellation_requested">درخواست لغو انتقال‌ها ثبت شد</string>
     <string name="msg_cancelled">لغو شد</string>

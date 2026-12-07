@@ -135,6 +135,7 @@ class UndoJournalStore(
         destinationPath: String? = null,
         sourceFingerprint: JournalFileFingerprint? = null,
         destinationFingerprint: JournalFileFingerprint? = null,
+        recoveryMarkerPath: String? = null,
     ): JournalEntry = updatePreparedEntryInternal(
         roundId,
         entryId,
@@ -142,6 +143,7 @@ class UndoJournalStore(
         destinationPath,
         sourceFingerprint,
         destinationFingerprint,
+        recoveryMarkerPath,
         durable = true,
     )
 
@@ -153,6 +155,7 @@ class UndoJournalStore(
         destinationPath: String? = null,
         sourceFingerprint: JournalFileFingerprint? = null,
         destinationFingerprint: JournalFileFingerprint? = null,
+        recoveryMarkerPath: String? = null,
     ): JournalEntry = updatePreparedEntryInternal(
         roundId,
         entryId,
@@ -160,6 +163,7 @@ class UndoJournalStore(
         destinationPath,
         sourceFingerprint,
         destinationFingerprint,
+        recoveryMarkerPath,
         durable = false,
     )
 
@@ -170,6 +174,7 @@ class UndoJournalStore(
         destinationPath: String?,
         sourceFingerprint: JournalFileFingerprint?,
         destinationFingerprint: JournalFileFingerprint?,
+        recoveryMarkerPath: String?,
         durable: Boolean,
     ): JournalEntry = updateEntry(roundId, entryId, durable) { current ->
         require(current.state == JournalEntryState.PREPARED) { "only PREPARED entries can be updated" }
@@ -179,11 +184,15 @@ class UndoJournalStore(
                 (current.transferMode == JournalTransferMode.RENAME && transferMode == JournalTransferMode.COPY),
         ) { "transfer mode can only be selected or changed to COPY while PREPARED" }
         require(destinationPath == null || destinationPath.isNotBlank()) { "destinationPath must not be blank" }
+        require(recoveryMarkerPath == null || recoveryMarkerPath.isNotBlank()) {
+            "recoveryMarkerPath must not be blank"
+        }
         current.copy(
             transferMode = transferMode ?: current.transferMode,
             destinationPath = destinationPath ?: current.destinationPath,
             sourceFingerprint = sourceFingerprint ?: current.sourceFingerprint,
             destinationFingerprint = destinationFingerprint ?: current.destinationFingerprint,
+            recoveryMarkerPath = recoveryMarkerPath ?: current.recoveryMarkerPath,
         )
     }
 
@@ -256,6 +265,33 @@ class UndoJournalStore(
         compactIfNeeded()
         true
     }
+
+    /** Durably record the exact restore target before an Undo mutates files. */
+    fun prepareUndo(roundId: String, entryId: String, undoDestinationPath: String): JournalEntry {
+        require(undoDestinationPath.isNotBlank()) { "undoDestinationPath must not be blank" }
+        return updateEntry(roundId, entryId, durable = true) { current ->
+            when (current.state) {
+                JournalEntryState.COMMITTED -> current.transitionTo(
+                    JournalEntryState.UNDOING,
+                    undoDestinationPath = undoDestinationPath,
+                )
+                JournalEntryState.UNDOING -> {
+                    require(current.undoDestinationPath == undoDestinationPath) {
+                        "Undo target cannot change while recovery is pending"
+                    }
+                    current
+                }
+                else -> throw IllegalArgumentException("only COMMITTED entries can be undone")
+            }
+        }
+    }
+
+    /** Complete or abandon an Undo only after the caller has inspected the filesystem. */
+    fun completeUndo(roundId: String, entryId: String): JournalEntry =
+        transitionEntry(roundId, entryId, JournalEntryState.UNDONE)
+
+    fun revertUndo(roundId: String, entryId: String): JournalEntry =
+        transitionEntry(roundId, entryId, JournalEntryState.COMMITTED)
 
     private fun updateEntry(
         roundId: String,

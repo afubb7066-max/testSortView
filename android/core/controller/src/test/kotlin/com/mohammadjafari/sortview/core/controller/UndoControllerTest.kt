@@ -10,9 +10,16 @@ import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.StatusMessage
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
+import com.mohammadjafari.sortview.core.model.TransferRecoveryMarkerCodec
 import com.mohammadjafari.sortview.core.controller.ScanPort
 import com.mohammadjafari.sortview.core.controller.TransferPort
 import com.mohammadjafari.sortview.core.controller.UndoController
+import com.mohammadjafari.sortview.data.UndoBatch
+import com.mohammadjafari.sortview.data.UndoMove
+import com.mohammadjafari.sortview.data.undo.JournalEntry
+import com.mohammadjafari.sortview.data.undo.JournalEntryState
+import com.mohammadjafari.sortview.data.undo.JournalFileFingerprint
+import com.mohammadjafari.sortview.data.undo.JournalTransferMode
 import com.mohammadjafari.sortview.data.undo.UndoJournalCoordinator
 import com.mohammadjafari.sortview.data.undo.UndoJournalStore
 import kotlinx.coroutines.CoroutineScope
@@ -86,6 +93,32 @@ class UndoControllerTest {
             val suffix = com.mohammadjafari.sortview.fs.Paths.splitName(file.name).second
             return SortFile(file.absolutePath, file.name, groupForExtension(suffix.drop(1)))
         }
+    }
+
+    private fun recordCommittedMove(
+        store: UndoJournalStore,
+        ticket: TransferJournalTicket,
+        source: File,
+        destination: File,
+    ) {
+        val fingerprint = JournalFileFingerprint(destination.length(), destination.lastModified())
+        store.recordPrepared(
+            ticket.roundId,
+            JournalEntry(
+                entryId = ticket.entryId,
+                sourcePath = source.absolutePath,
+                destinationPath = destination.absolutePath,
+                transferMode = JournalTransferMode.RENAME,
+                sourceFingerprint = fingerprint,
+            ),
+        )
+        store.transitionEntry(
+            ticket.roundId,
+            ticket.entryId,
+            JournalEntryState.RENAMED,
+            destinationFingerprint = fingerprint,
+        )
+        store.transitionEntry(ticket.roundId, ticket.entryId, JournalEntryState.COMMITTED)
     }
 
     private fun controller(
@@ -254,6 +287,98 @@ class UndoControllerTest {
         undo.runUndoBatch(listOf("/nowhere/a.txt" to "/nowhere/dst/a.txt"))
         await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_NOTHING_NO_LONGER_IN_CATEGORY }
         assertFalse(undo.isActive)
+    }
+
+    @Test
+    fun journaledUndoRestoresTheFileAndClearsItsOwnershipMarker() {
+        val sourceDir = tmp.newFolder("journaled-undo-source")
+        val destinationDir = tmp.newFolder("journaled-undo-destination")
+        val source = File(sourceDir, "restore.txt")
+        val destination = File(destinationDir, source.name).apply { writeText("payload") }
+        val ticket = TransferJournalTicket("round-journaled-undo", "entry-journaled-undo")
+        val store = UndoJournalStore(tmp.newFolder("journaled-undo-store"))
+        val coordinator = UndoJournalCoordinator(store)
+        recordCommittedMove(store, ticket, source, destination)
+        val state = MutableStateFlow(SortUiState(candidateFolder = sourceDir.absolutePath))
+        val undo = controller(state, FakeEngine(), FakeScan(), undoJournalCoordinator = coordinator)
+
+        undo.runUndoBatch(UndoBatch(listOf(UndoMove(source.absolutePath, destination.absolutePath, ticket))))
+        await { !undo.isActive && state.value.status?.parts?.firstOrNull()?.msgKey == MsgKey.MSG_UNDONE_BACK_N }
+
+        assertEquals("payload", source.readText())
+        assertFalse(destination.exists())
+        assertEquals(JournalEntryState.UNDONE, coordinator.findEntry(ticket)?.state)
+        assertFalse(TransferRecoveryMarkerCodec.markerFile(source, ticket.entryId).exists())
+    }
+
+    @Test
+    fun journaledUndoRefusesAChangedDestinationAndKeepsTheRoundRetryable() {
+        val sourceDir = tmp.newFolder("journaled-undo-mutated-source")
+        val destinationDir = tmp.newFolder("journaled-undo-mutated-destination")
+        val source = File(sourceDir, "changed.txt")
+        val destination = File(destinationDir, source.name).apply { writeText("edited after transfer") }
+        val ticket = TransferJournalTicket("round-journaled-undo-mutated", "entry-journaled-undo-mutated")
+        val store = UndoJournalStore(tmp.newFolder("journaled-undo-mutated-store"))
+        val coordinator = UndoJournalCoordinator(store)
+        val originalFingerprint = JournalFileFingerprint(size = 7L, mtime = destination.lastModified())
+        store.recordPrepared(
+            ticket.roundId,
+            JournalEntry(
+                entryId = ticket.entryId,
+                sourcePath = source.absolutePath,
+                destinationPath = destination.absolutePath,
+                transferMode = JournalTransferMode.RENAME,
+                sourceFingerprint = originalFingerprint,
+            ),
+        )
+        store.transitionEntry(
+            ticket.roundId,
+            ticket.entryId,
+            JournalEntryState.RENAMED,
+            destinationFingerprint = originalFingerprint,
+        )
+        store.transitionEntry(ticket.roundId, ticket.entryId, JournalEntryState.COMMITTED)
+        val state = MutableStateFlow(SortUiState(candidateFolder = sourceDir.absolutePath))
+        val undo = controller(state, FakeEngine(), FakeScan(), undoJournalCoordinator = coordinator)
+
+        undo.runUndoBatch(UndoBatch(listOf(UndoMove(source.absolutePath, destination.absolutePath, ticket))))
+        await { !undo.isActive && state.value.status?.parts?.firstOrNull()?.msgKey == MsgKey.MSG_UNDO_NOT_SAFE }
+
+        assertFalse(source.exists())
+        assertEquals("edited after transfer", destination.readText())
+        assertEquals(JournalEntryState.COMMITTED, coordinator.findEntry(ticket)?.state)
+        assertTrue(undo.canUndoNow)
+    }
+
+    @Test
+    fun journaledUndoKeepsItsEntryWhenTheDestinationVolumeIsUnavailable() {
+        val sourceDir = tmp.newFolder("journaled-undo-offline-source")
+        val destinationDir = tmp.newFolder("journaled-undo-offline-destination")
+        val source = File(sourceDir, "offline.txt")
+        val destination = File(destinationDir, source.name).apply { writeText("payload") }
+        val ticket = TransferJournalTicket("round-journaled-undo-offline", "entry-journaled-undo-offline")
+        val store = UndoJournalStore(tmp.newFolder("journaled-undo-offline-store"))
+        val coordinator = UndoJournalCoordinator(store)
+        recordCommittedMove(store, ticket, source, destination)
+        assertTrue(destination.delete())
+        val unavailableVolume = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = false
+        }
+        val state = MutableStateFlow(SortUiState(candidateFolder = sourceDir.absolutePath))
+        val undo = controller(
+            state,
+            FakeEngine(),
+            FakeScan(),
+            destinationValidator = unavailableVolume,
+            undoJournalCoordinator = coordinator,
+        )
+
+        undo.runUndoBatch(UndoBatch(listOf(UndoMove(source.absolutePath, destination.absolutePath, ticket))))
+        await { !undo.isActive && state.value.status?.parts?.firstOrNull()?.msgKey == MsgKey.MSG_UNDO_NOT_SAFE }
+
+        assertEquals(JournalEntryState.COMMITTED, coordinator.findEntry(ticket)?.state)
+        assertTrue(undo.canUndoNow)
+        assertFalse(source.exists())
     }
 
     // ---------------- cancel ----------------

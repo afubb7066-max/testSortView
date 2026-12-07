@@ -5,12 +5,13 @@ import com.mohammadjafari.sortview.core.model.TransferJournalMilestone
 import com.mohammadjafari.sortview.core.model.TransferJournalPort
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
+import com.mohammadjafari.sortview.core.model.TransferRecoveryMarkerCodec
 import java.io.File
 
 /** Per-enqueued-file adapter for synchronous, safety-boundary checkpoints. */
 internal class TransferJournalCheckpoint(
     private val port: TransferJournalPort,
-    private val ticket: TransferJournalTicket,
+    val ticket: TransferJournalTicket,
     sourcePath: String,
     destinationDirectory: String,
     private val writeFailureMessage: String,
@@ -25,11 +26,15 @@ internal class TransferJournalCheckpoint(
         destinationDirectory = destinationDirectory,
     )
 
+    fun recoveryMarkerPath(destination: File): String =
+        TransferRecoveryMarkerCodec.markerFile(destination, ticket.entryId).absolutePath
+
     fun record(
         milestone: TransferJournalMilestone,
         destination: File? = null,
         sourceFingerprint: TransferFileFingerprint? = null,
         destinationFingerprint: TransferFileFingerprint? = null,
+        recoveryMarkerPath: String? = null,
         failureReason: String? = null,
         bestEffort: Boolean = false,
     ): Boolean {
@@ -41,6 +46,7 @@ internal class TransferJournalCheckpoint(
             destinationPath = destination?.absolutePath,
             sourceFingerprint = sourceFingerprint,
             destinationFingerprint = destinationFingerprint,
+            recoveryMarkerPath = recoveryMarkerPath,
             failureReason = failureReason,
         )
         return try {

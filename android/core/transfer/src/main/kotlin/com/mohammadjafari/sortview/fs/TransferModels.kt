@@ -3,7 +3,11 @@ package com.mohammadjafari.sortview.fs
 /** Events the engine emits; order mirrors the desktop signals (main.py L1469). */
 sealed class TransferEvent {
     data class Started(val src: String, val dstDir: String) : TransferEvent()
-    data class Finished(val src: String, val newPath: String) : TransferEvent()
+    data class Finished(
+        val src: String,
+        val newPath: String,
+        val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
+    ) : TransferEvent()
     data class Error(
         val src: String,
         val message: String,
