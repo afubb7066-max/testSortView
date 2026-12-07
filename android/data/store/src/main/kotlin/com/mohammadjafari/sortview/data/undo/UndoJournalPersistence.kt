@@ -106,8 +106,9 @@ internal class UndoJournalPersistence(
         var previousLogSequence = 0L
         var replayedRecords = 0
         while (offset < validLength) {
-            val end = bytes.indexOf(NEWLINE, offset)
-            if (end < 0) break
+            var end = offset
+            while (end < validLength && bytes[end] != NEWLINE) end++
+            if (end == validLength) break
             val record = try {
                 LOG_JSON.decodeFromString<UndoJournalLogRecord>(bytes.copyOfRange(offset, end).decodeToString())
             } catch (error: Exception) {
