@@ -142,6 +142,12 @@ class ReviewedStore(
         records.size
     }
 
+    /** Snapshot marked paths without validating fingerprints or changing LRU order. */
+    fun reviewedPaths(): Set<String> = lock.withLock {
+        ensureLoadedLocked()
+        records.keys.toSet()
+    }
+
     /** Synchronously persist the latest snapshot. Returns false on an I/O error. */
     fun flush(): Boolean {
         while (true) {

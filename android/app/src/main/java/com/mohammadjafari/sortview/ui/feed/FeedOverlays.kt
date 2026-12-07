@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -28,7 +27,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +45,6 @@ import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.swipeProgress
 import com.mohammadjafari.sortview.core.model.swipeStickerText
 import com.mohammadjafari.sortview.fs.Paths
-import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.ui.CategoryAvatar
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -232,78 +229,6 @@ internal fun FeedSwipeSticker(
                 text = swipeStickerText(if (swipeX < 0) -1 else 1, cat.name),
                 color = Color.White,
                 style = MaterialTheme.typography.titleLarge,
-            )
-        }
-    }
-}
-
-/** Bottom-right action rail: send, undo, mute toggle, and open-with-system. */
-@Composable
-internal fun BoxScope.FeedRightRail(
-    currentFile: SortFile?,
-    currentIsMedia: Boolean,
-    soundOn: Boolean,
-    feedUndoDepth: Int,
-    onOpenSend: () -> Unit,
-    onUndoLast: () -> Unit,
-    onToggleSound: () -> Unit,
-    onOpenWith: (SortFile) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 6.dp, bottom = 132.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        RailButton(
-            onClick = onOpenSend,
-            icon = {
-                Icon(
-                    Icons.Filled.Send,
-                    contentDescription = stringResource(R.string.feed_send_title),
-                    tint = Color.White,
-                )
-            },
-            label = stringResource(R.string.feed_send_title),
-        )
-        if (feedUndoDepth > 0) {
-            RailButton(
-                onClick = onUndoLast,
-                icon = {
-                    Icon(
-                        painter = remember { undoPainter(Color.White) },
-                        contentDescription = stringResource(R.string.btn_undo_move),
-                    )
-                },
-                label = stringResource(R.string.btn_undo_move),
-                badge = feedUndoDepth.takeIf { it > 1 },
-            )
-        }
-        if (currentIsMedia) {
-            RailButton(
-                onClick = onToggleSound,
-                icon = {
-                    Icon(
-                        painter = remember(soundOn) { mutePainter(!soundOn, Color.White) },
-                        contentDescription = stringResource(
-                            if (soundOn) R.string.feed_mute else R.string.feed_unmute,
-                        ),
-                    )
-                },
-                label = stringResource(if (soundOn) R.string.feed_mute else R.string.feed_unmute),
-            )
-        }
-        if (currentFile != null && currentFile.group != MediaGroup.IMAGE) {
-            RailButton(
-                onClick = { onOpenWith(currentFile) },
-                icon = {
-                    Icon(
-                        painter = remember { openWithPainter(Color.White) },
-                        contentDescription = stringResource(R.string.btn_open_with_system),
-                    )
-                },
-                label = stringResource(R.string.feed_open_with),
             )
         }
     }

@@ -8,6 +8,7 @@ import com.mohammadjafari.sortview.data.CategorySets
 import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
 import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
 import com.mohammadjafari.sortview.data.session.FolderSessionStore
+import com.mohammadjafari.sortview.data.session.ReviewedStore
 import com.mohammadjafari.sortview.fs.AndroidStorageDestinationValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferCoordinator
@@ -20,6 +21,7 @@ import com.mohammadjafari.sortview.media.probe.ProbeCache
 import com.mohammadjafari.sortview.scan.FolderScanner
 import com.mohammadjafari.sortview.scan.ScanCache
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Manual DI wiring root owned by [SortViewApp] (Modularization Phase 3).
@@ -41,6 +43,10 @@ class AppGraph(private val app: Application) {
     val folderSessionStore: FolderSessionStore by lazy {
         FolderSessionStore(app.filesDir)
     }
+
+    /** A separate reviewed-file set for one folder; its lifecycle belongs to the requesting ViewModel. */
+    fun createReviewedStore(folderPath: String, volumeId: String, scope: CoroutineScope): ReviewedStore =
+        ReviewedStore(app.filesDir, folderPath, volumeId, scope)
 
     /** Mounted-volume knowledge lives in the Android app and is injected into pure domain code. */
     val destinationValidator: DestinationPathValidator by lazy {

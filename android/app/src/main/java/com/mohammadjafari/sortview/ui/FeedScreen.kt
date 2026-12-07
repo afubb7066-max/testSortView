@@ -51,7 +51,8 @@ import com.mohammadjafari.sortview.ui.feed.FeedEmptyState
 import com.mohammadjafari.sortview.ui.feed.FeedLoadingState
 import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedPagerViewport
-import com.mohammadjafari.sortview.ui.feed.FeedRightRail
+import com.mohammadjafari.sortview.ui.feed.FeedRailAndTools
+import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.FeedScrims
 import com.mohammadjafari.sortview.ui.feed.FeedSendSheet
 import com.mohammadjafari.sortview.ui.feed.FeedSettingsDialog
@@ -75,6 +76,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    val feedTools = rememberFeedToolsUiState()
 
     var hidden by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(st.thumbGeneration) { hidden = emptySet() }
@@ -84,7 +86,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     }
     val feedFiles by remember {
         derivedStateOf {
-            st.files.filter { it.path !in hidden && typeAllowed(it.group, prefs.typeFilter) }
+            st.files.filter { file -> file.path !in hidden && typeAllowed(file.group, prefs.typeFilter) &&
+                (feedTools.showReviewed || file.path !in st.reviewedPaths || file.path !in st.checkedReviewedPaths) }
         }
     }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
@@ -130,7 +133,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
     } == true
 
-    FeedPagerEffects(vm, pagerState, feedFiles, videoVerdicts)
+    FeedPagerEffects(vm, pagerState, feedFiles, videoVerdicts, st.reviewedStoreReady, st.scanning, st.thumbGeneration)
 
     val playerState = rememberFeedPlayerState(
         settledPage = settledPage,
@@ -281,11 +284,15 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 rightCat = rightCat,
                 categoryAvatars = prefs.categoryAvatars,
             )
-            FeedRightRail(
+            FeedRailAndTools(
+                vm = vm,
+                state = st,
                 currentFile = currentFile,
                 currentIsMedia = currentIsMedia,
                 soundOn = prefs.soundOn,
                 feedUndoDepth = st.feedUndoDepth,
+                toolsState = feedTools,
+                snackbar = snackbar,
                 onOpenSend = { quickCategoryDestination = ""; showSendSheet = true },
                 onUndoLast = {
                     val restored = vm.undoFeedLast()
@@ -293,9 +300,9 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                     scrollBackTo = restored
                 },
                 onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },
-                onOpenWith = { f ->
-                    if (f.ext.lowercase() in EXECUTABLE_OPEN_EXTS) confirmExePath = f.path
-                    else openWithSystem(context, vm, f.path, f.ext)
+                onOpenWith = { file ->
+                    if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) confirmExePath = file.path
+                    else openWithSystem(context, vm, file.path, file.ext)
                 },
             )
             FeedBottomOverlay(

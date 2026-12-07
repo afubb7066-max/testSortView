@@ -66,6 +66,11 @@ data class SortUiState(
     val feedUndoDepth: Int = 0,
     // cumulative files sent from the feed this session
     val feedSentTotal: Int = 0,
+    // per-folder reviewed-file store state; fingerprints are checked only on the settled page
+    val reviewedStoreReady: Boolean = false,
+    val reviewedCount: Int = 0,
+    val reviewedPaths: Set<String> = emptySet(),
+    val checkedReviewedPaths: Set<String> = emptySet(),
 )
 
 enum class CategoryMenuAction { EDIT, REMOVE, MOVE_UP, MOVE_DOWN }

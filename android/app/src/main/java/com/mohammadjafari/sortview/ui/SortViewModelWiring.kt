@@ -13,6 +13,7 @@ import com.mohammadjafari.sortview.core.controller.AppSettings
 import com.mohammadjafari.sortview.core.controller.CategoryController
 import com.mohammadjafari.sortview.core.controller.CategorySetController
 import com.mohammadjafari.sortview.core.controller.FeedController
+import com.mohammadjafari.sortview.core.controller.FeedReviewedCoordinator
 import com.mohammadjafari.sortview.core.controller.FeedSessionCoordinator
 import com.mohammadjafari.sortview.core.controller.ScanController
 import com.mohammadjafari.sortview.core.controller.ThumbnailCacheController
@@ -34,6 +35,7 @@ internal class SortControllerBundle(
     val settings: AppSettings,
     val feed: FeedController,
     val feedSession: FeedSessionCoordinator,
+    val feedReviewed: FeedReviewedCoordinator,
     val category: CategoryController,
     val categorySets: CategorySetController,
 )
@@ -106,6 +108,13 @@ internal fun createSortControllerBundle(
         scope = scope,
         store = graph.folderSessionStore,
     )
+    val feedReviewed = FeedReviewedCoordinator(
+        scope = scope,
+        state = state,
+        storeForFolder = { folder, volumeId ->
+            graph.createReviewedStore(folder, volumeId, scope)
+        },
+    )
 
     val categorySets = CategorySetController(
         scope = scope,
@@ -136,6 +145,7 @@ internal fun createSortControllerBundle(
         settings = settings,
         feed = feed,
         feedSession = feedSession,
+        feedReviewed = feedReviewed,
         category = category,
         categorySets = categorySets,
     )
@@ -153,6 +163,7 @@ internal fun SortControllerBundle.bootstrap(state: MutableStateFlow<SortUiState>
     settings.saveConfig()
     if (folder.isNotEmpty()) {
         feedSession.openFolder(folder)
+        feedReviewed.openFolder(folder)
         scan.openFolderWithCache(folder)
     } else {
         state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
