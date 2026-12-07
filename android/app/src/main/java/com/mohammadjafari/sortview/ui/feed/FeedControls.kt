@@ -158,17 +158,18 @@ internal fun QuickDock(
  * shared player every 200 ms; user drag wins until release.
  */
 @Composable
-internal fun FeedSeekbar(player: Player, visible: Boolean) {
+internal fun FeedSeekbar(player: Player?, visible: Boolean) {
+    val activePlayer = player ?: return
     if (!visible) return
     var posMs by remember { mutableFloatStateOf(0f) }
     var durMs by remember { mutableFloatStateOf(0f) }
     var draggingMs by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(player) {
+    LaunchedEffect(activePlayer) {
         while (isActive) {
             if (draggingMs == null) {
-                posMs = if (player.duration > 0) player.currentPosition.toFloat() else 0f
+                posMs = if (activePlayer.duration > 0) activePlayer.currentPosition.toFloat() else 0f
             }
-            durMs = if (player.duration > 0) player.duration.toFloat() else 0f
+            durMs = if (activePlayer.duration > 0) activePlayer.duration.toFloat() else 0f
             delay(200)
         }
     }
@@ -178,7 +179,7 @@ internal fun FeedSeekbar(player: Player, visible: Boolean) {
             value = (draggingMs ?: posMs).coerceIn(0f, durMs),
             onValueChange = { draggingMs = it },
             onValueChangeFinished = {
-                draggingMs?.let { player.seekTo(it.toLong()) }
+                draggingMs?.let { activePlayer.seekTo(it.toLong()) }
                 draggingMs = null
             },
             valueRange = 0f..durMs,

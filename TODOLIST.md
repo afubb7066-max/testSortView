@@ -305,10 +305,12 @@
   - **فایل‌ها:** `ui/grid/GridSelectionController.kt`، `ui/grid/SortGridContent.kt`، تست JVM.
   - **کار:** افزودن «انتخاب تا اینجا» بین آخرین فایل تیک‌خورده و آیتم جدید مستقیماً داخل ماژول استخراج‌شده `ui/grid/` + اتصال به همان ارسال گروهی.
 
-- [ ] **S17b — مخزن دو پخش‌کننده ویدیو برای تجربه فوری Reels (`FeedPlayerPool`)**
+- [x] **S17b — مخزن دو پخش‌کننده ویدیو برای تجربه فوری Reels (`FeedPlayerPool`)**
   - **پیش‌نیاز:** `S05` (و بدون افزایش baseline `FeedScreen.kt`).
-  - **فایل‌ها:** `ui/feed/FeedPlayerPool.kt` (جدید)، اتصال در `ui/FeedScreen.kt`، تست JVM برای چرخه عمر و آزادسازی.
-  - **کار:** مدیریت حداکثر **۲ نمونه `ExoPlayer`** (پخش‌کننده فعال صفحه فعلی + پیش‌بارگذاری آماده صفحه بعدی برای شروع فوری ویدیو در سوایپ)، پاکسازی کامل در `ON_STOP`/`onDispose`، و رعایت دقیق **قانون ۲۰۰ms آزادسازی فایل (`releasePath`) پیش از ارسال/انتقال** تا هیچ فایل ویدیویی حین جابه‌جایی قفل نباشد.
+  - **فایل‌ها:** `ui/feed/FeedPlayerPool.kt`، اتصال در `ui/FeedScreen.kt` و اجزای player/feed، `FeedPlayerPoolTest.kt`.
+  - **انجام شد:** pool تست‌پذیر JVM حداکثر دو slot دارد؛ slot صفحهٔ بعد را بدون `prepare` دوباره هنگام settle به active ارتقا می‌دهد و prefetch کهنه را پاک می‌کند. `rememberFeedPlayerState` رسانهٔ فعلی و رسانهٔ بلافاصله بعدی را مدیریت می‌کند؛ هر دو ExoPlayer در `ON_STOP` و `onDispose` آزاد و هنگام resume بازسازی می‌شوند. `sendCurrent` پیش از `sendPathToCategory`، `releasePath` را فراخوانی می‌کند و settle موجود ۲۰۰ میلی‌ثانیه‌ای controller پیش از enqueue شدن انتقال اجرا می‌شود.
+  - **تست‌ها:** پنج تست JVM برای ارتقای prefetch، پاک‌سازی مسیر قدیمی، `releasePath`، آزادسازی چرخهٔ عمر و بازسازی پس از resume.
+  - **اعتبارسنجی:** `FeedScreen.kt` اکنون ۳۹۲ خط است (زیر baseline ۳۹۸)؛ guard حجم، مرز ماژول، backup rules و `git diff --check` پاس شدند. CI PR #54، run [47881837318](https://github.com/afubb7066-max/testSortView/actions/runs/47881837318)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را سبز گذراند. Java و Gradle محلی در محیط نبودند؛ آزمون دستگاهی همچنان فقط با کاربر است.
 
 - [ ] **S18 — انتشار نسخه `v1.7.0`**
   - **پیش‌نیاز:** `S03`–`S17b`.
