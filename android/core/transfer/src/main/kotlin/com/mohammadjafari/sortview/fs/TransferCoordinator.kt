@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview.fs
 
+import com.mohammadjafari.sortview.core.model.NoOpTransferJournalPort
+import com.mohammadjafari.sortview.core.model.TransferJournalPort
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +72,7 @@ class TransferCoordinator(
     messages: TransferMessages = TransferMessages(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    journalPort: TransferJournalPort = NoOpTransferJournalPort,
 ) : TransferHubPort {
 
     private val _progress = MutableStateFlow(TransferProgress())
@@ -92,6 +95,7 @@ class TransferCoordinator(
         msgSizeMismatch = messages.sizeMismatch,
         msgInvalidDestination = messages.invalidDestination,
         destinationValidator = destinationValidator,
+        journalPort = journalPort,
     )
 
     init {

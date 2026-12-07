@@ -8,9 +8,12 @@ import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.StatusMessage
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.controller.ScanPort
 import com.mohammadjafari.sortview.core.controller.TransferPort
 import com.mohammadjafari.sortview.core.controller.UndoController
+import com.mohammadjafari.sortview.data.undo.UndoJournalCoordinator
+import com.mohammadjafari.sortview.data.undo.UndoJournalStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,10 +47,15 @@ class UndoControllerTest {
         override val events: Flow<TransferEvent> = MutableSharedFlow(extraBufferCapacity = 8)
         private val bus = events as MutableSharedFlow<TransferEvent>
         val enqueued = mutableListOf<Pair<String, String>>()
+        val journalTickets = mutableListOf<TransferJournalTicket?>()
         var cancelled = 0
         override fun enqueue(src: String, dst: String): Boolean {
             enqueued.add(src to dst)
             return true
+        }
+        override fun enqueue(src: String, dst: String, journalTicket: TransferJournalTicket?): Boolean {
+            journalTickets += journalTicket
+            return enqueue(src, dst)
         }
         override fun cancelAll(): Int {
             val n = enqueued.size
@@ -81,6 +89,7 @@ class UndoControllerTest {
         engine: FakeEngine,
         scan: FakeScan,
         destinationValidator: DestinationPathValidator? = null,
+        undoJournalCoordinator: UndoJournalCoordinator? = null,
     ): UndoController = UndoController(
         scope = CoroutineScope(Dispatchers.Unconfined + Job()),
         state = state,
@@ -91,6 +100,7 @@ class UndoControllerTest {
         mainDispatcher = Dispatchers.Unconfined,
         destinationValidator = destinationValidator
             ?: com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator,
+        undoJournalCoordinator = undoJournalCoordinator,
     ).also { it.attach() }
 
     private fun await(timeoutMs: Long = 5_000, cond: () -> Boolean) {
@@ -129,6 +139,30 @@ class UndoControllerTest {
         // The batch is open with done < expected — Undo must stay locked
         // until the file reports back (the v1.1.0 device bug contract).
         assertFalse(undo.canUndoNow)
+    }
+
+    @Test
+    fun enqueueMove_assignsOneJournalRoundAndDistinctTicketsToAcceptedFiles() {
+        val src = tmp.newFolder("journal-ticket-src")
+        val dst = tmp.newFolder("journal-ticket-dst")
+        val first = File(src, "first.txt").apply { writeText("1") }
+        val second = File(src, "second.txt").apply { writeText("2") }
+        val third = File(src, "third.txt").apply { writeText("3") }
+        val engine = FakeEngine()
+        val coordinator = UndoJournalCoordinator(UndoJournalStore(tmp.newFolder("journal-ticket-store")))
+        val undo = controller(
+            MutableStateFlow(SortUiState(candidateFolder = src.path)),
+            engine,
+            FakeScan(),
+            undoJournalCoordinator = coordinator,
+        )
+
+        assertTrue(undo.doEnqueue(listOf(first.path, second.path), dst.path))
+        assertTrue(undo.doEnqueue(listOf(third.path), dst.path))
+        val tickets = engine.journalTickets.map { requireNotNull(it) }
+        assertEquals(3, tickets.size)
+        assertEquals(1, tickets.map { it.roundId }.toSet().size)
+        assertEquals(3, tickets.map { it.entryId }.toSet().size)
     }
 
     @Test

@@ -9,6 +9,8 @@ import com.mohammadjafari.sortview.data.integrity.IntegrityIgnoreStore
 import com.mohammadjafari.sortview.data.integrity.createDiskProbeCache
 import com.mohammadjafari.sortview.data.session.FolderSessionStore
 import com.mohammadjafari.sortview.data.session.ReviewedStore
+import com.mohammadjafari.sortview.data.undo.UndoJournalCoordinator
+import com.mohammadjafari.sortview.data.undo.UndoJournalStore
 import com.mohammadjafari.sortview.fs.AndroidStorageDestinationValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferCoordinator
@@ -83,6 +85,14 @@ class AppGraph(private val app: Application) {
     val thumbsDir: File
         get() = File(app.cacheDir, "thumbs")
 
+    val undoJournalStore: UndoJournalStore by lazy {
+        UndoJournalStore(app.filesDir)
+    }
+
+    val undoJournalCoordinator: UndoJournalCoordinator by lazy {
+        UndoJournalCoordinator(undoJournalStore)
+    }
+
     val transferCoordinator: TransferCoordinator by lazy {
         TransferCoordinator(
             messages = TransferMessages(
@@ -93,6 +103,7 @@ class AppGraph(private val app: Application) {
                 invalidDestination = app.getString(R.string.err_invalid_category_destination),
             ),
             destinationValidator = destinationValidator,
+            journalPort = undoJournalCoordinator,
         )
     }
 
