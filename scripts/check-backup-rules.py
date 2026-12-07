@@ -24,6 +24,7 @@ EXPECTED_EXCLUDES = {
     ("file", "sessions/"),
     ("file", "reviewed/"),
     ("file", "undo_journal.json"),
+    ("file", "undo_journal.jsonl"),
     ("file", "cache/"),
 }
 

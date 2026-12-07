@@ -7,15 +7,23 @@ import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import java.io.File
 
-/** Per-enqueued-file adapter that emits synchronous write-ahead checkpoints. */
+/** Per-enqueued-file adapter for synchronous, safety-boundary checkpoints. */
 internal class TransferJournalCheckpoint(
     private val port: TransferJournalPort,
     private val ticket: TransferJournalTicket,
     sourcePath: String,
     destinationDirectory: String,
+    private val writeFailureMessage: String,
 ) {
     private val sourcePath = File(sourcePath).absolutePath
     private val destinationDirectory = File(destinationDirectory).absolutePath
+
+    fun preparedUpdate(): TransferJournalUpdate = TransferJournalUpdate(
+        ticket = ticket,
+        milestone = TransferJournalMilestone.PREPARED,
+        sourcePath = sourcePath,
+        destinationDirectory = destinationDirectory,
+    )
 
     fun record(
         milestone: TransferJournalMilestone,
@@ -39,7 +47,7 @@ internal class TransferJournalCheckpoint(
             port.record(update)
             true
         } catch (error: Exception) {
-            if (!bestEffort) throw error
+            if (!bestEffort) throw error.asUndoJournalWriteFailure(writeFailureMessage)
             false
         }
     }

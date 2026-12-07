@@ -218,6 +218,7 @@
     <string name="msg_moved_as_name">Moved as {name}</string>
     <string name="msg_transfer_finished">Transfer finished</string>
     <string name="msg_error_moving">Error moving {name}: {err}</string>
+    <string name="msg_undo_journal_write_failed">Undo history could not be saved. Transfer stopped; the source file was kept.</string>
     <string name="msg_invalid_destination_transfer">Cannot move {name}: the destination is invalid or unavailable. Edit the category folder and retry; the original file was kept.</string>
     <string name="msg_cancellation_requested">Cancellation requested for transfers</string>
     <string name="msg_cancelled">Cancelled</string>

@@ -11,6 +11,18 @@ data class TransferJournalTicket(
     }
 }
 
+/** A transfer queued together so its PREPARED journal entries can be persisted as one batch. */
+data class TransferEnqueueRequest(
+    val src: String,
+    val dstDir: String,
+    val journalTicket: TransferJournalTicket? = null,
+) {
+    init {
+        require(src.isNotBlank()) { "source path must not be blank" }
+        require(dstDir.isNotBlank()) { "destination directory must not be blank" }
+    }
+}
+
 /** Platform-neutral size/mtime snapshot collected by the IO transfer worker. */
 data class TransferFileFingerprint(
     val size: Long,
@@ -73,6 +85,14 @@ data class TransferJournalUpdate(
 /** A synchronous checkpoint port used by [com.mohammadjafari.sortview.fs.TransferEngine]. */
 fun interface TransferJournalPort {
     fun record(update: TransferJournalUpdate)
+
+    /** Persist a worker batch's write-ahead entries; durable stores should override atomically. */
+    fun recordBatch(updates: List<TransferJournalUpdate>) {
+        require(updates.all { it.milestone == TransferJournalMilestone.PREPARED }) {
+            "recordBatch accepts PREPARED entries only"
+        }
+        updates.forEach(::record)
+    }
 }
 
 object NoOpTransferJournalPort : TransferJournalPort {

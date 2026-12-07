@@ -5,6 +5,7 @@
         <exclude domain="file" path="sessions/" />
         <exclude domain="file" path="reviewed/" />
         <exclude domain="file" path="undo_journal.json" />
+        <exclude domain="file" path="undo_journal.jsonl" />
         <!-- Legacy cache under filesDir, if present. -->
         <exclude domain="file" path="cache/" />
         <!-- Android omits Context.cacheDir from backup by default. -->
@@ -14,6 +15,7 @@
         <exclude domain="file" path="sessions/" />
         <exclude domain="file" path="reviewed/" />
         <exclude domain="file" path="undo_journal.json" />
+        <exclude domain="file" path="undo_journal.jsonl" />
         <exclude domain="file" path="cache/" />
         <!-- Android omits Context.cacheDir from device transfer by default. -->
     </device-transfer>

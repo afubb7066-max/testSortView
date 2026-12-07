@@ -58,6 +58,7 @@ enum class MsgKey(val resourceName: String) {
     MSG_SKIPPED_N("msg_skipped_n"),
     MSG_THUMB_CLEARED("msg_thumb_cleared"),
     MSG_TRANSFER_FINISHED("msg_transfer_finished"),
+    MSG_UNDO_JOURNAL_WRITE_FAILED("msg_undo_journal_write_failed"),
     MSG_UNDOING_LAST_MOVE("msg_undoing_last_move"),
     MSG_UNDONE_BACK_MOVED("msg_undone_back_moved"),
     MSG_UNDONE_BACK_N("msg_undone_back_n"),

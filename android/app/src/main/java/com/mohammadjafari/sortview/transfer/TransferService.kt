@@ -82,6 +82,20 @@ class TransferService : Service() {
         return START_NOT_STICKY
     }
 
+    /** Android 15: stop the dataSync queue before the system's timeout crash deadline. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        watchJob?.cancel()
+        watchJob = null
+        stopTransferServiceOnTimeout(
+            startId = startId,
+            cancelTransfers = { applicationContext.appGraph.transferCoordinator.cancelFromService() },
+            removeForegroundNotification = {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            },
+            stopSelf = ::stopSelf,
+        )
+    }
+
     override fun onDestroy() {
         watchJob = null
         scope.cancel()

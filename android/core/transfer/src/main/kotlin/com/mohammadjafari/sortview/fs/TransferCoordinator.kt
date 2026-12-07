@@ -30,6 +30,8 @@ data class TransferMessages(
     val alreadyInDestination: String = "Already in destination",
     val sizeMismatch: String = "Copy size mismatch",
     val invalidDestination: String = "Invalid or unavailable destination folder",
+    val undoJournalWriteFailed: String =
+        "Undo journal could not be saved; transfer stopped before changing the source file",
 )
 
 /**
@@ -94,6 +96,7 @@ class TransferCoordinator(
         msgAlreadyInDestination = messages.alreadyInDestination,
         msgSizeMismatch = messages.sizeMismatch,
         msgInvalidDestination = messages.invalidDestination,
+        msgJournalWriteFailed = messages.undoJournalWriteFailed,
         destinationValidator = destinationValidator,
         journalPort = journalPort,
     )

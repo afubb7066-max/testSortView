@@ -11,7 +11,16 @@ sealed class TransferEvent {
     ) : TransferEvent()
 }
 
-enum class TransferFailureKind { GENERAL, INVALID_DESTINATION }
+enum class TransferFailureKind { GENERAL, INVALID_DESTINATION, JOURNAL_WRITE }
+
+/** A journal failure is surfaced clearly; before deletion the source remains untouched. */
+class UndoJournalWriteFailure(
+    val userMessage: String,
+    cause: Throwable,
+) : Exception(userMessage, cause)
+
+internal fun Exception.asUndoJournalWriteFailure(message: String): UndoJournalWriteFailure =
+    this as? UndoJournalWriteFailure ?: UndoJournalWriteFailure(message, this)
 
 /** Transfer aborted because a failure leaves the source file untouched. */
 open class TransferException(message: String) : Exception(message)
@@ -26,11 +35,14 @@ internal fun Throwable?.asTransferError(src: String): TransferEvent.Error {
     val failure = this
     return TransferEvent.Error(
         src = src,
-        message = failure?.message ?: failure?.javaClass?.simpleName ?: "Error",
-        kind = if (failure is InvalidDestinationException) {
-            TransferFailureKind.INVALID_DESTINATION
-        } else {
-            TransferFailureKind.GENERAL
+        message = when (failure) {
+            is UndoJournalWriteFailure -> failure.userMessage
+            else -> failure?.message ?: failure?.javaClass?.simpleName ?: "Error"
+        },
+        kind = when (failure) {
+            is InvalidDestinationException -> TransferFailureKind.INVALID_DESTINATION
+            is UndoJournalWriteFailure -> TransferFailureKind.JOURNAL_WRITE
+            else -> TransferFailureKind.GENERAL
         },
     )
 }

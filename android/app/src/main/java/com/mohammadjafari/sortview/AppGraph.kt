@@ -101,6 +101,7 @@ class AppGraph(private val app: Application) {
                 alreadyInDestination = app.getString(R.string.msg_already_in_destination),
                 sizeMismatch = app.getString(R.string.msg_copy_size_mismatch),
                 invalidDestination = app.getString(R.string.err_invalid_category_destination),
+                undoJournalWriteFailed = app.getString(R.string.msg_undo_journal_write_failed),
             ),
             destinationValidator = destinationValidator,
             journalPort = undoJournalCoordinator,
