@@ -288,7 +288,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoFeedSend(path: String) = feed.undoFeedSend(path)
 
-    fun undoFeedLast(): String? = feed.undoFeedLast()
+    fun undoFeedLast(): List<String>? = feed.undoFeedLast()
 
     fun quickAddCategory(name: String, destinationPath: String) =
         feed.quickAddCategory(name, destinationPath)

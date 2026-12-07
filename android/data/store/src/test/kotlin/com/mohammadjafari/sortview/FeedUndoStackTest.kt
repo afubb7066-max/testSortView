@@ -7,68 +7,71 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * JVM tests for the v1.3.0 feed sent-files stack behind the rail Undo
- * button. The ordering contract matters on device: after every send the
- * pager auto-advances, so the rail Undo must restore the MOST RECENTLY
- * SENT path — never the file currently on screen (the v1.2.0 bug that
- * made the button permanently report "nothing to undo").
- */
+/** JVM contract tests for single-file and grouped feed undo actions. */
 class FeedUndoStackTest {
 
     @Test
-    fun `pop returns newest first, then null when empty`() {
-        val s = FeedUndoStack()
-        assertNull(s.pop())
-        assertEquals(0, s.size)
+    fun `pop returns newest action first then null when empty`() {
+        val stack = FeedUndoStack()
+        assertNull(stack.pop())
+        assertEquals(0, stack.size)
 
-        s.push("/a.jpg")
-        s.push("/b.mp4")
-        s.push("/c.pdf")
+        stack.push("/a.jpg")
+        stack.push(listOf("/b.mp4", "/c.pdf"))
+        stack.push("/d.png")
 
-        assertEquals(3, s.size)
-        assertEquals("/c.pdf", s.pop())
-        assertEquals("/b.mp4", s.pop())
-        assertEquals("/a.jpg", s.pop())
-        assertNull(s.pop())
+        assertEquals(3, stack.size)
+        assertEquals(listOf("/d.png"), stack.pop())
+        assertEquals(listOf("/b.mp4", "/c.pdf"), stack.pop())
+        assertEquals(listOf("/a.jpg"), stack.pop())
+        assertNull(stack.pop())
     }
 
     @Test
-    fun `remove drops one specific path and keeps the order`() {
-        val s = FeedUndoStack()
-        s.push("/a.jpg")
-        s.push("/b.mp4")
-        s.push("/c.pdf")
+    fun `range paths are deduplicated and stay in one ordered action`() {
+        val stack = FeedUndoStack()
+        stack.push(listOf("/a.jpg", "/b.jpg", "/a.jpg"))
 
-        // The Snackbar Undo removes exactly its own file...
-        assertTrue(s.remove("/b.mp4"))
-        assertFalse(s.remove("/b.mp4"))
-        // ...and the rail Undo continues with the newest remaining one.
-        assertEquals("/c.pdf", s.pop())
-        assertEquals("/a.jpg", s.pop())
-        assertNull(s.pop())
+        assertEquals(1, stack.size)
+        assertEquals(listOf("/a.jpg", "/b.jpg"), stack.pop())
     }
 
     @Test
-    fun `pushing the same path again moves it to the top`() {
-        val s = FeedUndoStack()
-        s.push("/a.jpg")
-        s.push("/b.mp4")
-        // A re-send (undo then send again) must not duplicate or hide /a.
-        s.push("/a.jpg")
+    fun `remove drops the whole action containing a path`() {
+        val stack = FeedUndoStack()
+        stack.push("/a.jpg")
+        stack.push(listOf("/b.mp4", "/c.pdf"))
+        stack.push("/d.png")
 
-        assertEquals(2, s.size)
-        assertEquals("/a.jpg", s.pop())
-        assertEquals("/b.mp4", s.pop())
+        assertTrue(stack.remove("/c.pdf"))
+        assertFalse(stack.remove("/c.pdf"))
+        assertEquals(listOf("/d.png"), stack.pop())
+        assertEquals(listOf("/a.jpg"), stack.pop())
+        assertNull(stack.pop())
     }
 
     @Test
-    fun `clear forgets everything`() {
-        val s = FeedUndoStack()
-        s.push("/a.jpg")
-        s.push("/b.mp4")
-        s.clear()
-        assertEquals(0, s.size)
-        assertNull(s.pop())
+    fun `resending a path moves it to newest action without duplicate`() {
+        val stack = FeedUndoStack()
+        stack.push(listOf("/a.jpg", "/b.jpg"))
+        stack.push("/c.mp4")
+        stack.push("/a.jpg")
+
+        assertEquals(listOf("/a.jpg"), stack.pop())
+        assertEquals(listOf("/c.mp4"), stack.pop())
+        // The unrelated member of the original range remains undoable.
+        assertEquals(listOf("/b.jpg"), stack.pop())
+        assertNull(stack.pop())
+    }
+
+    @Test
+    fun `clear forgets all actions`() {
+        val stack = FeedUndoStack()
+        stack.push("/a.jpg")
+        stack.push(listOf("/b.mp4", "/c.pdf"))
+        stack.clear()
+
+        assertEquals(0, stack.size)
+        assertNull(stack.pop())
     }
 }
