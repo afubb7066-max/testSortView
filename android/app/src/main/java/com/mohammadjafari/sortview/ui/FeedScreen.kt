@@ -4,9 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -35,8 +32,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.model.Category
-import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.core.model.resolveQuickCategories
 import com.mohammadjafari.sortview.core.model.typeAllowed
 import com.mohammadjafari.sortview.fs.Paths
@@ -44,19 +39,16 @@ import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.SystemPlayer
 import com.mohammadjafari.sortview.ui.feed.FeedBottomOverlay
-import com.mohammadjafari.sortview.ui.feed.FeedCategoryActionDialog
 import com.mohammadjafari.sortview.ui.feed.FeedCenterIndicators
-import com.mohammadjafari.sortview.ui.feed.FeedConfirmExeDialog
 import com.mohammadjafari.sortview.ui.feed.FeedEmptyState
 import com.mohammadjafari.sortview.ui.feed.FeedLoadingState
 import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedPagerViewport
 import com.mohammadjafari.sortview.ui.feed.FeedRailAndTools
+import com.mohammadjafari.sortview.ui.feed.FeedScreenOverlays
+import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.FeedScrims
-import com.mohammadjafari.sortview.ui.feed.FeedSendSheet
-import com.mohammadjafari.sortview.ui.feed.FeedSettingsDialog
-import com.mohammadjafari.sortview.ui.feed.FeedSwipeGuideDialog
 import com.mohammadjafari.sortview.ui.feed.FeedTopBar
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import java.io.File
@@ -92,10 +84,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
 
+    val overlay = rememberFeedScreenOverlayState()
     var zoomed by remember { mutableStateOf(false) }
-    var showSendSheet by remember { mutableStateOf(false) }
-    var quickCategoryDestination by remember { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var seekHint by remember { mutableStateOf<String?>(null) }
     var swipeX by remember { mutableStateOf(0f) }
@@ -103,17 +93,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     var boxWidthPx by remember { mutableStateOf(0) }
     var speed2x by remember { mutableStateOf(false) }
     var scrollBackTo by remember { mutableStateOf<String?>(null) }
-    var confirmExePath by remember { mutableStateOf<String?>(null) }
-    var actionCat by remember { mutableStateOf<Category?>(null) }
-    var showSwipeGuide by remember { mutableStateOf(false) }
-    var pendingAvatarCat by remember { mutableStateOf<String?>(null) }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        val cat = pendingAvatarCat
-        pendingAvatarCat = null
-        if (uri != null && cat != null) vm.setCategoryAvatarImage(cat, uri)
-    }
     val openQuickCategoryPicker = rememberQuickCategorySystemPicker(vm) {
-        quickCategoryDestination = it
+        overlay.quickCategoryDestination = it
     }
     val videoVerdicts = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -208,7 +189,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         if (!prefs.swipeGuideSeen && prefs.swipeLeftPath == null && prefs.swipeRightPath == null &&
             feedFiles.isNotEmpty() && st.categories.isNotEmpty()
         ) {
-            showSwipeGuide = true
+            overlay.showSwipeGuide = true
         }
     }
     LaunchedEffect(feedFiles.size) {
@@ -262,7 +243,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 feedSentTotal = st.feedSentTotal,
                 busy = st.busy,
                 onBack = onBack,
-                onOpenSettings = { showSettings = true },
+                onOpenSettings = { overlay.showSettings = true },
             )
             FeedCenterIndicators(
                 pausedNow = playerState.pausedNow,
@@ -287,7 +268,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 feedUndoDepth = st.feedUndoDepth,
                 toolsState = feedTools,
                 snackbar = snackbar,
-                onOpenSend = { quickCategoryDestination = ""; showSendSheet = true },
+                onOpenSend = { overlay.quickCategoryDestination = ""; overlay.showSendSheet = true },
                 onUndoLast = {
                     val restored = vm.undoFeedLast()
                     if (restored != null) hidden = hidden - restored.toSet()
@@ -295,7 +276,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 },
                 onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },
                 onOpenWith = { file ->
-                    if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) confirmExePath = file.path
+                    if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) overlay.confirmExecutablePath = file.path
                     else openWithSystem(context, vm, file.path, file.ext)
                 },
             )
@@ -311,79 +292,21 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 quickCats = quickCats,
                 categoryAvatars = prefs.categoryAvatars,
                 onSendCategory = { cat -> sendCurrent(cat.path, cat.name) },
-                onLongPressCategory = { cat -> actionCat = cat },
+                onLongPressCategory = { cat -> overlay.selectedCategory = cat },
             )
         }
     }
 
-    if (showSendSheet) {
-        FeedSendSheet(
-            categories = st.categories,
-            destinationPath = quickCategoryDestination,
-            onDestinationPathChange = { quickCategoryDestination = it },
-            prefs = prefs,
-            onDismiss = { showSendSheet = false },
-            onSend = { cat -> sendCurrent(cat.path, cat.name) },
-            onLongPressCategory = { actionCat = it },
-            onQuickAddCategory = { name, destination ->
-                val result = vm.quickAddCategory(name, destination)
-                if (result == QuickCategoryAddResult.ADDED) quickCategoryDestination = ""
-                result
-            },
-            onOpenSystemPicker = openQuickCategoryPicker,
-        )
-    }
-    actionCat?.let { cat ->
-        FeedCategoryActionDialog(
-            cat = cat,
-            prefs = prefs,
-            onDismiss = { actionCat = null },
-            onSetSwipeRight = { vm.setSwipeRightCategory(it) },
-            onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
-            onTogglePin = { vm.toggleQuickCategory(it) },
-            onPickAvatar = { path ->
-                pendingAvatarCat = path
-                avatarPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            onClearAvatar = { vm.clearCategoryAvatar(it) },
-        )
-    }
-    confirmExePath?.let { path ->
-        FeedConfirmExeDialog(
-            path = path,
-            onDismiss = { confirmExePath = null },
-            onConfirm = {
-                confirmExePath = null
-                openWithSystem(context, vm, path, File(path).extension)
-            },
-        )
-    }
-    if (showSwipeGuide) {
-        FeedSwipeGuideDialog(
-            onDismiss = { showSwipeGuide = false; vm.setSwipeGuideSeen() },
-            onOpenSettings = { showSwipeGuide = false; vm.setSwipeGuideSeen(); showSettings = true },
-        )
-    }
-    if (showSettings) {
-        FeedSettingsDialog(
-            prefs = prefs,
-            categories = st.categories,
-            onDismiss = { showSettings = false },
-            onSetSoundOn = { vm.setFeedSoundOn(it) },
-            onSetAutoplay = { vm.setFeedAutoplay(it) },
-            onSetLoop = { vm.setFeedLoop(it) },
-            onSetShowQuickDock = { vm.setShowQuickDock(it) },
-            onSetTypeFilter = { vm.setFeedTypeFilter(it) },
-            onToggleQuickCategory = { vm.toggleQuickCategory(it) },
-            onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
-            onSetSwipeRight = { vm.setSwipeRightCategory(it) },
-        )
-    }
-    st.previewPath?.let { p ->
-        feedFiles.firstOrNull { it.path == p }?.let { f ->
-            PreviewDialog(vm, f, st.thumbGeneration)
-        }
-    }
+    FeedScreenOverlays(
+        vm = vm,
+        state = st,
+        prefs = prefs,
+        feedFiles = feedFiles,
+        overlay = overlay,
+        onSend = { category -> sendCurrent(category.path, category.name) },
+        onOpenQuickCategoryPicker = openQuickCategoryPicker,
+        onOpenWithSystem = { path, ext -> openWithSystem(context, vm, path, ext) },
+    )
 }
 
 private fun openWithSystem(context: Context, vm: SortViewModel, path: String, ext: String) {
