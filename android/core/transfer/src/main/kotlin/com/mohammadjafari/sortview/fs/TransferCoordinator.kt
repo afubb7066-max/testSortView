@@ -124,9 +124,12 @@ class TransferCoordinator(
 
     override fun acknowledge(src: String, dst: String) {
         val pair = src to dst
-        if (!completedBacklog.remove(pair)) {
-            acknowledged.add(pair)
+        val iterator = completedBacklog.iterator()
+        while (iterator.hasNext()) {
+            val event = iterator.next()
+            if (event.src == src && event.newPath == dst && completedBacklog.remove(event)) return
         }
+        acknowledged.add(pair)
     }
 
     override fun drainCompleted(): List<TransferEvent.Finished> {
