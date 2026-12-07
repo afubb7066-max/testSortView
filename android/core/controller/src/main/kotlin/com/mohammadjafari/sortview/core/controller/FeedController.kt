@@ -312,19 +312,21 @@ class FeedController(
      * on the visible file, which after the auto-advance is never the sent
      * one, so it could never find its undo round).
      *
-     * Returns the restored path — or null when nothing was sent — so the
-     * FeedScreen can scroll the pager back to the file once the rescan
-     * re-adds it to the feed list.
+     * Returns the restored action paths — or null when nothing was sent —
+     * so FeedScreen can unhide the whole group and resume at its first path
+     * once the rescan re-adds the files to the feed list.
      */
-    fun undoFeedLast(): String? {
-        val path = feedUndoStack.pop()
-        if (path == null) {
+    fun undoFeedLast(): List<String>? {
+        val paths = feedUndoStack.pop()
+        if (paths.isNullOrEmpty()) {
             state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
             return null
         }
         state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
-        undoFeedSend(path)
-        return path
+        // All paths in one stack action were enqueued as one undo batch;
+        // any member identifies that whole batch in UndoController.
+        undoFeedSend(paths.first())
+        return paths
     }
 
     /**

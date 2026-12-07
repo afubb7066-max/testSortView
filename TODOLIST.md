@@ -281,12 +281,12 @@
   - **گیت باز:** آزمون واقعی `TransferService.onTimeout` روی Android 15 هنوز به کاربر تعلق دارد؛ تا بسته‌شدن گیت S12b، checkbox خود S13 عمداً `[ ]` می‌ماند و آزمون دستگاهی انجام‌شده ادعا نمی‌شود.
   - **معیارهای پیاده‌سازی‌شده:** در startup وضعیت‌های نیمه‌تمام reconcile می‌شوند؛ partial کپی فقط با مالکیت marker تأییدشده پاک می‌شود و مبدأ حفظ می‌شود؛ حالت‌های `VERIFIED`/`SOURCE_REMOVED` امن نهایی می‌شوند. پیش از Undo، fingerprint مقصد بررسی می‌شود، مقصد حذف‌شده پیام روشن می‌دهد، برخورد نام نام یکتا می‌گیرد و volume نامتاح بدون دست‌کاری فایل حفظ می‌شود؛ Undo فقط پوشه‌های خالی ثبت‌شده در `createdDirs` را پاک می‌کند. تست‌های crash/state، تغییر مقصد و برخورد نام در شمار تست‌های بالا پوشش داده شده‌اند.
 
-- [ ] **S14 — منطق خالص انتخاب بازه‌ای + `FeedUndoStack` گروهی**
+- [x] **S14 — منطق خالص انتخاب بازه‌ای + `FeedUndoStack` گروهی**
   - **پیش‌نیاز:** `S11`.
   - **فایل‌ها:** `ui/feed/FeedRangeSelector.kt`، `FeedRangeSelectorTest.kt`، `data/FeedUndoStack.kt`، `FeedUndoStackTest.kt`.
-  - **کار:**
-    - `FeedRangeSelector`: سه حالت («از اول تا اینجا» `0..current`، «از اینجا تا آخر» `current..last`، «لنگر A→B» `min..max`) با **Snapshot مسیرها** هنگام شروع لنگر (اگر کاربر وسط انتخاب مرتب‌سازی یا فیلتر را عوض کرد، انتخاب بازه لغو و با بنر اطلاع داده شود).
-    - ارتقای `FeedUndoStack` به `ArrayDeque<List<String>>` (تکی = لیست ۱ عضوی؛ بازه = یک ورودی واحد).
+  - **انجام شد:** `FeedRangeSelector` سه بازهٔ inclusive از اول تا صفحهٔ فعلی، از فعلی تا آخر، و anchor A→B را با ترتیب اصلی فید تولید می‌کند. هنگام شروع anchor کل فهرست مسیرها snapshot می‌شود؛ تغییر ترتیب/عضویت فهرست نتیجهٔ صریح `Cancelled(FEED_CHANGED)` می‌دهد تا UI آن را لغو و بنر تغییر فهرست را در اتصال S16 نمایش دهد. `FeedUndoStack` اکنون `ArrayDeque<List<String>>` است؛ ارسال تکی یک لیست یک‌عضوی و batch یک عمل Undo واحد است. `FeedController`/ViewModel/FeedScreen نیز برای pop، بازگردانی و unhide کردن همهٔ مسیرهای همان عمل تطبیق یافتند.
+  - **تست‌ها:** پنج تست `FeedRangeSelectorTest` برای سه حالت، snapshot، تغییر sort/filter و اندیس نامعتبر؛ پنج تست `FeedUndoStackTest` برای LIFO گروهی، dedupe، حذف عمل گروهی، ارسال مجدد و clear.
+  - **اعتبارسنجی:** guard حجم، مرز ماژول، backup rules و `git diff --check` محلی پاس شدند؛ CI مربوط به PR #53، run [47878585467](https://github.com/afubb7066-max/testSortView/actions/runs/47878585467)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را سبز گذراند. Java و Gradle محلی در محیط نبودند؛ بنر و sheet تعاملی در S16 باقی می‌مانند.
 
 - [ ] **S15 — بررسی فضا (وابسته به روش انتقال) + ارسال گروهی با گزارش نتیجه هر فایل**
   - **پیش‌نیاز:** `S13`، `S14`.

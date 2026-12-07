@@ -296,8 +296,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 onOpenSend = { quickCategoryDestination = ""; showSendSheet = true },
                 onUndoLast = {
                     val restored = vm.undoFeedLast()
-                    if (restored != null) hidden = hidden - restored
-                    scrollBackTo = restored
+                    if (restored != null) hidden = hidden - restored.toSet()
+                    scrollBackTo = restored?.firstOrNull()
                 },
                 onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },
                 onOpenWith = { file ->
