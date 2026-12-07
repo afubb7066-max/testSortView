@@ -1,6 +1,6 @@
 # ممیزی جاری سورس، آزمون و مستندات Android
 
-> **مبنای کد:** `b26ca6c21343e23c8f84f98cc97ace531a3c96d5` (پیاده‌سازی S10 در PR #45؛ CI run `47785661949` سبز است؛ این ممیزی شمارها و اندازه‌های همان درخت را ثبت می‌کند). snapshot پیشین `892222c9ccdecad7601cb52054f3824aef736440` مبنای S09 در PR #44 بود و snapshot `5f67b3dfab3886022657060993f371d4d1898724` مبنای PR #43 برای S08؛ هر دو تاریخی‌اند.
+> **مبنای کد:** `fcf24edbb514a36babe5dedbf29d051ec2fbef8e` (مدل/store مربوط به S11 در PR #46؛ CI run `47787619986` سبز است؛ این ممیزی شمارها و اندازه‌های همان درخت را ثبت می‌کند). snapshot پیشین `b26ca6c21343e23c8f84f98cc97ace531a3c96d5` مبنای S10 در PR #45 بود؛ `892222c9ccdecad7601cb52054f3824aef736440` مبنای S09 در PR #44 و `5f67b3dfab3886022657060993f371d4d1898724` مبنای PR #43 برای S08 بودند؛ همگی تاریخی‌اند.
 >
 > **محدوده:** ماژول‌های Android، کد و تست‌های Kotlin، workflowهای ساخت، guardهای مخزن، `README.md`، `ROADMAP.md`، `TODOLIST.md`، `CHANGELOG.md`، `docs/ARCHITECTURE.md`، سیاست نسخه‌گذاری و ممیزی تاریخی. گزارش قدیمی [`INDEPENDENT-AUDIT-FA.md`](INDEPENDENT-AUDIT-FA.md) عمداً دست‌نخورده است؛ آن گزارش snapshot commit `a682931…` است و معیار وضعیت امروز نیست.
 >
@@ -9,7 +9,7 @@
 ## جمع‌بندی
 
 - ساختار فعلی هفت ماژول Gradle دارد: `:app` برای UI و اتصال‌های Android، و شش ماژول JVM برای مدل، Probe، Scan، Transfer، Controller و Store. گارد مرز ماژول‌ها نیز همین جدایی را در سورس کنترل می‌کند.
-- در هفت ماژول runtime، **۱۱۸ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۵۳ فایل Kotlin** هست: ۵۱ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۵۱** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
+- در هفت ماژول runtime، **۱۲۰ فایل Kotlin اصلی** وجود دارد؛ `android/buildSrc` یک فایل Kotlin دیگر دارد. زیر `src/test` تعداد **۵۴ فایل Kotlin** هست: ۵۲ فایل دست‌کم یک `@Test` دارند و دو فایل صرفاً helper هستند؛ مجموع annotationهای `@Test` برابر **۳۵۷** است. آزمون‌های Compose/Robolectric زیر `src/test` اجرا می‌شوند؛ پوشهٔ `androidTest` وجود ندارد، پس CI آزمون دستگاه واقعی یا emulator نیست.
 - همهٔ فایل‌های Kotlin زیر سقف ۴۰۰ خط‌اند و baseline اندازه هیچ استثنای مسیری ندارد. فایل‌های اصلی نزدیک به سقف: `FeedScreen.kt` با ۳۹۸، `TransferEngine.kt` با ۳۹۷، `ScanController.kt` با ۳۸۷ و `CategoryController.kt` با ۳۸۲ خط. استخراج `FeedToolsSheet` و ریل به فایل‌های جداگانه، `FeedScreen.kt` را زیر سقف نگه داشته است.
 - اجرای محلی سه guard در این ممیزی موفق بود: `check-file-sizes.sh`، `check-module-boundaries.sh` و `check-backup-rules.py`. `git diff --check` نیز پاک بود.
 - برای snapshot قبلی، اجرای GitHub Actions پس از merge با شناسهٔ [47676406836](https://github.com/afubb7066-max/testSortView/actions/runs/47676406836) موفق بود: guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK. Runner اخطارهای deprecation مربوط به Node.js 20 و `actions/setup-java@v4` داد؛ مهاجرت Actionها باقی است. این نتیجه **پذیرش روی گوشی و نمونهٔ ویدیوی واقعی را ثابت نمی‌کند**.
@@ -19,8 +19,9 @@
 - پیاده‌سازی S08 در PR #43، run [47704239971](https://github.com/afubb7066-max/testSortView/actions/runs/47704239971)، guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. این CI آزمون JVM است و **گوشی یا emulator را نمی‌آزماید**.
 - پیاده‌سازی و تست‌های S09 در PR #44، run [47705990781](https://github.com/afubb7066-max/testSortView/actions/runs/47705990781)، guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند؛ هشت تست جدید JVM نیز در همین suite اجرا شدند.
 - پیاده‌سازی S10 در PR #45، run [47785661949](https://github.com/afubb7066-max/testSortView/actions/runs/47785661949)، guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند؛ تست Compose و تست‌های coordinator/store جدید نیز اجرا شدند.
-- در این workspace Java و Gradle Wrapper مخزن در دسترس نبود؛ بنابراین Gradle محلی اجرا نشد. اعتبارسنجی build/JVM برای S09 و S10 از CIهای سبز بالا می‌آید.
-- پس از تکمیل S10، `TODOLIST.md` در این snapshot **۲۸ مورد انجام‌شده و ۴۵ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
+- مدل و store مربوط به S11 در PR #46، run [47787619986](https://github.com/afubb7066-max/testSortView/actions/runs/47787619986)، guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند؛ شش تست جدید `UndoJournalStoreTest` نیز در suite اجرا شدند.
+- در این workspace Java و Gradle Wrapper مخزن در دسترس نبود؛ بنابراین Gradle محلی اجرا نشد. اعتبارسنجی build/JVM برای S09–S11 از CIهای سبز بالا می‌آید.
+- پس از تکمیل S11، `TODOLIST.md` در این snapshot **۲۹ مورد انجام‌شده و ۴۴ مورد باز** دارد. گیت‌های دستگاهی/انتشار جدا از CI باز می‌مانند.
 
 ## موجودی و ساختار کد
 
@@ -46,10 +47,10 @@
 | `:core:scan` | ۳ | ۳ | ۳۶ |
 | `:core:transfer` | ۴ | ۲ | ۹ |
 | `:core:controller` | ۱۲ | ۹ | ۶۸ |
-| `:data:store` | ۱۰ | ۱۳ | ۶۸ |
-| **مجموع هفت ماژول** | **۱۱۸** | **۵۳** | **۳۵۱** |
+| `:data:store` | ۱۲ | ۱۴ | ۷۴ |
+| **مجموع هفت ماژول** | **۱۲۰** | **۵۴** | **۳۵۷** |
 
-`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۵۳ فایل تست، ۵۱ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
+`android/buildSrc` یک فایل Kotlin اصلی دیگر دارد و در جمع runtime نیست. از ۵۴ فایل تست، ۵۲ تا annotation آزمون دارند و دو فایل helper (`MountedRootValidator.kt` و `ProbeTestFixtures.kt`) هستند. این شمارش، **تعداد پوشش کد یا تعداد مسیرهای آزموده‌شده نیست**؛ پروژه فعلاً JaCoCo/Kover یا گزارش coverage ندارد.
 
 ### اندازهٔ فایل‌ها و استخراج UI
 
@@ -65,6 +66,7 @@
 - **S08 انجام شد:** `FeedSessionCoordinator` نشست را هنگام bootstrap و انتخاب پوشه باز می‌کند، `FeedPagerEffects` موقعیت settled را با debounce ۵۰۰ms ذخیره می‌کند و در `ON_STOP` قبل از flush، موقعیت جاری را ثبت می‌کند. بازیابی مسیر را به ایندکس clamped ترجیح می‌دهد؛ تست‌های JVM debounce، flush، جابه‌جایی پوشه و انتخاب ایندکس را می‌سنجند. `FeedScreen.kt` با استخراج effects به ۳۹۱ خط کاهش یافته است.
 - **S09 انجام شد:** `ReviewedStore` در `:data:store` برای هر folder key، TSV مستقل و بیرون از نشست ذخیره می‌کند؛ ردیف‌ها `{path, size, mtime}` هستند (path با Base64 امن برای tab/newline) و ترتیب آن‌ها LRU را نگه می‌دارد. `mark`/`unmark`/`clear`/`pruneMissing` و lookup دسترسی-مرتب‌شده وجود دارد؛ تغییرها ۵۰۰ms debounce و atomic replace می‌شوند، سقف ۵۰٬۰۰۰ رکورد است، و مقایسهٔ fingerprint برای صفحهٔ settled انجام می‌شود. هشت تست پایهٔ JVM، از جمله debounce واقعی، LRU پس از reopen، cap و ۲۰٬۰۰۰ lookup؛ `ReviewedStore.kt` اکنون ۳۰۶ خط و تست آن ۲۷۱ خط است.
 - **S10 انجام شد:** `FeedReviewedCoordinator` store همان پوشه را باز می‌کند و هنگام بازشدن فقط snapshot مسیرها/count را می‌گیرد؛ fingerprint فایل نشان‌دار فقط با settled شدن صفحه و روی IO بررسی می‌شود. فید نشان معتبر مرورشده را پنهان می‌کند مگر آنکه سوییچ نمایش روشن باشد؛ تغییر نشان با Snackbar Undo، ریل پنج‌عملی، شمارنده/سوییچ/پاک‌کردن تأییدشده و placeholderهای `FeedToolsSheet` به UI وصل‌اند. تست‌های JVM coordinator، store snapshot و Compose/Robolectric رگرسیون‌ها را پوشش می‌دهند؛ CI PR #45 سبز است.
+- **S11 انجام شد:** `UndoJournalModels.kt` (۱۳۲ خط) مدل دور/ورودی، strategyهای Copy/Rename و guard ماشین حالت مستقل هر فایل را تعریف می‌کند؛ اثرانگشت‌های source/destination از نوع `{size, mtime}` و `createdDirs` نیز در مدل هستند. `UndoJournalStore.kt` (۱۶۱ خط) روی `AtomicJsonStore` فایل `filesDir/undo_journal.json` را write-through به‌روزرسانی می‌کند و دورهای خارج از retention هفت‌روزه یا مازاد بر ۲۰ دور را حذف می‌کند؛ فایل خراب طبق قرارداد `AtomicJsonStore` قرنطینه می‌شود. شش تست JVM transitionها، استقلال entryها، persistence/schema، retention، duplicate/idempotency و corrupt recovery را پوشش می‌دهند؛ CI PR #46 سبز است. این فقط persistence/state machine است: اتصال به `TransferEngine` در S12 و crash recovery/validation در S13 هنوز انجام نشده‌اند.
 - **S43** (استخراج `CategoryBar`) همچنان باز است.
 - **S40** هنوز backlog استخراج مسئولیت‌های رسانه/پخش/ژست‌های باقی‌ماندهٔ Feed است؛ `FeedScreen.kt` اکنون ۳۹۸ خط است و همچنان نباید رشد کند.
 - **S41 و S42 بخشی اجرا شده‌اند، اما معیار کاملشان باز است:** صفحهٔ حافظه‌ها در `PickerStoragesPage.kt`، مرورگر و breadcrumb در `PickerBrowsePage.kt`، chrome در `PickerChrome.kt` و دیالوگ‌ها در `PickerDialogs.kt` هستند؛ `StoragePickerScreen.kt` اکنون ۳۲۷ خط است. شکاف‌های دقیق در بخش «کارهای باز» آمده‌اند.
@@ -73,7 +75,7 @@
 
 - `TransferEngine` مسیرهای موفق hardlink → rename در همان volume → کپی انحصاری `CREATE_NEW` را پیاده کرده؛ کپی با chunk، `force(true)` best-effort و **برابری طول فایل** قبل از حذف مبدأ کنترل می‌شود. این guard، hash/برابری محتوا یا تغییر هم‌زمان مبدأ با همان طول/mtime را تشخیص نمی‌دهد؛ مسیر کپی هم فایل را با نام نهایی می‌سازد. اگر پردازه وسط کپی کشته شود، `catch` فرصت پاک‌کردن مقصد ناقص را ندارد (مبدأ تا مرحلهٔ حذف زنده می‌ماند، اما فایل نیمه‌کاره می‌تواند بماند). اگر پردازه بعد از حذف مبدأ و پیش از ثبت رویداد پایان یابد، حرکت انجام شده ولی undo درون‌حافظه‌ای از دست می‌رود. پس ادعای «مبدأ در مسیر عادی پیش از تأیید اندازه حذف نمی‌شود» درست است، اما recovery پس از crash و مقابله با writer هم‌زمان آزموده/حل نشده‌اند.
 - **ریسک race در ایمنی مقصد، نه overwrite مشاهده‌شده:** `reservedDestinations` فقط داخل همان engine رقابت workerها را هماهنگ می‌کند؛ copy با `CREATE_NEW` نام را هنگام بازکردن انحصاری می‌گیرد، اما فایل مقصد را با نام نهایی می‌سازد و قفل writer بیرونی ندارد. در hardlink، بعد از `createLink` فقط طول مقصد/مبدأ مقایسه می‌شود و پیش از حذف مبدأ هویت inode دوباره بررسی نمی‌شود؛ در rename، placeholder با `createFile` claim و سپس با `REPLACE_EXISTING` جابه‌جا می‌شود. Undo نیز `uniqueDestination` را از existence check می‌سازد و بعد `File.renameTo` می‌زند. writer بیرونی که میان این مراحل فایل را تغییر/جایگزین کند ممکن است از بررسی‌های فعلی عبور کند؛ رفتار دقیق rename به filesystem وابسته است. تست‌ها collision هم‌زمان از process دیگر را اجرا نمی‌کنند.
-- `UndoController` در `:core/controller` pipeline ارسال/Undo را اجرا می‌کند؛ جفت‌های مبدأ/مقصد در `UndoCoordinator` از `:data:store` در حافظه و حداکثر ۵۰ دور نگه داشته می‌شوند. `UndoJournal` و recovery بعد از crash پیاده نشده‌اند. `TransferCoordinator.completedBacklog` نیز جفت‌های تمام‌شدهٔ بدون UI collector را به ۱۰۲۴ مورد محدود می‌کند؛ enqueue بی‌سقف دارد و برای batch بزرگ‌تر، تکمیل‌های قدیمی ممکن است دیگر قابل reconcile/undo نباشند. معیار قابل‌آزمون: journal پایدار برای مرزهای قبل/بعد از حذف مبدأ، recovery مقصدهای نهایی/نیمه‌کاره، و تست batch بزرگ‌تر از cap.
+- `UndoController` در `:core/controller` pipeline ارسال/Undo را اجرا می‌کند؛ جفت‌های مبدأ/مقصد در `UndoCoordinator` از `:data:store` در حافظه و حداکثر ۵۰ دور نگه داشته می‌شوند. S11 اکنون مدل و `UndoJournalStore` پایدار را اضافه کرده، اما هنوز هیچ write-ahead از `UndoController`/`TransferEngine` به آن متصل نیست؛ بنابراین انتقال‌های عادی همچنان journal نمی‌شوند و recovery پس از crash وجود ندارد. `TransferCoordinator.completedBacklog` نیز جفت‌های تمام‌شدهٔ بدون UI collector را به ۱۰۲۴ مورد محدود می‌کند؛ enqueue بی‌سقف دارد و برای batch بزرگ‌تر، تکمیل‌های قدیمی ممکن است دیگر قابل reconcile/undo نباشند. معیارهای باقی‌مانده: اتصال write-ahead پیش از عملیات و هر گذار انتقال، recovery مقصدهای نهایی/نیمه‌کاره، اعتبارسنجی مقصد پیش از Undo و تست batch بزرگ‌تر از cap.
 - `TransferService` از نوع `dataSync` است، ولی هیچ callback `onTimeout` ندارد. محدودیت Android 15 و توقف کنترل‌شده، حفظ/پاک‌سازی مقصد نیمه‌کاره و ادامه/بازیابی صف باید با تست مناسب پیاده شود؛ آزمون فعلی این lifecycle را اجرا نمی‌کند.
 - `AndroidPrefs` برای هر `load` و `save` قفل جداگانه دارد، نه یک قفل روی تراکنش read–merge–write. `FeedController.saveFeedPrefs` برای هر تغییر IO job جدا می‌سازد؛ `PickerSupport.rememberPickerPath` نیز read/merge/save جدا دارد. interleaving می‌تواند recent یا فیلد Feed جدید را با snapshot قدیمی overwrite کند؛ تست‌ها این merge را فقط با fake می‌سنجند. `save` خطا را بی‌صدا می‌بلعد، fsync ندارد و فایل خراب را قرنطینه نمی‌کند؛ تست «corrupt JSON» فقط failure پارسر را آزمایش می‌کند.
 - ریسک ذخیره‌سازی به `android_prefs.json` محدود نیست: `AppSettings.saveConfig` برای هر تغییر `Dispatchers.IO` job مستقل می‌سازد و `AppConfigStore.save` از temp ثابت `config.json.tmp` بدون lock استفاده می‌کند؛ job قدیمی‌تر می‌تواند دیرتر بنویسد، و fallback ابتدا فایل سالم قبلی را delete می‌کند و سپس rename دوم را امتحان می‌کند. نوشتن/rename error بلعیده می‌شود. `AppConfigStore.load` نیز JSON معتبرِ غیر-object را به `{}` تبدیل می‌کند، بی‌آنکه فایل را قرنطینه کند. اقدام: serial writer برای سازگاری config، fallback بدون حذف نسخهٔ سالم، error reporting و real-store tests برای ordering/IO/corruption؛ برای prefs، API transaction واحد و recovery با `*.corrupt`.
@@ -137,7 +139,7 @@
 
 | مورد باز | شاهد در کد مبنا | اقدام باقیمانده | ردیابی |
 |---|---|---|---|
-| Undo پس از crash | `UndoCoordinator` درون‌حافظه‌ای؛ `UndoJournal` پیدا نشد | journal write-ahead برای مرزهای قبل/بعد از حذف مبدأ، recovery، اعتبارسنجی مقصد/پاکسازی فقط `createdDirs` خالی و تست crash در هر وضعیت | `S11`–`S13` |
+| Undo پس از crash | `UndoCoordinator` درون‌حافظه‌ای؛ مدل و store ژورنال S11 موجود اما هنوز به انتقال متصل نیستند | اتصال write-ahead برای مراحل انتقال، recovery، اعتبارسنجی مقصد/پاکسازی فقط `createdDirs` خالی و تست crash در هر وضعیت | `S12`–`S13` |
 | timeout سرویس Android 15 | `TransferService` بدون callback `onTimeout`; Manifest نوع `dataSync` دارد | توقف صف پیش از مهلت، حالت نیمه‌کارهٔ امن، گزارش به UI و تست timeout در API 35 | `S12b` |
 | فضای خالی و ارسال گروهی | `TransferEngine` پیش‌بررسی فضا ندارد؛ queue unbounded و حلقهٔ enqueue در controller همگام است | ظرفیت/حاشیهٔ امن بر اساس volume، back-pressure/صف chunked، نتیجهٔ هر فایل و Undo یک batch؛ benchmark ۲۰هزار فایل | `S15`, `S47` |
 | crash وسط copy و مرز no-overwrite | کپی مقصد را با نام نهایی می‌سازد و cleanup فقط در `catch` است؛ fast rename/Undo بین check و replace قفل بین‌پردازه‌ای ندارند | temp+publish مقاوم به crash یا recovery startup، target reservation بدون replace خارجی، مقایسهٔ source قبل/بعد و failure-injection برای هر branch/race | ایمنی فایل؛ هم‌راستا با `R3` |
@@ -157,7 +159,7 @@
 ### backlog محصول و کیفیت
 
 - تازگی/اعتبارسنجی ScanCache و جلوگیری از اسکن بی‌مورد در پوشه‌های بزرگ؛ بازیابی موقعیت Pager per-folder در S08 انجام شده است.
-- فاز مرورشده (`S09`–`S10`) در سورس تکمیل شده؛ گام بعدیِ فاز ۱، مدل و ماشین وضعیت `UndoJournal` در `S11` است.
+- فاز مرورشده (`S09`–`S10`) و مدل/store ماشین وضعیت `UndoJournal` در `S11` تکمیل شده‌اند؛ گام بعدی فاز ۱، اتصال write-ahead ژورنال به انتقال‌ها در `S12` است.
 - انتخاب بازه‌ای، undo گروهی، ارسال batch و اتصال‌های Feed/Grid (`S14`، `S16`، `S17`؛ پس از پیش‌نیازها).
 - `FeedPlayerPool` دو پخش‌کننده با آزادسازی امن پیش از انتقال (`S17b`).
 - Quick Scan خودکار و lifecycle گرما/باتری (`S28`)، اتصال کامل نتایج خراب به Feed و ژورنال (`S30`).

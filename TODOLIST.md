@@ -8,7 +8,7 @@
 >
 > **وضعیت معماری:** هفت ماژول Gradle، کنترلرهای JVM، آداپتورهای اندرویدی در `:app`، گارد حجم فایل و گارد مرز ماژول‌ها در شاخهٔ جاری وجود دارند. مرجع ساختار [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است.
 >
-> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای پیاده‌سازی و تست‌های S09 در commit `892222c9ccdecad7601cb52054f3824aef736440`. این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
+> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) با مبنای کد S11 در commit `fcf24edbb514a36babe5dedbf29d051ec2fbef8e` و CI سبز PR #46 (run `47787619986`). این گزارش snapshot است؛ شمارها را هنگام تغییر کد دوباره محاسبه کنید.
 
 ## 🔺 وضعیت جاری و backlog
 
@@ -18,7 +18,7 @@
 - [ ] **Backlog — اسکن پوشهٔ بزرگ:** تازگی/اعتبارسنجی مطمئن ScanCache و جلوگیری از اسکن‌های بی‌دلیل در پوشه‌های بزرگ؛ بازیابی موقعیت Pager per-folder در S08 پیاده‌سازی شده است.
 - [ ] **Backlog — «بازکردن با»:** فهرست‌کردن برنامه‌های سازگار نصب‌شده و اجازهٔ انتخاب مقصد بازکردن.
 - [ ] **Backlog — مقصد ساخت دسته:** ممیزی مسیرهای ساخت سریع دسته و درخواست مقصد از کاربر هرجا که مسیر فعلی پیش‌فرضِ ناخواسته می‌سازد.
-- [ ] **Backlog — ایمنی/دوام عملیات فایل:** `UndoCoordinator` در حافظه است؛ journal و recovery پس از crash نداریم. `TransferService` از نوع `dataSync` است و callback `onTimeout` ندارد. پیش‌بررسی فضای آزاد هم پیاده نشده؛ queue نیز back-pressure ندارد و `completedBacklog` فقط ۱۰۲۴ نتیجهٔ بدون collector را نگه می‌دارد. حلقهٔ enqueue همگام است؛ batch بسیار بزرگ باید با benchmark/طراحی صف سنجیده شود.
+- [ ] **Backlog — ایمنی/دوام عملیات فایل:** S11 مدل/ذخیره‌ساز پایدار `UndoJournalStore` را اضافه کرده، اما هنوز به انتقال متصل نشده و بازیابی پس از crash نداریم؛ `UndoCoordinator` همچنان stack درون‌حافظه‌ای است. `TransferService` از نوع `dataSync` است و callback `onTimeout` ندارد. پیش‌بررسی فضای آزاد هم پیاده نشده؛ queue نیز back-pressure ندارد و `completedBacklog` فقط ۱۰۲۴ نتیجهٔ بدون collector را نگه می‌دارد. حلقهٔ enqueue همگام است؛ batch بسیار بزرگ باید با benchmark/طراحی صف سنجیده شود.
 - [ ] **Backlog — crash/collision حین انتقال:** copy به نام نهایی می‌نویسد و cleanup مقصد ناقص تنها در `catch` انجام می‌شود؛ process kill می‌تواند فایل نیمه‌کاره باقی بگذارد. مسیر hardlink/rename/Undo در برابر writer بیرونی قفل بین‌پردازه‌ای ندارد؛ برابری طول، برابری محتوا یا source mutation هم‌زمان را ثابت نمی‌کند. طراحی publish/recovery و failure-injection برای شاخه‌ها/raceها اضافه شود.
 - [ ] **Backlog — حریم خصوصی backup:** `crash_log.txt` و `integrity_ignore.json` حاوی مسیرهای محلی‌اند و در قواعد cloud/device backup یا `EXPECTED_EXCLUDES` نیامده‌اند. تصمیم بگیرید کدام داده محلی بماند؛ در صورت حذف، XMLها و guard را هماهنگ کنید. `config.json` و `android_prefs.json` هم مسیر پوشه دارند و فعلاً در backup می‌مانند.
 - [ ] **Backlog — دوام prefs/config:** `AndroidPrefs` read/merge/write جدا از هم است و Feed/Picker jobهای هم‌زمان می‌سازند؛ `AppConfigStore` نیز temp ثابت و writeهای هم‌زمان دارد و fallback rename ابتدا نسخهٔ سالم را حذف می‌کند. خطاها بلعیده می‌شوند، recovery/corruption policy ناسازگار است و آزمون real-store برای interleaving، failed replacement و IO نداریم.
@@ -46,18 +46,18 @@
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
 - **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۹۶ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `892222c`):** ۱۱۵ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۲ فایل Kotlin زیر `src/test` (۵۰ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۴۵ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
+- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `fcf24ed`):** ۱۲۰ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۴ فایل Kotlin زیر `src/test` (۵۲ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۵۷ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. هشت آزمون Compose/Robolectric در `src/test` هستند و پوشهٔ `androidTest` نداریم؛ آزمون‌های Robolectric روی JVM‌اند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
 ---
 
 ## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S10`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S10`، `S11`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
 - **S48:** تست‌های JVM و CI ادغام‌شده سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. گیت `[DEVICE]` برای انتشار باز است.
 - **نسخه/انتشار:** کاندید فعلی `1.6.5` / `versionCode 24` است؛ S00 با اجرای موفق `Release APK` در run `47568983390` و Build APK در run `47569025154` تکمیل شد. `unsigned_artifact=true` یک APK آزمایشی بدون امضا ساخت و فقط به‌عنوان artifact آپلود کرد؛ هیچ tag یا Release ایجاد نشد. S31a همچنان منتظر پذیرش دستگاهی و تصمیم انتشار است.
 - **پشتیبان‌گیری:** پس از کشف و حذف domain نامعتبر `cache`، گارد `scripts/check-backup-rules.py` اضافه شد؛ `cacheDir` طبق پیش‌فرض Android بیرون از backup است و `filesDir/cache/` صریحاً حذف می‌شود. Debug run `47579624143` و unsigned Release/R8 run `47579624123` برای نسخهٔ اصلاح‌شده سبز شدند؛ هیچ Release عمومی نساختیم. پذیرش دستگاهی جداگانه باز است.
 - **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
-- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S11`–`S18`؛ `S04` تا `S10` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
+- **موارد باز در نقشهٔ محصول:** گیت `[DEVICE]` و انتشار S48؛ فاز ۱ (`S12`–`S18`؛ `S04` تا `S11` انجام شده‌اند)؛ بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
 
 ---
 
@@ -249,13 +249,12 @@
   - **تست رگرسیون:** Compose/Robolectric دسترس‌پذیری و هدف ۴۸dp هر پنج دکمه، تغییر سوییچ و تأیید پاک‌کردن را می‌سنجد؛ تست‌های JVM coordinator جداسازی پوشه‌ها، toggle/Undo، پاک‌کردن و اعتبارسنجی lazy fingerprint را پوشش می‌دهند؛ `ReviewedStoreTest` snapshot مسیرها را بدون تغییر LRU می‌سنجد.
   - **اعتبارسنجی:** guardهای حجم/مرز/backup و `git diff --check` محلی سبز شدند؛ CI مربوط به PR #45، run [47785661949](https://github.com/afubb7066-max/testSortView/actions/runs/47785661949)، با `assembleDebug` و `testDebugUnitTest` موفق شد. Gradle محلی اجرا نشد چون Java/Gradle Wrapper در محیط نبود.
 
-- [ ] **S11 — ژورنال Undo مقاوم در برابر Crash (گام ۱): مدل و ماشین وضعیت**
+- [x] **S11 — ژورنال Undo مقاوم در برابر Crash (گام ۱): مدل و ماشین وضعیت**
   - **پیش‌نیاز:** `S02` *(پیش از انتقال گروهی ساخته می‌شود تا انتقال گروهی از روز اول رویش سوار شود)*.
   - **فایل‌ها:** `data/undo/UndoJournalModels.kt`، `data/undo/UndoJournalStore.kt`، `UndoJournalStoreTest.kt`.
-  - **کار:** تعریف `JournalRound(roundId, createdAt, createdDirs, entries)` و وضعیت مستقل هر فایل:
-    - مسیر Copy: `PREPARED → COPYING → VERIFIED → SOURCE_REMOVED → COMMITTED` (یا `FAILED`)
-    - مسیر Rename هم‌حافظه: `PREPARED → RENAMED → COMMITTED` (یا `FAILED`)
-    - ذخیره روی `AtomicJsonStore` در `filesDir/undo_journal.json` (آخرین ۲۰ دور / ۷ روز) با تست JVM.
+  - **انجام شد:** `JournalRound(roundId, createdAt, createdDirs, entries)` و state مستقل هر فایل؛ مسیر Copy (`PREPARED → COPYING → VERIFIED → SOURCE_REMOVED → COMMITTED`, یا `FAILED`) و مسیر Rename هم‌حافظه (`PREPARED → RENAMED → COMMITTED`, یا `FAILED`) با transition guardهای strategy-specific. اثرانگشت‌های `{size, mtime}` مبدأ/مقصد برای S13 ذخیره می‌شوند. هر تغییر با write-through روی `AtomicJsonStore` در `filesDir/undo_journal.json` ثبت می‌شود؛ سقف ۲۰ دور و retention هفت‌روزه است و فایل خراب طبق قرارداد store قرنطینه می‌شود. این گام مدل/store است و هنوز به انتقال یا recovery متصل نیست.
+  - **تست رگرسیون:** شش تست JVM برای transitionهای مجاز/نامجاز و جدایی پیشرفت هر entry، persistence/reopen و `schemaVersion`, duplicate/idempotency، سقف و انقضای retention و قرنطینه/بازنویسی فایل خراب.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup و `git diff --check` محلی سبز شدند؛ CI مربوط به PR #46، run [47787619986](https://github.com/afubb7066-max/testSortView/actions/runs/47787619986)، guardها، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. Gradle محلی اجرا نشد چون Java و `gradlew` در workspace نبودند.
 
 - [ ] **S12 — ژورنال Undo (گام ۲): ثبت Write-Ahead و اتصال به `TransferEngine`**
   - **پیش‌نیاز:** `S11`.
