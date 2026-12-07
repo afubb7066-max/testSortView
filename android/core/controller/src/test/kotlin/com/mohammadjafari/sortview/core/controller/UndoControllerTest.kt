@@ -4,6 +4,7 @@ import com.mohammadjafari.sortview.core.model.MsgKey
 
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferEvent
+import com.mohammadjafari.sortview.fs.TransferFailureKind
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
@@ -66,6 +67,9 @@ class UndoControllerTest {
         override fun isIdle(): Boolean = true
         fun finish(src: String, newPath: String) {
             assertTrue(bus.tryEmit(TransferEvent.Finished(src, newPath)))
+        }
+        fun fail(src: String, message: String, kind: TransferFailureKind) {
+            assertTrue(bus.tryEmit(TransferEvent.Error(src, message, kind)))
         }
     }
 
@@ -163,6 +167,27 @@ class UndoControllerTest {
         assertEquals(3, tickets.size)
         assertEquals(1, tickets.map { it.roundId }.toSet().size)
         assertEquals(3, tickets.map { it.entryId }.toSet().size)
+    }
+
+    @Test
+    fun journalWriteFailureUsesASeparateClearStatusMessage() {
+        val src = tmp.newFolder("journal-error-src")
+        val dst = tmp.newFolder("journal-error-dst")
+        val file = File(src, "keep.bin").apply { writeText("kept") }
+        val state = MutableStateFlow(SortUiState(candidateFolder = src.path))
+        val engine = FakeEngine()
+        val undo = controller(state, engine, FakeScan())
+        assertTrue(undo.doEnqueue(listOf(file.path), dst.path))
+
+        engine.fail(
+            file.path,
+            "Undo journal could not be saved; transfer stopped before changing the source file",
+            TransferFailureKind.JOURNAL_WRITE,
+        )
+
+        assertTrue(file.isFile)
+        assertFalse(File(dst, file.name).exists())
+        assertEquals(MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED, state.value.status?.parts?.first()?.msgKey)
     }
 
     @Test

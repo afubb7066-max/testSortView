@@ -7,6 +7,7 @@ import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -15,6 +16,71 @@ class UndoJournalCoordinatorTest {
 
     @get:Rule
     val tmp = TemporaryFolder()
+
+    @Test
+    fun `two thousand file round batches prepared records and stays within time and byte budgets`() {
+        val filesDir = tmp.newFolder("performance-files")
+        val store = UndoJournalStore(filesDir, nowMillis = { 1_000L })
+        val coordinator = UndoJournalCoordinator(store)
+        val roundId = "performance-round"
+        val count = 2_000
+        val destinationDirectory = "/destination"
+        val prepared = (0 until count).map { index ->
+            val ticket = TransferJournalTicket(roundId, "entry-$index")
+            val sourcePath = "/source/file-$index.bin"
+            update(ticket, TransferJournalMilestone.PREPARED, sourcePath, destinationDirectory)
+        }
+
+        val started = System.nanoTime()
+        coordinator.recordBatch(prepared)
+        val preparedStats = store.ioStats()
+        assertEquals("all PREPARED entries share one synced append", 1L, preparedStats.appendWrites)
+
+        val fingerprint = TransferFileFingerprint(size = 128L, mtime = 1_000L)
+        (0 until count).forEach { index ->
+            val ticket = prepared[index].ticket
+            val sourcePath = prepared[index].sourcePath
+            val destinationPath = File(destinationDirectory, File(sourcePath).name).absolutePath
+            coordinator.record(
+                update(
+                    ticket,
+                    TransferJournalMilestone.RENAME_PREPARED,
+                    sourcePath,
+                    destinationDirectory,
+                    destinationPath,
+                    sourceFingerprint = fingerprint,
+                ),
+            )
+            // RENAMED is in-memory; COMMITTED is the second per-file durable append.
+            coordinator.record(
+                update(
+                    ticket,
+                    TransferJournalMilestone.RENAMED,
+                    sourcePath,
+                    destinationDirectory,
+                    destinationPath,
+                    destinationFingerprint = fingerprint,
+                ),
+            )
+            coordinator.record(
+                update(
+                    ticket,
+                    TransferJournalMilestone.COMMITTED,
+                    sourcePath,
+                    destinationDirectory,
+                    destinationPath,
+                ),
+            )
+        }
+        val elapsedMillis = (System.nanoTime() - started) / 1_000_000L
+        val stats = store.ioStats()
+
+        assertTrue("2,000-file journal round took ${elapsedMillis}ms (limit: 5,000ms)", elapsedMillis < 5_000L)
+        assertTrue("journal wrote ${stats.totalBytes} bytes (limit: 20,000,000)", stats.totalBytes < 20_000_000L)
+        assertEquals("one PREPARED append plus two durable checkpoints per file", 1L + 2L * count, stats.appendWrites)
+        assertEquals(count, store.findRound(roundId)!!.entries.size)
+        assertTrue(store.findRound(roundId)!!.entries.all { it.state == JournalEntryState.COMMITTED })
+    }
 
     @Test
     fun checkpointsPersistPreparedCopyRenameAndCommitPaths() {
@@ -30,6 +96,7 @@ class UndoJournalCoordinatorTest {
         coordinator.record(
             update(ticket, TransferJournalMilestone.PREPARED, sourcePath, destinationDir),
         )
+        assertEquals(1L, store.ioStats().appendWrites)
         val prepared = store.findRound("round")!!.entries.single()
         assertEquals(JournalEntryState.PREPARED, prepared.state)
         assertEquals(JournalTransferMode.UNDECIDED, prepared.transferMode)
@@ -44,6 +111,7 @@ class UndoJournalCoordinatorTest {
                 sourceFingerprint = sourceFingerprint,
             ),
         )
+        assertEquals("destination reservation stays in memory", 1L, store.ioStats().appendWrites)
         coordinator.record(
             update(
                 ticket,
@@ -58,12 +126,14 @@ class UndoJournalCoordinatorTest {
         assertEquals(JournalEntryState.PREPARED, renamePrepared.state)
         assertEquals(JournalTransferMode.RENAME, renamePrepared.transferMode)
         assertEquals(sourceFingerprint.toJournalFingerprint(), renamePrepared.sourceFingerprint)
+        assertEquals("RENAME_PREPARED is the durable pre-move checkpoint", 2L, store.ioStats().appendWrites)
 
         // If both no-copy attempts fail, the same write-ahead entry safely switches to COPY.
         coordinator.record(
             update(ticket, TransferJournalMilestone.COPYING, sourcePath, destinationDir, destination),
         )
         assertEquals(JournalTransferMode.COPY, store.findRound("round")!!.entries.single().transferMode)
+        assertEquals("COPYING is an in-memory milestone", 2L, store.ioStats().appendWrites)
         coordinator.record(
             update(
                 ticket,
@@ -74,12 +144,15 @@ class UndoJournalCoordinatorTest {
                 destinationFingerprint = destinationFingerprint,
             ),
         )
+        assertEquals("VERIFIED is durably synced before source removal", 3L, store.ioStats().appendWrites)
         coordinator.record(
             update(ticket, TransferJournalMilestone.SOURCE_REMOVED, sourcePath, destinationDir, destination),
         )
+        assertEquals("SOURCE_REMOVED stays in memory", 3L, store.ioStats().appendWrites)
         coordinator.record(
             update(ticket, TransferJournalMilestone.COMMITTED, sourcePath, destinationDir, destination),
         )
+        assertEquals("COMMITTED is the final durable append", 4L, store.ioStats().appendWrites)
         val copy = store.findRound("round")!!.entries.single()
         assertEquals(JournalEntryState.COMMITTED, copy.state)
         assertEquals(JournalTransferMode.COPY, copy.transferMode)
@@ -134,6 +207,7 @@ class UndoJournalCoordinatorTest {
         coordinator.record(
             update(failedTicket, TransferJournalMilestone.PREPARED, sourcePath, destinationDir),
         )
+        val writesBeforeFailedMilestone = store.ioStats().appendWrites
         coordinator.record(
             update(
                 failedTicket,
@@ -143,9 +217,67 @@ class UndoJournalCoordinatorTest {
                 failureReason = "source missing",
             ),
         )
+        assertEquals("FAILED is non-destructive and stays in memory", writesBeforeFailedMilestone, store.ioStats().appendWrites)
         val failed = store.findRound("round")!!.entries.first { it.entryId == "failed" }
         assertEquals(JournalEntryState.FAILED, failed.state)
         assertEquals("source missing", failed.failureReason)
+    }
+
+    @Test
+    fun cancellationDuringCopyRetainsTheDurablePreMoveCheckpointForRecovery() {
+        val filesDir = tmp.newFolder("cancel-recovery-files")
+        val store = UndoJournalStore(filesDir, nowMillis = { 1_000L })
+        val coordinator = UndoJournalCoordinator(store)
+        val ticket = TransferJournalTicket("cancel-recovery-round", "cancel-recovery-entry")
+        val sourcePath = "/source/photo.jpg"
+        val destinationDir = "/destination"
+        val destinationPath = "/destination/photo (1).jpg"
+        val fingerprint = TransferFileFingerprint(size = 64L, mtime = 200L)
+
+        coordinator.record(update(ticket, TransferJournalMilestone.PREPARED, sourcePath, destinationDir))
+        coordinator.record(
+            update(
+                ticket,
+                TransferJournalMilestone.DESTINATION_RESERVED,
+                sourcePath,
+                destinationDir,
+                destinationPath,
+                sourceFingerprint = fingerprint,
+            ),
+        )
+        coordinator.record(
+            update(
+                ticket,
+                TransferJournalMilestone.RENAME_PREPARED,
+                sourcePath,
+                destinationDir,
+                destinationPath,
+                sourceFingerprint = fingerprint,
+            ),
+        )
+        coordinator.record(
+            update(ticket, TransferJournalMilestone.COPYING, sourcePath, destinationDir, destinationPath),
+        )
+        coordinator.record(
+            update(
+                ticket,
+                TransferJournalMilestone.FAILED,
+                sourcePath,
+                destinationDir,
+                destinationPath,
+                failureReason = "Cancelled",
+            ),
+        )
+
+        val inMemory = store.findEntry(ticket.roundId, ticket.entryId)!!
+        assertEquals(JournalEntryState.FAILED, inMemory.state)
+        assertEquals(JournalTransferMode.COPY, inMemory.transferMode)
+        val recovered = UndoJournalStore(filesDir, nowMillis = { 1_000L })
+            .findEntry(ticket.roundId, ticket.entryId)!!
+        assertEquals(JournalEntryState.PREPARED, recovered.state)
+        assertEquals(JournalTransferMode.RENAME, recovered.transferMode)
+        assertEquals(destinationPath, recovered.destinationPath)
+        assertEquals(fingerprint.toJournalFingerprint(), recovered.sourceFingerprint)
     }
 
     private fun update(

@@ -2,6 +2,7 @@ package com.mohammadjafari.sortview.data.undo
 
 import com.mohammadjafari.sortview.data.store.AtomicJsonStore
 import java.io.File
+import java.io.FileOutputStream
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
@@ -24,7 +25,7 @@ class UndoJournalStoreTest {
     fun copyAndRenameEntriesPersistIndependentStateAndFingerprints() {
         val filesDir = tmp.newFolder("files")
         val now = 10_000L
-        val store = UndoJournalStore(filesDir, nowMillis = { now })
+        val store = UndoJournalStore(filesDir, nowMillis = { now }, compactionRecordLimit = 3)
         store.beginRound(roundId = "round-1", createdDirs = listOf("/category/new"))
         store.recordPrepared("round-1", entry("copy", JournalTransferMode.COPY))
         store.recordPrepared("round-1", entry("rename", JournalTransferMode.RENAME))
@@ -149,6 +150,33 @@ class UndoJournalStoreTest {
         assertEquals(listOf("third"), store.snapshot().map { it.roundId })
         now = 1_103L
         assertTrue(store.snapshot().isEmpty())
+    }
+
+    @Test
+    fun `jsonl replay follows compacted snapshot and truncates an incomplete tail`() {
+        val filesDir = tmp.newFolder("replay-files")
+        val store = UndoJournalStore(filesDir, nowMillis = { 1_000L }, compactionRecordLimit = 3)
+        store.beginRound("replay-round") // record 1
+        val entry = entry("replay-entry", JournalTransferMode.UNDECIDED)
+        store.recordPrepared("replay-round", entry) // record 2
+        store.transitionEntry("replay-round", "replay-entry", JournalEntryState.FAILED, failureReason = "test")
+
+        val snapshotFile = File(filesDir, UndoJournalStore.JOURNAL_FILE_NAME)
+        val snapshotBeforeReplay = snapshotFile.readText()
+        val logFile = File(filesDir, UndoJournalStore.LOG_FILE_NAME)
+        assertTrue(snapshotFile.isFile)
+        assertTrue(logFile.isFile)
+        assertTrue("third record should compact the snapshot", logFile.readText().isEmpty())
+
+        store.recordCreatedDir("replay-round", "/category/new")
+        FileOutputStream(logFile, true).bufferedWriter().use { it.append("{partial") }
+        val reopened = UndoJournalStore(filesDir, nowMillis = { 1_000L }, compactionRecordLimit = 3)
+        val recovered = reopened.findRound("replay-round")!!
+
+        assertEquals(listOf("/category/new"), recovered.createdDirs)
+        assertEquals(JournalEntryState.FAILED, recovered.entries.single().state)
+        assertEquals(snapshotBeforeReplay, snapshotFile.readText())
+        assertFalse(logFile.readText().endsWith("{partial"))
     }
 
     @Test

@@ -327,7 +327,9 @@ class TransferEngineTest {
         assertTrue(src.isFile)
         assertEquals("keep", src.readText())
         assertFalse(File(dstDir, src.name).exists())
-        assertEquals(1, events.filterIsInstance<TransferEvent.Error>().size)
+        val error = events.filterIsInstance<TransferEvent.Error>().single()
+        assertEquals(TransferFailureKind.JOURNAL_WRITE, error.kind)
+        assertTrue(error.message.contains("Undo journal could not be saved"))
         assertTrue(events.none { it is TransferEvent.Finished })
     }
 }

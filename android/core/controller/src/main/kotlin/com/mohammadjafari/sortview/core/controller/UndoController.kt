@@ -2,6 +2,7 @@ package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
 import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
@@ -166,22 +167,21 @@ class UndoController(
         val journalRoundId = undoJournalCoordinator?.let { coordinator ->
             activeJournalRoundId ?: coordinator.newRoundId().also { activeJournalRoundId = it }
         }
-        var queued = 0
         var skipped = 0
         val dstF = File(dst)
-        for (src in srcList) {
+        val requests = srcList.mapNotNull { src ->
             val srcF = File(src)
             if (Paths.samePath(srcF.parentFile, dstF)) {
                 skipped++
-                continue
-            }
-            val journalTicket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
-            if (transfer.enqueue(src, dst, journalTicket)) {
-                queued++
+                null
             } else {
-                skipped++
+                val journalTicket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
+                TransferEnqueueRequest(src, dst, journalTicket)
             }
         }
+        val results = transfer.enqueueBatch(requests)
+        val queued = results.count { it }
+        skipped += results.count { !it }
         if (queued > 0) {
             undo.expect(queued)
             var msg = statusOf(MsgKey.MSG_QUEUED_N, "n" to queued)
@@ -313,10 +313,13 @@ class UndoController(
                 failed = it.failed + 1,
                 movingPaths = it.movingPaths - src,
                 errorPaths = it.errorPaths + src,
-                status = if (kind == TransferFailureKind.INVALID_DESTINATION) {
-                    statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
-                } else {
-                    statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
+                status = when (kind) {
+                    TransferFailureKind.INVALID_DESTINATION ->
+                        statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
+                    TransferFailureKind.JOURNAL_WRITE ->
+                        statusOf(MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED)
+                    TransferFailureKind.GENERAL ->
+                        statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
                 },
             )
         }

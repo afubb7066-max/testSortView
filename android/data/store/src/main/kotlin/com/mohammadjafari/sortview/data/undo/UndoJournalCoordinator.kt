@@ -8,20 +8,30 @@ import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import java.io.File
 import java.util.UUID
 
-/** Bridges lossless worker checkpoints to the durable per-file journal. */
+/** Bridges transfer checkpoints to the append-only durable per-file journal. */
 class UndoJournalCoordinator(
     private val store: UndoJournalStore,
 ) : TransferJournalPort {
 
-    /** Allocate round/ticket identities without disk IO; the worker persists PREPARED on IO. */
+    /** Allocate round/ticket identities without disk IO. */
     fun newRoundId(): String = UUID.randomUUID().toString()
 
     fun newTicket(roundId: String): TransferJournalTicket =
         TransferJournalTicket(roundId, UUID.randomUUID().toString())
 
+    /** PREPARED records for one queue batch share a single durable append. */
+    override fun recordBatch(updates: List<TransferJournalUpdate>) {
+        require(updates.all { it.milestone == TransferJournalMilestone.PREPARED }) {
+            "recordBatch accepts PREPARED entries only"
+        }
+        updates.groupBy { it.ticket.roundId }.forEach { (roundId, batch) ->
+            store.recordPreparedBatch(roundId, batch.map(::preparedEntry))
+        }
+    }
+
     override fun record(update: TransferJournalUpdate) {
         when (update.milestone) {
-            TransferJournalMilestone.PREPARED -> recordPrepared(update)
+            TransferJournalMilestone.PREPARED -> recordBatch(listOf(update))
             TransferJournalMilestone.DESTINATION_RESERVED -> recordDestination(update)
             TransferJournalMilestone.RENAME_PREPARED -> recordRenamePrepared(update)
             TransferJournalMilestone.COPYING -> recordCopyStarted(update)
@@ -31,7 +41,7 @@ class UndoJournalCoordinator(
                 JournalEntryState.VERIFIED,
                 destinationFingerprint = update.destinationFingerprint.toJournalFingerprint(),
             )
-            TransferJournalMilestone.SOURCE_REMOVED -> store.transitionEntry(
+            TransferJournalMilestone.SOURCE_REMOVED -> store.transitionEntryInMemory(
                 update.ticket.roundId,
                 update.ticket.entryId,
                 JournalEntryState.SOURCE_REMOVED,
@@ -46,22 +56,21 @@ class UndoJournalCoordinator(
         }
     }
 
-    private fun recordPrepared(update: TransferJournalUpdate) {
-        val destinationDir = requireNotNull(update.destinationDirectory) { "PREPARED requires destinationDirectory" }
+    private fun preparedEntry(update: TransferJournalUpdate): JournalEntry {
+        val destinationDir = requireNotNull(update.destinationDirectory) {
+            "PREPARED requires destinationDirectory"
+        }
         val source = File(update.sourcePath)
-        store.recordPrepared(
-            update.ticket.roundId,
-            JournalEntry(
-                entryId = update.ticket.entryId,
-                sourcePath = update.sourcePath,
-                destinationPath = File(destinationDir, source.name).absolutePath,
-                transferMode = JournalTransferMode.UNDECIDED,
-            ),
+        return JournalEntry(
+            entryId = update.ticket.entryId,
+            sourcePath = update.sourcePath,
+            destinationPath = File(destinationDir, source.name).absolutePath,
+            transferMode = JournalTransferMode.UNDECIDED,
         )
     }
 
     private fun recordDestination(update: TransferJournalUpdate) {
-        store.updatePreparedEntry(
+        store.updatePreparedEntryInMemory(
             roundId = update.ticket.roundId,
             entryId = update.ticket.entryId,
             destinationPath = requireNotNull(update.destinationPath) { "destination reservation requires a path" },
@@ -69,6 +78,7 @@ class UndoJournalCoordinator(
         )
     }
 
+    /** Durable immediately before hardlink/rename can remove the source. */
     private fun recordRenamePrepared(update: TransferJournalUpdate) {
         val sourceFingerprint = requireNotNull(update.sourceFingerprint) {
             "RENAME_PREPARED requires a source fingerprint"
@@ -83,12 +93,12 @@ class UndoJournalCoordinator(
     }
 
     private fun recordCopyStarted(update: TransferJournalUpdate) {
-        store.updatePreparedEntry(
+        store.updatePreparedEntryInMemory(
             update.ticket.roundId,
             update.ticket.entryId,
             transferMode = JournalTransferMode.COPY,
         )
-        store.transitionEntry(
+        store.transitionEntryInMemory(
             update.ticket.roundId,
             update.ticket.entryId,
             JournalEntryState.COPYING,
@@ -96,14 +106,14 @@ class UndoJournalCoordinator(
     }
 
     private fun recordRenamed(update: TransferJournalUpdate) {
-        store.updatePreparedEntry(
+        store.updatePreparedEntryInMemory(
             roundId = update.ticket.roundId,
             entryId = update.ticket.entryId,
             transferMode = JournalTransferMode.RENAME,
             destinationPath = requireNotNull(update.destinationPath) { "RENAMED requires destinationPath" },
             destinationFingerprint = update.destinationFingerprint.toJournalFingerprint(),
         )
-        store.transitionEntry(
+        store.transitionEntryInMemory(
             update.ticket.roundId,
             update.ticket.entryId,
             JournalEntryState.RENAMED,
@@ -111,12 +121,9 @@ class UndoJournalCoordinator(
     }
 
     private fun recordFailed(update: TransferJournalUpdate) {
-        val entry = store.findRound(update.ticket.roundId)
-            ?.entries
-            ?.firstOrNull { it.entryId == update.ticket.entryId }
-            ?: return
+        val entry = store.findEntry(update.ticket.roundId, update.ticket.entryId) ?: return
         if (entry.canTransitionTo(JournalEntryState.FAILED)) {
-            store.transitionEntry(
+            store.transitionEntryInMemory(
                 update.ticket.roundId,
                 update.ticket.entryId,
                 JournalEntryState.FAILED,
