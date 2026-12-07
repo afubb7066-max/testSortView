@@ -90,7 +90,7 @@ internal fun BoxScope.FeedCenterIndicators(
 @Composable
 internal fun BoxScope.FeedBottomOverlay(
     snackbar: SnackbarHostState,
-    player: Player,
+    player: Player?,
     playerFailed: Boolean,
     currentIsMedia: Boolean,
     currentFile: SortFile?,

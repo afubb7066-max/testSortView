@@ -127,7 +127,7 @@ internal fun FeedPagerViewport(
         ) { idx ->
             val f = feedFiles.getOrNull(idx)
             if (f != null) {
-                val active = pagerState.settledPage == idx &&
+                val active = playerState.player != null && pagerState.settledPage == idx &&
                     playerState.playingPath == f.path && !playerState.playerFailed
                 val internalPreview = f.group == MediaGroup.DOC || f.group == MediaGroup.SUB ||
                     f.group == MediaGroup.CODE || f.ext.lowercase() in TEXT_PREVIEW_EXTS
@@ -158,19 +158,20 @@ internal fun FeedPagerViewport(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FeedVideoSurface(
-    player: Player,
+    player: Player?,
     active: Boolean,
     file: SortFile,
     vm: SortViewModel,
     thumbGeneration: Int,
 ) {
-    if (active) {
+    val activePlayer = player
+    if (active && activePlayer != null) {
         AndroidView(
             factory = { ctx ->
                 LayoutInflater.from(ctx)
                     .inflate(R.layout.feed_player_view, null, false) as PlayerView
             },
-            update = { view -> view.player = player },
+            update = { view -> view.player = activePlayer },
             onRelease = { view -> view.player = null },
             modifier = Modifier.fillMaxSize(),
         )

@@ -127,18 +127,12 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
     } == true
 
-    val settledPage = pagerState.settledPage
-    val settledFile = feedFiles.getOrNull(settledPage)
-    val settledIsMedia = settledFile?.let {
-        (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
-    } == true
-
     FeedPagerEffects(vm, pagerState, feedFiles, videoVerdicts, st.reviewedStoreReady, st.scanning, st.thumbGeneration)
 
     val playerState = rememberFeedPlayerState(
-        settledPage = settledPage,
-        settledFile = settledFile,
-        settledIsMedia = settledIsMedia,
+        files = feedFiles,
+        settledPage = pagerState.settledPage,
+        playsAsMediaVideo = { playsAsMediaVideo(it) },
         soundOn = prefs.soundOn,
         loop = prefs.loop,
         autoplay = prefs.autoplay,
@@ -173,7 +167,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
             else HapticFeedbackConstants.KEYBOARD_TAP,
         )
-        playerState.releaseCurrentFile()
+        playerState.releasePath(f.path)
         hidden = hidden + f.path
         if (!vm.sendPathToCategory(f.path, categoryPath)) {
             hidden = hidden - f.path
