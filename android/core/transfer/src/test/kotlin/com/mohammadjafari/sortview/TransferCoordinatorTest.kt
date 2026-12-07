@@ -58,8 +58,8 @@ class TransferCoordinatorTest {
 
             val drained = coordinator.drainCompleted()
             assertEquals(1, drained.size)
-            assertEquals(b.absolutePath, drained[0].first)
-            assertEquals(File(dstDir, "b.jpg").absolutePath, drained[0].second)
+            assertEquals(b.absolutePath, drained[0].src)
+            assertEquals(File(dstDir, "b.jpg").absolutePath, drained[0].newPath)
             assertTrue(coordinator.drainCompleted().isEmpty())
         } finally {
             scope.cancel()

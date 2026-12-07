@@ -1,6 +1,9 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
+import com.mohammadjafari.sortview.data.UndoBatch
 import com.mohammadjafari.sortview.data.UndoCoordinator
+import com.mohammadjafari.sortview.data.UndoMove
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -142,6 +145,24 @@ class UndoCoordinatorTest {
         // The older round survives and is the only thing left on the stack.
         val older = undo.popRound()
         assertEquals("/old.jpg", older?.single()?.first)
+        assertNull(undo.popRound())
+    }
+
+    @Test
+    fun `persisted rounds restore oldest first and are deduplicated by ticket`() {
+        val undo = UndoCoordinator()
+        val older = UndoBatch(
+            listOf(UndoMove("/older", "/cat/older", TransferJournalTicket("round-1", "entry-1"))),
+        )
+        val newer = UndoBatch(
+            listOf(UndoMove("/newer", "/cat/newer", TransferJournalTicket("round-2", "entry-2"))),
+        )
+
+        undo.restorePersistedRounds(listOf(older, newer))
+        undo.restorePersistedRounds(listOf(older, newer))
+
+        assertEquals("/newer", undo.popRound()?.single()?.first)
+        assertEquals("/older", undo.popRound()?.single()?.first)
         assertNull(undo.popRound())
     }
 

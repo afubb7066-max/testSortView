@@ -55,6 +55,7 @@ data class TransferJournalUpdate(
     val destinationPath: String? = null,
     val sourceFingerprint: TransferFileFingerprint? = null,
     val destinationFingerprint: TransferFileFingerprint? = null,
+    val recoveryMarkerPath: String? = null,
     val failureReason: String? = null,
 ) {
     init {
@@ -64,6 +65,9 @@ data class TransferJournalUpdate(
         }
         require(destinationPath == null || destinationPath.isNotBlank()) {
             "destinationPath must not be blank"
+        }
+        require(recoveryMarkerPath == null || recoveryMarkerPath.isNotBlank()) {
+            "recoveryMarkerPath must not be blank"
         }
         require(failureReason == null || milestone == TransferJournalMilestone.FAILED) {
             "failureReason is only valid for FAILED updates"
