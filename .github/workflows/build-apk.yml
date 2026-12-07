@@ -33,32 +33,37 @@ jobs:
           gradle-version: "8.10.2"
 
       - name: Build debug APK
-        run: gradle -p android --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          gradle -p android --no-daemon assembleDebug --console=plain 2>&1 \
+            | tee "$RUNNER_TEMP/assemble-debug.log"
       - name: JVM unit tests
         run: |
           set -o pipefail
           gradle -p android --no-daemon testDebugUnitTest --console=plain 2>&1 \
             | tee "$RUNNER_TEMP/test-debug-unit-test.log"
-      - name: Report Kotlin test compiler diagnostics
+      - name: Report Kotlin compiler diagnostics
         if: failure()
         run: |
           python3 - <<'PY'
           import os
           from pathlib import Path
 
-          log = Path(os.environ["RUNNER_TEMP"]) / "test-debug-unit-test.log"
+          run_temp = Path(os.environ["RUNNER_TEMP"])
+          logs = [run_temp / "assemble-debug.log", run_temp / "test-debug-unit-test.log"]
           diagnostics = [
-              line.rstrip()
+              (log.name, line.rstrip())
+              for log in logs if log.exists()
               for line in log.read_text(errors="replace").splitlines()
               if line.lstrip().startswith("e:")
-          ] if log.exists() else []
-          for line in diagnostics:
+          ]
+          for log_name, line in diagnostics:
               escaped = (line.replace("%", "%25").replace("\r", "%0D")
                         .replace("\n", "%0A").replace(":", "%3A")
                         .replace(",", "%2C"))
-              print(f"::error title=Kotlin test compiler::{escaped}")
+              print(f"::error title=Kotlin compiler ({log_name})::{escaped}")
           if not diagnostics:
-              print("::warning title=Kotlin test compiler::No compiler diagnostic lines were captured.")
+              print("::warning title=Kotlin compiler::No compiler diagnostic lines were captured.")
           PY
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
