@@ -88,6 +88,13 @@ class UndoJournalStoreTest {
             removed.transitionTo(JournalEntryState.FAILED, failureReason = "source is already removed")
         }
 
+        val undecided = entry("undecided", JournalTransferMode.UNDECIDED)
+        assertEquals(
+            JournalEntryState.FAILED,
+            undecided.transitionTo(JournalEntryState.FAILED, failureReason = "source missing").state,
+        )
+        assertThrows(IllegalArgumentException::class.java) { undecided.transitionTo(JournalEntryState.COPYING) }
+
         val rename = entry("rename", JournalTransferMode.RENAME)
         val renamed = rename.transitionTo(
             JournalEntryState.RENAMED,

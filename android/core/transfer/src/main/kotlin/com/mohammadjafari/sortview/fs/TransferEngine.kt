@@ -1,5 +1,9 @@
 package com.mohammadjafari.sortview.fs
 
+import com.mohammadjafari.sortview.core.model.NoOpTransferJournalPort
+import com.mohammadjafari.sortview.core.model.TransferJournalMilestone
+import com.mohammadjafari.sortview.core.model.TransferJournalPort
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -13,52 +17,10 @@ import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
 /**
- * Safe transfer engine — behavioral port of the desktop TransferManager
- * (main.py L1476-1693):
- *
- *  - a queue of (src, dst_dir) jobs served by 2 workers (desktop uses
- *    max_workers=2, main.py L2052), deduped by source path;
- *  - cancel_all drops every queued job without ever starting it and makes
- *    running jobs stop at the next step boundary;
- *  - the destination name is reserved up front via unique_destination so
- *    concurrent workers can never collide on "name (1).ext";
- *  - nothing is ever overwritten: a size mismatch or any error removes the
- *    partial copy and keeps the source alive.
- *
- * Move strategy, fastest first. The desktop _do_move (main.py L1652) tries
- * its os.link fast path (L1610) before the full copy
- * (_copy_exclusive_then_remove, main.py L1609); the Android port mirrors
- * that fallback chain:
- *   1. hardlink (same inode): instant, needs no extra space, and link()
- *      never replaces an existing target, so the never-overwrite rule
- *      holds by construction. Unsupported on FUSE/exFAT/FAT32 shared
- *      storage — it fails fast there and the next step takes over;
- *   2. atomic rename (same volume): atomic, no data copy. rename(2) would
- *      silently replace the target, so the name is claimed first with an
- *      exclusive zero-byte placeholder and the move replaces only that;
- *      cross-volume attempts fail and fall through;
- *   3. exclusive copy: CREATE_NEW + 2 MiB chunks + fsync + size verify,
- *      and only then the source is deleted — the universal fallback.
- *
- * Event delivery (v1.0.2 rework): the old single SharedFlow carried
- * QueueUpdated ticks AND per-item outcomes through one 256-slot
- * DROP_OLDEST buffer — a 60+ file batch (~4-5 events per file) could
- * silently drop Finished/Error events, which starved the undo batch seal
- * and locked Undo forever. Now:
- *  - queue counters ride [queueState] (lossless StateFlow, above);
- *  - the per-item Started/Finished/Error events keep a SharedFlow for the
- *    live UI, but with a 4096-slot buffer (~1300 files of headroom), and
- *    the app-scoped TransferHub collector sees every Finished pair even if
- *    a UI collector ever lags: the hub backlog replays them into the undo
- *    bookkeeping when the queue drains (self-healing seal).
- *
- * The engine lives in the application-scoped [TransferHub] (guarded by the
- * com.mohammadjafari.sortview.transfer.TransferService foreground service),
- * so transfers survive the UI being closed.
- *
- * The constructor takes localized status strings plus an app-supplied
- * destination policy instead of a Context — the engine touches nothing else
- * Android-specific, so JVM tests can drive the real queue against temp folders.
+ * JVM-only, two-worker file mover with unique destination reservation and no-overwrite behavior.
+ * It tries hardlink, same-volume rename, then exclusive verified copy; the source is removed only
+ * after a successful fast path or a verified copy. [TransferJournalPort] checkpoints are synchronous
+ * worker callbacks so durable PREPARED/COPYING/VERIFIED state precedes destructive steps.
  */
 class TransferEngine(
     private val scope: CoroutineScope,
@@ -68,6 +30,7 @@ class TransferEngine(
     msgSizeMismatch: String,
     private val msgInvalidDestination: String = "Invalid or unavailable destination folder",
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    private val journalPort: TransferJournalPort = NoOpTransferJournalPort,
 ) {
 
     private val _events = kotlinx.coroutines.flow.MutableSharedFlow<TransferEvent>(
@@ -84,7 +47,12 @@ class TransferEngine(
     private val msgAlreadyInDestination: String = msgAlreadyInDestination
     private val msgSizeMismatch: String = msgSizeMismatch
 
-    private data class Spec(val src: String, val dstDir: String, val generation: Int)
+    private data class Spec(
+        val src: String,
+        val dstDir: String,
+        val generation: Int,
+        val journal: TransferJournalCheckpoint?,
+    )
 
     private val lock = Any()
     private val knownSources = HashSet<String>()
@@ -115,14 +83,21 @@ class TransferEngine(
      * Queue a move. Returns false when the source is already queued or in
      * flight (dedup — desktop enqueue L1493).
      */
-    fun enqueue(src: String, dstDir: String): Boolean {
+    fun enqueue(
+        src: String,
+        dstDir: String,
+        journalTicket: TransferJournalTicket? = null,
+    ): Boolean {
         startWorkers()
+        val journal = journalTicket?.let {
+            TransferJournalCheckpoint(journalPort, it, src, dstDir)
+        }
         synchronized(lock) {
             if (src in knownSources) return false
             knownSources.add(src)
             pendingCount++
             batchEnqueued++
-            channel.trySend(Spec(src, dstDir, cancelGeneration))
+            channel.trySend(Spec(src, dstDir, cancelGeneration, journal))
         }
         publishQueueState()
         return true
@@ -160,13 +135,19 @@ class TransferEngine(
         }
         publishQueueState()
         _events.tryEmit(TransferEvent.Started(spec.src, spec.dstDir))
-        // The per-item outcome is emitted BEFORE the queue-count update for
-        // that item lands in a collector — no undo batch may seal while its
-        // last file is unreported (desktop _on_done).
+        // Emit the outcome before an idle update can seal the undo batch.
         val result = try {
-            Result.success(doMove(spec.src, spec.dstDir, spec.generation))
+            spec.journal?.record(TransferJournalMilestone.PREPARED)
+            Result.success(doMove(spec))
         } catch (e: Exception) {
             Result.failure(e)
+        }
+        if (result.isFailure) {
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.FAILED,
+                failureReason = result.exceptionOrNull()?.message ?: "Transfer failed",
+                bestEffort = true,
+            )
         }
         when {
             result.isSuccess -> _events.tryEmit(TransferEvent.Finished(spec.src, result.getOrThrow()))
@@ -209,34 +190,50 @@ class TransferEngine(
         synchronized(lock) { reservedDestinations.remove(dst.absolutePath) }
     }
 
-    /** Port of _do_move (main.py L1652) with the desktop's fast-path chain. */
-    private fun doMove(src: String, dstDir: String, generation: Int): String {
-        if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
-        val srcF = File(src)
-        val dstDirF = File(dstDir)
+    private fun doMove(spec: Spec): String {
+        if (isCancelled(spec.generation)) throw TransferCancelled(msgCancelled)
+        val srcF = File(spec.src)
+        val dstDir = File(spec.dstDir)
         if (!srcF.exists() || !srcF.isFile) throw TransferException(msgSourceMissing)
-        destinationValidator.requireValidDestination(dstDirF, msgInvalidDestination)
-        if (Paths.samePath(srcF.parentFile, dstDirF)) throw TransferException(msgAlreadyInDestination)
-        val dst = reserveDestination(srcF, dstDirF)
+        destinationValidator.requireValidDestination(dstDir, msgInvalidDestination)
+        if (Paths.samePath(srcF.parentFile, dstDir)) throw TransferException(msgAlreadyInDestination)
+        val dst = reserveDestination(srcF, dstDir)
         try {
-            if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
-            // Fast paths first; each falls through to the next on failure
-            // and the exclusive copy stays the universal fallback.
-            if (tryHardlinkThenRemove(srcF, dst, generation)) return dst.absolutePath
-            if (tryRenameSameVolume(srcF, dst, generation)) return dst.absolutePath
-            return copyExclusiveThenRemove(srcF, dst, generation)
+            val sourceFingerprint = srcF.journalFingerprint()
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.DESTINATION_RESERVED,
+                destination = dst,
+                sourceFingerprint = sourceFingerprint,
+            )
+            if (isCancelled(spec.generation)) throw TransferCancelled(msgCancelled)
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.RENAME_PREPARED,
+                destination = dst,
+                sourceFingerprint = sourceFingerprint,
+            )
+            if (tryHardlinkThenRemove(srcF, dst, spec.generation) ||
+                tryRenameSameVolume(srcF, dst, spec.generation)) {
+                spec.journal?.record(
+                    milestone = TransferJournalMilestone.RENAMED,
+                    destination = dst,
+                    destinationFingerprint = dst.journalFingerprint(),
+                    bestEffort = true,
+                )
+            } else {
+                copyExclusiveThenRemove(srcF, dst, spec.generation, spec)
+            }
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.COMMITTED,
+                destination = dst,
+                bestEffort = true,
+            )
+            return dst.absolutePath
         } finally {
             releaseDestination(dst)
         }
     }
 
-    /**
-     * Desktop os.link fast path (main.py L1610): a same-inode hardlink is
-     * instant and needs no extra space. link() never replaces an existing
-     * target, so the never-overwrite rule holds without a race. Unsupported
-     * on FUSE/exFAT/FAT32 shared storage (EPERM / EOPNOTSUPP) — the caller
-     * falls through to the rename path.
-     */
+    /** Try the no-copy hardlink path. */
     private fun tryHardlinkThenRemove(srcF: File, dst: File, generation: Int): Boolean {
         if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
         val linked = try {
@@ -248,8 +245,7 @@ class TransferEngine(
         if (!linked) return false
         try {
             if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
-            // Same inode, so the size check is a formality — kept for parity
-            // with the desktop verify step (main.py L1634).
+            // Same inode; retain the size check as a safety guard.
             if (dst.length() != srcF.length()) throw TransferException(msgSizeMismatch)
             Paths.forceUnlink(srcF)
             return true
@@ -263,31 +259,7 @@ class TransferEngine(
         }
     }
 
-    /**
-     * Same-volume rename fast path: atomic, no data copy, no extra space.
-     *
-     * rename(2) silently REPLACES an existing target, so this path claims
-     * the name first with an exclusive zero-byte placeholder
-     * (Files.createFile — the atomic equivalent of CREATE_NEW). The move
-     * then atomically replaces OUR OWN placeholder, never anybody else's
-     * file, so the never-overwrite rule holds without any race. If the
-     * claim fails, the name was taken by someone else and the copy path
-     * reports it cleanly; if the move fails (cross-volume, no atomic
-     * rename, ...) the placeholder is released and the copy path takes
-     * over. A completed move IS the finished transfer — no cancellation
-     * check after it, because there is no partial state to clean up.
-     *
-     * v1.4.0 SD-card fast path: shared-storage filesystems (FUSE over
-     * exFAT/FAT32 on SD cards and USB-OTG) frequently reject ATOMIC_MOVE
-     * even for a rename INSIDE the same volume — the engine then used to
-     * drop into the full exclusive copy for what is really an instant
-     * rename. Since dst is OUR OWN zero-byte placeholder created above,
-     * one plain REPLACE_EXISTING move retry can only ever replace our
-     * file, never anybody else's — so that retry runs for same-volume
-     * pairs before the copy path takes over. Cross-volume pairs (internal
-     * storage ↔ SD card) keep the verified copyExclusiveThenRemove path:
-     * rename(2) can never cross a mount point.
-     */
+    /** Try same-volume atomic rename after exclusively reserving its target path. */
     private fun tryRenameSameVolume(srcF: File, dst: File, generation: Int): Boolean {
         if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
         val claimed = try {
@@ -336,17 +308,11 @@ class TransferEngine(
         }
     }
 
-    /**
-     * Port of _copy_exclusive_then_remove (main.py L1609). The exclusive
-     * create (O_EXCL on the desktop) becomes FileChannel.open(CREATE_NEW):
-     * it fails if anything took the name in the meantime, so no file is
-     * ever overwritten even in a race.
-     */
-    private fun copyExclusiveThenRemove(srcF: File, dst: File, generation: Int): String {
-        // Exclusive create: fails with FileAlreadyExistsException (an
-        // IOException) when something took the name — the race-safe
-        // equivalent of the desktop's O_EXCL os.open.
+    /** Copy exclusively, verify the destination, then remove the source. */
+    private fun copyExclusiveThenRemove(srcF: File, dst: File, generation: Int, spec: Spec): String {
+        spec.journal?.record(TransferJournalMilestone.COPYING, destination = dst)
         val ch: FileChannel = FileChannel.open(dst.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+        var sourceRemoved = false
         try {
             FileInputStream(srcF).use { input ->
                 val buf = ByteArray(Paths.TRANSFER_CHUNK_SIZE)
@@ -375,16 +341,29 @@ class TransferEngine(
             // source; on a mismatch the cleanup below removes the partial
             // destination and the source survives (desktop L1634-1638).
             if (dst.length() != srcF.length()) throw TransferException(msgSizeMismatch)
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.VERIFIED,
+                destination = dst,
+                destinationFingerprint = dst.journalFingerprint(),
+            )
             Paths.forceUnlink(srcF)
+            sourceRemoved = true
+            spec.journal?.record(
+                milestone = TransferJournalMilestone.SOURCE_REMOVED,
+                destination = dst,
+                bestEffort = true,
+            )
             return dst.absolutePath
         } catch (e: Throwable) {
             try {
                 ch.close()
             } catch (_: Exception) {
             }
-            try {
-                if (dst.exists()) Paths.forceUnlink(dst)
-            } catch (_: Exception) {
+            if (!sourceRemoved && srcF.exists()) {
+                try {
+                    if (dst.exists()) Paths.forceUnlink(dst)
+                } catch (_: Exception) {
+                }
             }
             throw e
         }

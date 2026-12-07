@@ -80,6 +80,7 @@ internal fun createSortControllerBundle(
         startTransferService = { TransferService.start(app) },
         hub = graph.transferCoordinator,
         destinationValidator = graph.destinationValidator,
+        undoJournalCoordinator = graph.undoJournalCoordinator,
     )
 
     val settings = AppSettings(

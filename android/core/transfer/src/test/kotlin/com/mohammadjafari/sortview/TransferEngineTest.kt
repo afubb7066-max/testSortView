@@ -1,6 +1,11 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.TransferJournalMilestone
+import com.mohammadjafari.sortview.core.model.TransferJournalPort
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
+import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEngine
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.fs.TransferFailureKind
@@ -48,6 +53,7 @@ class TransferEngineTest {
         destinationValidator: DestinationPathValidator = object : DestinationPathValidator {
             override fun isValidDestination(destination: File): Boolean = destination.isAbsolute
         },
+        journalPort: TransferJournalPort = TransferJournalPort { },
     ): TransferEngine = TransferEngine(
         CoroutineScope(Dispatchers.IO),
         msgCancelled = "cancelled",
@@ -56,6 +62,7 @@ class TransferEngineTest {
         msgSizeMismatch = "size mismatch",
         msgInvalidDestination = "invalid destination",
         destinationValidator = destinationValidator,
+        journalPort = journalPort,
     )
 
     /** Block until the queue drained, then give the event collector a beat. */
@@ -219,5 +226,108 @@ class TransferEngineTest {
         assertFalse(dst.exists())
         assertTrue(src.isFile)
         assertEquals("original", src.readText())
+    }
+
+    @Test
+    fun `copy checkpoints are write-ahead and survive a post-delete journal error`() = runBlocking {
+        val srcDir = tmp.newFolder("journal-copy-src")
+        val src = File(srcDir, "payload.bin").apply { writeText("copy payload") }
+        val sharedMemory = File("/dev/shm")
+        org.junit.Assume.assumeTrue("requires a second filesystem", sharedMemory.isDirectory)
+        val dstDir = java.nio.file.Files.createTempDirectory(sharedMemory.toPath(), "undo-journal-").toFile()
+        try {
+            org.junit.Assume.assumeTrue(Paths.storageVolumeId(srcDir) != Paths.storageVolumeId(dstDir))
+            val updates = java.util.Collections.synchronizedList(mutableListOf<TransferJournalUpdate>())
+            val observations = mutableMapOf<TransferJournalMilestone, Pair<Boolean, Boolean>>()
+            val port = TransferJournalPort { update ->
+                updates += update
+                val target = update.destinationPath?.let { File(it) } ?: File(dstDir, src.name)
+                observations[update.milestone] = src.exists() to target.exists()
+                if (update.milestone == TransferJournalMilestone.SOURCE_REMOVED) {
+                    throw IllegalStateException("simulated journal write failure")
+                }
+            }
+            val engine = newEngine(journalPort = port)
+            val events = java.util.Collections.synchronizedList(mutableListOf<TransferEvent>())
+            val subscribed = CompletableDeferred<Unit>()
+            val collector = launch(Dispatchers.IO) {
+                engine.events
+                    .onSubscription { subscribed.complete(Unit) }
+                    .collect { events += it }
+            }
+            try {
+                subscribed.await()
+                engine.enqueue(
+                    src.absolutePath,
+                    dstDir.absolutePath,
+                    TransferJournalTicket("round-copy", "entry-copy"),
+                )
+                awaitIdle(engine)
+            } finally {
+                collector.cancelAndJoin()
+            }
+
+            val milestones = updates.map { it.milestone }
+            assertEquals(
+                listOf(
+                    TransferJournalMilestone.PREPARED,
+                    TransferJournalMilestone.DESTINATION_RESERVED,
+                    TransferJournalMilestone.RENAME_PREPARED,
+                    TransferJournalMilestone.COPYING,
+                    TransferJournalMilestone.VERIFIED,
+                    TransferJournalMilestone.SOURCE_REMOVED,
+                    TransferJournalMilestone.COMMITTED,
+                ),
+                milestones,
+            )
+            assertEquals(true to false, observations[TransferJournalMilestone.PREPARED])
+            assertEquals(true to false, observations[TransferJournalMilestone.RENAME_PREPARED])
+            assertEquals(true to false, observations[TransferJournalMilestone.COPYING])
+            assertEquals(true to true, observations[TransferJournalMilestone.VERIFIED])
+            assertEquals(false to true, observations[TransferJournalMilestone.SOURCE_REMOVED])
+            assertEquals(1, events.filterIsInstance<TransferEvent.Finished>().size)
+            assertTrue(events.none { it is TransferEvent.Error })
+            val destination = File(dstDir, src.name)
+            assertFalse(src.exists())
+            assertEquals("copy payload", destination.readText())
+        } finally {
+            dstDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `prepared journal failure prevents filesystem mutation`() = runBlocking {
+        val srcDir = tmp.newFolder("journal-failure-src")
+        val dstDir = tmp.newFolder("journal-failure-dst")
+        val src = File(srcDir, "keep.bin").apply { writeText("keep") }
+        val port = TransferJournalPort { update ->
+            if (update.milestone == TransferJournalMilestone.PREPARED) {
+                throw IllegalStateException("simulated write-ahead failure")
+            }
+        }
+        val engine = newEngine(journalPort = port)
+        val events = java.util.Collections.synchronizedList(mutableListOf<TransferEvent>())
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.IO) {
+            engine.events
+                .onSubscription { subscribed.complete(Unit) }
+                .collect { events += it }
+        }
+        try {
+            subscribed.await()
+            engine.enqueue(
+                src.absolutePath,
+                dstDir.absolutePath,
+                TransferJournalTicket("round-failure", "entry-failure"),
+            )
+            awaitIdle(engine)
+        } finally {
+            collector.cancelAndJoin()
+        }
+        assertTrue(src.isFile)
+        assertEquals("keep", src.readText())
+        assertFalse(File(dstDir, src.name).exists())
+        assertEquals(1, events.filterIsInstance<TransferEvent.Error>().size)
+        assertTrue(events.none { it is TransferEvent.Finished })
     }
 }

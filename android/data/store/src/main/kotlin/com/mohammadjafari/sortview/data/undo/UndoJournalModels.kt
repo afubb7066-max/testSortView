@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 /** Physical transfer strategy determines which journal state path is legal. */
 @Serializable
 enum class JournalTransferMode {
+    /** The worker has not yet selected the physical path (only valid at PREPARED). */
+    UNDECIDED,
     COPY,
     RENAME,
 }
@@ -82,6 +84,8 @@ data class JournalEntry(
     }
 
     fun canTransitionTo(nextState: JournalEntryState): Boolean = when (transferMode) {
+        JournalTransferMode.UNDECIDED ->
+            state == JournalEntryState.PREPARED && nextState == JournalEntryState.FAILED
         JournalTransferMode.COPY -> when (state) {
             JournalEntryState.PREPARED -> nextState == JournalEntryState.COPYING || nextState == JournalEntryState.FAILED
             JournalEntryState.COPYING -> nextState == JournalEntryState.VERIFIED || nextState == JournalEntryState.FAILED
@@ -105,6 +109,7 @@ data class JournalEntry(
     }
 
     private fun JournalEntryState.isValidFor(mode: JournalTransferMode): Boolean = when (mode) {
+        JournalTransferMode.UNDECIDED -> this in setOf(JournalEntryState.PREPARED, JournalEntryState.FAILED)
         JournalTransferMode.COPY -> this != JournalEntryState.RENAMED
         JournalTransferMode.RENAME -> this !in setOf(
             JournalEntryState.COPYING,

@@ -58,16 +58,54 @@ class UndoJournalStore(
         return rounds.first { it.roundId == roundId }
     }
 
-    /** Persist one PREPARED entry before its transfer starts. */
+    /** Persist a PREPARED entry, creating its round on the first worker checkpoint. */
     fun recordPrepared(roundId: String, entry: JournalEntry): JournalRound {
         require(entry.state == JournalEntryState.PREPARED) { "new journal entries must start at PREPARED" }
-        return updateRound(roundId) { round ->
-            require(round.entries.none { it.entryId == entry.entryId }) {
-                "entryId already exists in round $roundId: ${entry.entryId}"
+        val rounds = mutateRoundsAtNow { now, current ->
+            val index = current.indexOfFirst { it.roundId == roundId }
+            if (index < 0) {
+                current + JournalRound(roundId = roundId, createdAt = now, entries = listOf(entry))
+            } else {
+                val round = current[index]
+                require(round.entries.none { it.entryId == entry.entryId }) {
+                    "entryId already exists in round $roundId: ${entry.entryId}"
+                }
+                current.toMutableList().apply {
+                    set(index, round.copy(entries = round.entries + entry))
+                }
             }
-            round.copy(entries = round.entries + entry)
         }
+        return rounds.first { it.roundId == roundId }
     }
+
+    /** Update path/mode/fingerprints only while the entry is still PREPARED. */
+    fun updatePreparedEntry(
+        roundId: String,
+        entryId: String,
+        transferMode: JournalTransferMode? = null,
+        destinationPath: String? = null,
+        sourceFingerprint: JournalFileFingerprint? = null,
+        destinationFingerprint: JournalFileFingerprint? = null,
+    ): JournalEntry = updateRound(roundId) { round ->
+        val index = round.entries.indexOfFirst { it.entryId == entryId }
+        require(index >= 0) { "unknown entryId in round $roundId: $entryId" }
+        val current = round.entries[index]
+        require(current.state == JournalEntryState.PREPARED) { "only PREPARED entries can be updated" }
+        require(
+            transferMode == null || current.transferMode == transferMode ||
+                (current.transferMode == JournalTransferMode.UNDECIDED && current.state == JournalEntryState.PREPARED) ||
+                (current.transferMode == JournalTransferMode.RENAME && transferMode == JournalTransferMode.COPY &&
+                    current.state == JournalEntryState.PREPARED),
+        ) { "transfer mode can only be selected or changed to COPY while PREPARED" }
+        require(destinationPath == null || destinationPath.isNotBlank()) { "destinationPath must not be blank" }
+        val updated = current.copy(
+            transferMode = transferMode ?: current.transferMode,
+            destinationPath = destinationPath ?: current.destinationPath,
+            sourceFingerprint = sourceFingerprint ?: current.sourceFingerprint,
+            destinationFingerprint = destinationFingerprint ?: current.destinationFingerprint,
+        )
+        round.copy(entries = round.entries.toMutableList().apply { set(index, updated) })
+    }.entries.first { it.entryId == entryId }
 
     /** Persist each state transition independently and reject illegal paths. */
     fun transitionEntry(

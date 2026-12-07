@@ -5,6 +5,7 @@ import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoCoordinator
+import com.mohammadjafari.sortview.data.undo.UndoJournalCoordinator
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
@@ -46,9 +47,17 @@ class UndoController(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val hub: TransferHubPort = NoOpTransferHubPort,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    private val undoJournalCoordinator: UndoJournalCoordinator? = null,
 ) {
     private val undo = undoCoordinator
     private val restorer = UndoRestorer(scope, state, scan, undo, scanMediaPaths, mainDispatcher)
+    private var activeJournalRoundId: String? = null
+
+    private fun sealUndoBatchIfIdle(): Boolean {
+        val sealed = undo.sealIfQueueIdle()
+        if (sealed) activeJournalRoundId = null
+        return sealed
+    }
 
     fun attach() {
         scope.launch {
@@ -66,7 +75,7 @@ class UndoController(
                 }
                 if (p.idle) {
                     reconcileOrphanedTransfers()
-                    if (undo.sealIfQueueIdle()) refreshUndoState()
+                    if (sealUndoBatchIfIdle()) refreshUndoState()
                 }
             }
         }
@@ -76,7 +85,7 @@ class UndoController(
                 if (dropped > 0) {
                     undo.openBatchIfClosed()
                     undo.adjustDropped(dropped)
-                    if (transfer.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
+                    if (transfer.isIdle() && sealUndoBatchIfIdle()) refreshUndoState()
                 }
             }
         }
@@ -98,7 +107,7 @@ class UndoController(
 
     /** Seal the open batch when the queue is idle; refresh canUndo. */
     fun sealIfIdleAndRefresh() {
-        if (transfer.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
+        if (transfer.isIdle() && sealUndoBatchIfIdle()) refreshUndoState()
     }
 
     /**
@@ -109,7 +118,7 @@ class UndoController(
     fun reconcileAndSealIfIdle() {
         if (transfer.isIdle()) {
             reconcileOrphanedTransfers()
-            if (undo.sealIfQueueIdle()) refreshUndoState()
+            if (sealUndoBatchIfIdle()) refreshUndoState()
         }
     }
 
@@ -154,6 +163,9 @@ class UndoController(
         // finish book itself through record(), and expect(queued) after the
         // loop lands on the exact number actually enqueued.
         undo.openBatchIfClosed()
+        val journalRoundId = undoJournalCoordinator?.let { coordinator ->
+            activeJournalRoundId ?: coordinator.newRoundId().also { activeJournalRoundId = it }
+        }
         var queued = 0
         var skipped = 0
         val dstF = File(dst)
@@ -163,7 +175,8 @@ class UndoController(
                 skipped++
                 continue
             }
-            if (transfer.enqueue(src, dst)) {
+            val journalTicket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
+            if (transfer.enqueue(src, dst, journalTicket)) {
                 queued++
             } else {
                 skipped++
@@ -181,7 +194,7 @@ class UndoController(
             // expected there). The v1.1.0 bug: a same-folder send left an
             // empty batch open forever, and the NEXT real send merged into
             // it — the "Sent to X" snackbar then undid the WRONG round.
-            if (undo.sealIfQueueIdle()) refreshUndoState()
+            if (sealUndoBatchIfIdle()) refreshUndoState()
             state.update {
                 it.copy(
                     status = if (skipped > 0) {
@@ -225,7 +238,7 @@ class UndoController(
         if (!batchWasOpen) undo.expect(fresh.size)
         for ((src, dst) in fresh) onTransferFinished(src, dst)
         if (dropped > 0) undo.adjustDropped(dropped)
-        if (undo.sealIfQueueIdle()) refreshUndoState()
+        if (sealUndoBatchIfIdle()) refreshUndoState()
     }
 
     private fun onEngineEvent(e: TransferEvent) {
