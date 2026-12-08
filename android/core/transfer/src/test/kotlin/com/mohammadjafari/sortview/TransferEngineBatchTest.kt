@@ -254,6 +254,7 @@ class TransferEngineBatchTest {
             assertEquals("source remains", src.readText())
             assertTrue("uncommitted copied destination must be cleaned", dstDir.listFiles().orEmpty().isEmpty())
             val error = events.filterIsInstance<TransferEvent.Error>().single()
+            assertEquals(TransferJournalTicket("round-verified-failure", "entry-verified-failure"), error.journalTicket)
             assertEquals(TransferFailureKind.JOURNAL_WRITE, error.kind)
             assertTrue(error.message.contains("Undo journal could not be saved"))
             assertTrue(events.none { it is TransferEvent.Finished })

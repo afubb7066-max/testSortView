@@ -99,6 +99,7 @@
     <string name="feed_send_title">ارسال به دسته</string>
     <string name="feed_no_categories">هنوز دسته‌ای نیست — همین پایین یکی بساز.</string>
     <string name="feed_moved_to">به {name} رفت</string>
+    <string name="feed_batch_send_summary">%1$d از %2$d فایل جابه‌جا شد، %3$d ناموفق، %4$d رد شد</string>
     <string name="feed_all_done_title">همه‌ی فایل‌ها مرتب شدند</string>
     <string name="feed_loading_folder">در حال بارگذاری پوشه\u2026</string>
     <string name="feed_back_to_setup">بازگشت به صفحه‌ی مدیریت</string>

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.session.FolderSession
@@ -44,6 +45,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val category get() = controllers.category
 
     val feedPrefs: StateFlow<FeedPrefs> get() = feed.feedPrefs
+
+    val feedBatchReports get() = feed.feedBatchReports
 
     val feedSession: StateFlow<FolderSession?> get() = controllers.feedSession.session
 
@@ -283,6 +286,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun sendPathToCategory(path: String, categoryPath: String): Boolean =
         feed.sendPathToCategory(path, categoryPath)
+
+    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String): FeedBatchSendReport =
+        feed.sendPathsToCategory(paths, categoryPath)
 
     fun cancelPendingSend(path: String): Boolean = feed.cancelPendingSend(path)
 

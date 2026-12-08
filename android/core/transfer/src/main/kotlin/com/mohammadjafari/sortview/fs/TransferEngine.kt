@@ -195,7 +195,7 @@ class TransferEngine(
         if (result.isSuccess) {
             _events.tryEmit(TransferEvent.Finished(spec.src, result.getOrThrow(), spec.journal?.ticket))
         } else {
-            _events.tryEmit(result.exceptionOrNull().asTransferError(spec.src))
+            _events.tryEmit(result.exceptionOrNull().asTransferError(spec.src, spec.journal?.ticket))
         }
         synchronized(lock) {
             activeCount--

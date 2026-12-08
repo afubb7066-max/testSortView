@@ -66,6 +66,17 @@ class FeedController(
     // pager auto-advance is never the sent one: the v1.2.0 "Undo never
     // works" device bug).
     private val feedUndoStack = FeedUndoStack()
+    private val feedBatchSender = FeedBatchSender(
+        scope = scope,
+        state = state,
+        undo = undo,
+        feedUndoStack = feedUndoStack,
+        onQueued = { destination, count ->
+            bumpCategoryUsage(destination, count)
+            state.update { it.copy(feedSentTotal = it.feedSentTotal + count) }
+        },
+    )
+    val feedBatchReports: StateFlow<List<FeedBatchSendReport>> get() = feedBatchSender.reports
     private val categoryBookkeeping = FeedCategoryBookkeeping(scope, { _feedPrefs.value }, ::saveFeedPrefs)
 
     // ---------------- feed preferences (android_prefs.json) ----------------
@@ -171,15 +182,25 @@ class FeedController(
      * so a re-picked folder with a different spelling still accumulates
      * on the same entry.
      */
-    private fun bumpCategoryUsage(categoryPath: String) {
-        val p = _feedPrefs.value
-        val key = p.categoryUsage.keys.firstOrNull {
-            Paths.samePath(File(it), File(categoryPath))
-        } ?: categoryPath
-        saveFeedPrefs(p.copy(categoryUsage = p.categoryUsage + (key to ((p.categoryUsage[key] ?: 0) + 1))))
+    private suspend fun bumpCategoryUsage(categoryPath: String, amount: Int = 1) {
+        if (amount <= 0) return
+        val snapshot = _feedPrefs.value
+        val key = withContext(Dispatchers.IO) {
+            snapshot.categoryUsage.keys.firstOrNull { Paths.samePath(File(it), File(categoryPath)) }
+                ?: categoryPath
+        }
+        withContext(mainDispatcher) {
+            val prefs = _feedPrefs.value
+            val updated = ((prefs.categoryUsage[key] ?: 0).toLong() + amount)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            saveFeedPrefs(prefs.copy(categoryUsage = prefs.categoryUsage + (key to updated)))
+        }
     }
 
     // ---------------- feed sends (v1.1.0) ----------------
+
+    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String): FeedBatchSendReport =
+        feedBatchSender.sendPathsToCategory(paths, categoryPath)
 
     /**
      * Feed-mode single-file send (v1.1.0). The FeedScreen releases the
