@@ -14,9 +14,9 @@
 
 ### وضعیت مخزن اندروید
 
-- تگ تازهٔ `v1.7.0` روی commit `3719ada` ساخته شده، اما سورس همان commit `versionName = 1.6.5` و `versionCode = 24` دارد. Release run `48166927835` در گارد تطبیق tag/version متوقف شد؛ صفحهٔ Release وجود دارد ولی هیچ APK asset ندارد. این تگ را جابه‌جا یا دوباره استفاده نکنید.
+- تگ‌های نامنطبق `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با `versionName = 1.6.5` و `versionCode = 24` اشاره می‌کنند. runهای Release `48166927835` و `48176245409` در گارد تطبیق پیش از build رد شدند؛ هر دو Release بدون APK asset هستند. هیچ‌کدام از این tagها را جابه‌جا یا دوباره استفاده نکنید.
 - tagهای تاریخی `v1.6.2`، `v1.6.3` و `v1.6.4` متادیتای یکسان داشتند: `versionName = 1.6.2` و `versionCode = 23`. آن tagها نیز دست‌نخورده می‌مانند.
-- کاندید اصلاح‌شدهٔ شاخهٔ توسعه در `android/app/build.gradle.kts`: **`versionName = 1.7.1`, `versionCode = 25`**. برای آن هنوز tag یا Release ساخته نشده است؛ `v1.7.1` فقط پس از پذیرش لازم و تصمیم انتشار ساخته می‌شود.
+- کاندید آزمایشی جاری در `android/app/build.gradle.kts`: **`versionName = 1.7.2`, `versionCode = 26`**. برای آن هنوز tag یا Release ساخته نشده است؛ پذیرش دستگاهی و تصمیم انتشار همچنان پیش‌شرط هر tag است.
 - پذیرش واقعی گوشی، از جمله چک‌لیست فاز ۱ و گیت Android 15، همچنان باز است.
 
 ### snapshot عمومی آینده
@@ -31,7 +31,7 @@
 2. تگ اندروید باید دقیقاً `v<versionName>` باشد. `.github/workflows/release-apk.yml` این برابری را کنترل می‌کند و tag ناسازگار را پیش از build رد می‌کند.
 3. هر tag منجر به انتشار عمومی باید با هر چهار Secret امضا ساخته شود: `SORTVIEW_KEYSTORE_B64`، `SORTVIEW_KEYSTORE_PASSWORD`، `SORTVIEW_KEY_ALIAS` و `SORTVIEW_KEY_PASSWORD`. workflow انتشار unsigned را برای tag رد می‌کند.
 4. `workflow_dispatch` روی شاخه هرگز GitHub Release نمی‌سازد. برای APK بدون امضا، ورودی `unsigned_artifact` را روشن کنید؛ بدون این ورودی، نبود Secretها به APK unsigned منجر می‌شود، همهٔ Secretها به APK امضاشده، و تنظیم ناقص Secretها خطاست. ورودی unsigned روی tag رد می‌شود.
-5. tagهای موجود را هرگز جابه‌جا یا بازنویسی نکنید. تگ نامنطبق `v1.7.0` با Release بدون asset حفظ می‌شود؛ کاندید بعدی `1.7.1` / `versionCode 25` است و تا تصمیم انتشار tag جدیدی ساخته نمی‌شود.
+5. tagهای موجود را هرگز جابه‌جا یا بازنویسی نکنید. تگ‌های نامنطبق `v1.7.0` و `v1.7.1` با Releaseهای بدون asset حفظ می‌شوند؛ کاندید آزمایشی بعدی `1.7.2` / `versionCode 26` است و تا پذیرش دستگاهی و تصمیم انتشار tag تازه‌ای ساخته نمی‌شود.
 
 جزئیات workflow اجرایی در [`release-apk.yml`](release-apk.yml) نگه‌داری می‌شود و باید با `.github/workflows/release-apk.yml` یکسان بماند.
 
@@ -49,9 +49,9 @@ This repository (`afubb7066-max/testSortView`) develops and tests the **Android 
 
 ### Android repository state
 
-- The `v1.7.0` tag was created at commit `3719ada`, whose app metadata is still `versionName = 1.6.5`, `versionCode = 24`. Release run `48166927835` stopped at tag/version validation; a GitHub Release page exists but has no APK assets. Do not move or reuse this tag.
+- The mismatched `v1.7.0` and `v1.7.1` tags both point to commit `3719ada` with app metadata `versionName = 1.6.5`, `versionCode = 24`. Release runs `48166927835` and `48176245409` stopped at tag/version validation before building; neither Release has APK assets. Do not move or reuse either tag.
 - Historical tags `v1.6.2`, `v1.6.3`, and `v1.6.4` all contain `versionName = 1.6.2`, `versionCode = 23`; they also remain immutable.
-- The corrected development candidate is **`versionName = 1.7.1`, `versionCode = 25`** in `android/app/build.gradle.kts`. No tag or Release has been created for it; `v1.7.1` should be created only after the required acceptance and release decision.
+- The current branch test candidate is **`versionName = 1.7.2`, `versionCode = 26`** in `android/app/build.gradle.kts`. No tag or Release has been created for it; device acceptance and a release decision remain prerequisites for any new tag.
 - Real-device acceptance, including the Phase 1 checklist and Android 15 gate, remains open; CI does not replace device testing.
 
 ### Future public snapshot
@@ -66,7 +66,7 @@ If the public snapshot keeps the current `applicationId` (`com.mohammadjafari.so
 2. An Android tag must be exactly `v<versionName>`. `.github/workflows/release-apk.yml` checks this and rejects a mismatch before building.
 3. A public tag release requires all four signing secrets: `SORTVIEW_KEYSTORE_B64`, `SORTVIEW_KEYSTORE_PASSWORD`, `SORTVIEW_KEY_ALIAS`, and `SORTVIEW_KEY_PASSWORD`. Unsigned tagged releases are blocked.
 4. `workflow_dispatch` on a branch never creates a GitHub Release. Set the `unsigned_artifact` input to force an unsigned APK; otherwise, no signing secrets produces an unsigned APK, all four secrets produce a signed APK, and partial signing configuration fails. The unsigned input is rejected on tags.
-5. Never move or rewrite existing tags. Preserve the mismatched `v1.7.0` tag and its asset-free Release; the next candidate is `1.7.1` / `versionCode 25`, and no new tag should be created until a release decision.
+5. Never move or rewrite existing tags. Preserve the mismatched `v1.7.0` and `v1.7.1` tags and their asset-free Releases; the next branch candidate is `1.7.2` / `versionCode 26`, and no new tag should be created until device acceptance and a release decision.
 
 Keep the executable workflow in [`release-apk.yml`](release-apk.yml) identical to `.github/workflows/release-apk.yml`.
 

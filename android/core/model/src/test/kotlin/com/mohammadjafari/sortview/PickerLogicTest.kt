@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.model.anchorStorageRoot
+import com.mohammadjafari.sortview.core.model.canPickCurrentFolder
 import com.mohammadjafari.sortview.core.model.matchVolumeRoot
 import com.mohammadjafari.sortview.core.model.resolveNewFolderTarget
 import com.mohammadjafari.sortview.core.model.resolveParentOrExit
@@ -73,6 +74,18 @@ class PickerLogicTest {
         assertFalse(shouldWarnOnRootPick(true, root, root, includeSubfolders = false))
         assertFalse(shouldWarnOnRootPick(true, child, root, includeSubfolders = true))
         assertFalse(shouldWarnOnRootPick(true, root, null, includeSubfolders = true))
+    }
+
+    @Test
+    fun canPickCurrentFolderBlocksVolumeRootsOnlyForDestinations() {
+        val root = tmp.newFolder("destination_root")
+        val child = File(root, "Clips").apply { mkdir() }
+
+        assertFalse(canPickCurrentFolder(root, root, allowRootPick = false))
+        assertTrue(canPickCurrentFolder(child, root, allowRootPick = false))
+        assertTrue(canPickCurrentFolder(root, root, allowRootPick = true))
+        assertFalse(canPickCurrentFolder(null, root, allowRootPick = true))
+        assertFalse(canPickCurrentFolder(child, null, allowRootPick = false))
     }
 
     @Test

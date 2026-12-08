@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.ui.picker
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -173,7 +174,12 @@ private fun SortMenuItem(mode: PickerSort, current: PickerSort, onPick: () -> Un
 
 /** Bottom bar showing filtered folder/file counts and the "Use this folder" button. */
 @Composable
-internal fun PickerBottomBar(listing: PickerDirListing?, onUse: () -> Unit) {
+internal fun PickerBottomBar(
+    listing: PickerDirListing?,
+    canUseCurrentFolder: Boolean,
+    showDestinationRootHint: Boolean,
+    onUse: () -> Unit,
+) {
     val context = LocalContext.current
     Surface(tonalElevation = 2.dp) {
         Row(
@@ -183,25 +189,33 @@ internal fun PickerBottomBar(listing: PickerDirListing?, onUse: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = if (listing == null) {
-                    ""
-                } else {
-                    context.resolveStatus(
-                        statusOf(
-                            R.string.picker_folders_files,
-                            "folders" to listing.folderCount,
-                            "files" to listing.fileCount,
-                        ),
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (listing == null) {
+                        ""
+                    } else {
+                        context.resolveStatus(
+                            statusOf(
+                                R.string.picker_folders_files,
+                                "folders" to listing.folderCount,
+                                "files" to listing.fileCount,
+                            ),
+                        )
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (showDestinationRootHint) {
+                    Text(
+                        text = stringResource(R.string.picker_destination_root_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+                }
+            }
             Button(
                 onClick = onUse,
-                enabled = listing != null && !listing.locked && !listing.unreadable,
+                enabled = listing != null && !listing.locked && !listing.unreadable && canUseCurrentFolder,
             ) {
                 Text(stringResource(R.string.browser_use_this_folder))
             }
