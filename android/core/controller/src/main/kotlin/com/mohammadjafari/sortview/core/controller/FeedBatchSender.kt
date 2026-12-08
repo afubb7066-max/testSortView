@@ -311,7 +311,7 @@ class FeedBatchSender(
             }?.id ?: break
             batches.remove(completedId)
         }
-        _reports.value = batches.values.map(MutableBatch::toReport)
+        _reports.value = batches.values.map { it.toReport() }
     }
 
     private fun MutableBatch.toReport() = FeedBatchSendReport(
