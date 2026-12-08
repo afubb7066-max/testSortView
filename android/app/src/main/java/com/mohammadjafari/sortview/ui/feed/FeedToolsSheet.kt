@@ -74,6 +74,7 @@ internal fun BoxScope.FeedRailAndTools(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    FeedBatchSummaryEffect(vm, snackbar)
     FeedRightRail(
         currentFile = currentFile,
         currentIsMedia = currentIsMedia,

@@ -290,10 +290,12 @@
 
 - [ ] **S15 — بررسی فضا (وابسته به روش انتقال) + ارسال گروهی با گزارش نتیجه هر فایل**
   - **پیش‌نیاز:** `S13`، `S14`.
-  - **فایل‌ها:** `fs/TransferSpaceCheck.kt`، `ui/controller/FeedBatchSender.kt`، `TransferSpaceCheckTest.kt`، `FeedBatchSendTest.kt`.
+  - **فایل‌ها:** `fs/TransferSpaceCheck.kt`، `core/controller/FeedBatchSender.kt` و `FeedBatchModels.kt`، `TransferSpaceCheckTest.kt`، `FeedBatchSendTest.kt`.
   - **کار:**
     - `TransferSpaceCheck`: تشخیص هم‌حافظه (Rename ← بدون نیاز به فضای اضافه) در برابر بین‌حافظه‌ای (Copy ← بررسی فضای آزاد مقصد + حاشیه امن روی `IO` و مدیریت خطای پر شدن دیسک حین انتقال).
     - `sendPathsToCategory(paths, dst)`: یک batch روی `UndoController` + ژورنال؛ ثبت نتیجه مستقل برای هر فایل (مثلاً «۴۸ از ۵۰ فایل منتقل شد، ۲ مورد ناموفق») و Undo یکپارچه برای کل فایل‌های موفق.
+  - **پیشرفت این شاخه، هنوز تأییدنشده:** preflight، فضای مقصدِ موجود/جدید و تشخیص same-folder روی IO انجام می‌شوند؛ فقط انتقال‌های copy فضای آزاد + حاشیهٔ امن را مصرف می‌کنند. sender و ViewModel گزارش per-file/خلاصهٔ محلی‌سازی‌شده را به Feed متصل کرده‌اند و موفق‌های هر batch یک عمل `FeedUndoStack` می‌سازند؛ تست‌های `TransferSpaceCheckTest` و `FeedBatchSendTest` اضافه شده‌اند. UI انتخاب بازه و فراخوانی آن از S16 جداست.
+  - **وضعیت اعتبارسنجی:** تست‌ها و build هنوز اجرا نشده‌اند؛ این محیط JDK و Gradle wrapper ندارد. گیت دستگاهی S13 باز می‌ماند و S15 تا اجرای build/JVM tests سبز کامل علامت نمی‌خورد.
 
 - [ ] **S16 — رابط انتخاب بازه‌ای در فید**
   - **پیش‌نیاز:** `S10`، `S15`.

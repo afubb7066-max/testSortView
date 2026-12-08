@@ -12,6 +12,7 @@ sealed class TransferEvent {
         val src: String,
         val message: String,
         val kind: TransferFailureKind = TransferFailureKind.GENERAL,
+        val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
     ) : TransferEvent()
 }
 
@@ -35,7 +36,10 @@ class InvalidDestinationException(message: String) : TransferException(message)
 /** The user asked to cancel; destination leftovers are cleaned up. */
 class TransferCancelled(message: String) : TransferException(message)
 
-internal fun Throwable?.asTransferError(src: String): TransferEvent.Error {
+internal fun Throwable?.asTransferError(
+    src: String,
+    journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
+): TransferEvent.Error {
     val failure = this
     return TransferEvent.Error(
         src = src,
@@ -48,6 +52,7 @@ internal fun Throwable?.asTransferError(src: String): TransferEvent.Error {
             is UndoJournalWriteFailure -> TransferFailureKind.JOURNAL_WRITE
             else -> TransferFailureKind.GENERAL
         },
+        journalTicket = journalTicket,
     )
 }
 

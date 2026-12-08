@@ -99,6 +99,7 @@
     <string name="feed_send_title">Send to category</string>
     <string name="feed_no_categories">No categories yet — add one below.</string>
     <string name="feed_moved_to">Sent to {name}</string>
+    <string name="feed_batch_send_summary">%1$d of %2$d files moved, %3$d failed, %4$d skipped</string>
     <string name="feed_all_done_title">All files sorted</string>
     <string name="feed_loading_folder">Loading folder\u2026</string>
     <string name="feed_back_to_setup">Back to the setup screen</string>
