@@ -14,8 +14,9 @@
 
 ### نسخه و وضعیت فعلی
 
-- **کاندید توسعهٔ اندروید:** `versionName = 1.6.5`, `versionCode = 24`؛ هنوز tag یا Release برای این کاندید ساخته نشده است.
-- **تگ قبلی در مخزن توسعهٔ اندروید:** `v1.6.4`. این سری نسخه‌گذاری مستقل از دسکتاپ است؛ `v1.10.3` دسکتاپ به معنی انتشار اندروید با `v1.10.4` نیست.
+- **کاندید توسعهٔ اندروید:** `versionName = 1.7.1`, `versionCode = 25`؛ هنوز برای این نسخه tag یا Release نساخته‌ایم.
+- **تگ نامنطبق اخیر:** `v1.7.0` روی commit دارای `versionName 1.6.5` / `versionCode 24` قرار گرفت؛ گارد Release در run `48166927835` پیش از build متوقف شد و صفحهٔ Release فایل APK ندارد. تگ را جابه‌جا یا دوباره استفاده نمی‌کنیم.
+- خط نسخه‌گذاری Android مستقل از دسکتاپ است؛ `v1.10.3` دسکتاپ به معنی انتشار اندروید با `v1.10.4` نیست.
 - **انتشار عمومی آینده:** برنامهٔ کاربر انتشار یک snapshot تمیز به‌عنوان Android `v1.0.0` پس از آماده‌شدن و آزمون روی دستگاه است. مخزن دقیق اندروید برای آن snapshot جداگانه تعیین می‌شود؛ مخزن دسکتاپ فعلی جایگزین یا بازنویسی نخواهد شد.
 - آزمون‌های JVM و CI برای بررسی build و منطق پلتفرم‌خنثی‌اند؛ تأیید روی گوشی واقعی و نمونهٔ ویدیوی گزارش‌شده هنوز انجام نشده است.
 
@@ -55,8 +56,9 @@ This repository is the development and test home for the SortView Android app, b
 
 ### Current version and status
 
-- **Android development candidate:** `versionName = 1.6.5`, `versionCode = 24`. No tag or Release has been created for this candidate.
-- **Previous tag in the Android development repository:** `v1.6.4`. Android and desktop use independent version lines; desktop `v1.10.3` does not make this an Android `v1.10.4` release.
+- **Android development candidate:** `versionName = 1.7.1`, `versionCode = 25`. No tag or Release has been created for this version.
+- **Recent mismatched tag:** `v1.7.0` points to a commit with `versionName 1.6.5` / `versionCode 24`; Release run `48166927835` stopped before building, and the Release page has no APK asset. The tag will not be moved or reused.
+- Android and desktop use independent version lines; desktop `v1.10.3` does not make this an Android `v1.10.4` release.
 - **Future public release:** the user's plan is a clean Android snapshot labelled `v1.0.0`, after the app is ready and tested on a device. The exact Android destination repository is to be selected separately; the existing desktop repository will not be overwritten or rewritten.
 - JVM tests and CI validate builds and platform-neutral logic; real-device validation and the reported video sample have not yet been confirmed.
 
