@@ -353,6 +353,7 @@
     <!-- v1.5.0: in-app graphical folder picker (StorageBrowserSheet) -->
     <string name="browser_title">Select folder</string>
     <string name="browser_use_this_folder">Use this folder</string>
+    <string name="picker_destination_root_hint">Choose a folder inside this storage; the storage root cannot be a category destination.</string>
     <string name="browser_new_folder">New folder</string>
     <string name="browser_open_system">Open with the system file manager</string>
     <string name="browser_no_subfolders">No subfolders here</string>

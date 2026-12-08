@@ -353,6 +353,7 @@
     <!-- v1.5.0: انتخابگر پوشهٔ گرافیکی درون‌برنامه‌ای (StorageBrowserSheet) -->
     <string name="browser_title">انتخاب پوشه</string>
     <string name="browser_use_this_folder">استفاده از این پوشه</string>
+    <string name="picker_destination_root_hint">برای مقصد دسته، پوشه‌ای داخل حافظه را انتخاب کنید؛ خود ریشهٔ حافظه قابل انتخاب نیست.</string>
     <string name="browser_new_folder">پوشه جدید</string>
     <string name="browser_open_system">باز کردن با فایل‌منیجر سیستم</string>
     <string name="browser_no_subfolders">زیرپوشه‌ای اینجا نیست</string>

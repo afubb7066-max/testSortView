@@ -5,10 +5,15 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /** JVM regression coverage for Android's mounted-volume destination policy. */
 class StorageDestinationValidatorTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     private val internalRoot = File("/storage/emulated/0")
     private val validator = AndroidStorageDestinationValidator(
@@ -31,6 +36,45 @@ class StorageDestinationValidatorTest {
         assertTrue(validator.isValidDestination(File("/storage/emulated/0/Clips")))
         assertFalse(validator.isValidDestination(File("/storage/emulated/Clips")))
         assertFalse(validator.isValidDestination(internalRoot))
+    }
+
+    @Test
+    fun `writable child is accepted when mount root write probe is false`() {
+        val root = tmp.newFolder("mounted_volume")
+        val child = File(root, "Clips").apply { mkdir() }
+        val validator = AndroidStorageDestinationValidator(
+            loadVolumes = {
+                listOf(
+                    StorageVolumeInfo(
+                        root = root,
+                        kind = VolumeKind.INTERNAL,
+                        totalBytes = 100,
+                        freeBytes = 50,
+                        canWrite = false,
+                    ),
+                )
+            },
+            isWritableDirectory = { it == child },
+        )
+
+        assertTrue(validator.isValidDestination(child))
+        assertFalse(validator.isValidDestination(root))
+    }
+
+    @Test
+    fun `read-only destination directory is still rejected`() {
+        val root = tmp.newFolder("mounted_read_only")
+        val child = File(root, "Clips").apply { mkdir() }
+        val validator = AndroidStorageDestinationValidator(
+            loadVolumes = {
+                listOf(
+                    StorageVolumeInfo(root, VolumeKind.INTERNAL, 100, 50, canWrite = true),
+                )
+            },
+            isWritableDirectory = { false },
+        )
+
+        assertFalse(validator.isValidDestination(child))
     }
 
     @Test

@@ -48,7 +48,11 @@ internal class AndroidStorageDestinationValidator(
         if (target.exists() && !target.isDirectory) return false
 
         val volume = matchVolumeRoot(volumes(), target) { it.root } ?: return false
-        if (!volume.canWrite || Paths.samePath(target, volume.root)) return false
+        if (Paths.samePath(target, volume.root)) return false
+
+        // On Android, File.canWrite() on a mount root is not a reliable proxy
+        // for a selected child. Validate the actual target/nearest existing
+        // directory below instead; read-only volumes still fail that check.
 
         // A target may not exist yet (the transfer creates it), but its
         // nearest existing ancestor must be a writable directory on-volume.

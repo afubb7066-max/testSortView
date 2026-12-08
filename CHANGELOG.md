@@ -1,6 +1,36 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
-## 1.6.5 — کاندید توسعه، منتشرنشده / Development candidate, unreleased
+## 1.7.2 — کاندید اصلاح‌شدهٔ جاری / Corrected current candidate, unreleased
+
+### فارسی
+
+- انتقال بازه‌ای در فید: از ابتدا تا فایل فعلی، از فایل فعلی تا انتها، یا انتخاب لنگردار A→B؛ مقصد و تعداد پیش از انتقال تأیید می‌شوند.
+- انتخاب بازه در گرید و ارسال گروهیِ فضای‌آگاه با نتیجهٔ جداگانه برای هر فایل و یک Undo برای فایل‌های موفق.
+- نشست و وضعیت «مرور شد» فید، ژورنال انتقال و بازیابی پس از crash، و آماده‌سازی پخش‌کنندهٔ ویدیوی صفحهٔ بعد.
+- رفع اعتبارسنج مقصد دسته: دسترسی‌پذیری پوشهٔ انتخاب‌شده بررسی می‌شود، نه پرچمِ گمراه‌کنندهٔ نوشتن روی ریشهٔ حافظه؛ انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی می‌شود.
+- **نسخهٔ ساخت:** `versionName 1.7.2` / `versionCode 26`. این فقط کاندید شاخه است؛ پذیرش دستگاهی و انتشار عمومی هنوز انجام نشده‌اند.
+
+### English
+
+- Added inclusive Feed range transfers: from the beginning through the current file, from the current file through the end, or an anchored A→B range, with destination/count confirmation.
+- Added Grid range selection and a shared space-aware batch sender with per-file outcomes and one Undo action for successful files.
+- Added per-folder Feed session/reviewed state, transfer journaling and crash recovery, and next-video player preparation.
+- Fixed category destination validation to check the selected folder rather than relying on a misleading write probe against the volume root; the picker now blocks and explains root selection for category destinations.
+- **Build version:** `versionName 1.7.2` / `versionCode 26`. This is a branch candidate only; device acceptance and public release remain pending.
+
+## 1.7.1 — تگ نامنطبق، بدون APK / Mismatched tag, no APK
+
+### فارسی
+
+- تگ `v1.7.1` به commit `3719ada` با metadata برنامهٔ `1.6.5/24` اشاره می‌کند؛ run `48176245409` در گارد تطبیق پیش از build متوقف شد و Release هیچ APKای ندارد. این تگ جابه‌جا یا دوباره استفاده نمی‌شود.
+- کاندید شاخهٔ `1.7.1/25` به‌دلیل اشغال نام تگ با مقصد اشتباه supersede شد؛ قابلیت‌هایش در کاندید `1.7.2/26` ادامه دارند.
+
+### English
+
+- Tag `v1.7.1` points to commit `3719ada` with app metadata `1.6.5/24`; run `48176245409` stopped at version/tag validation before building, and the Release has no APK. Do not move or reuse this tag.
+- The branch candidate `1.7.1/25` was superseded because its tag name was occupied by the wrong commit; its features carry forward in candidate `1.7.2/26`.
+
+## 1.6.5 — کاندید توسعهٔ پیشین / Previous development candidate
 
 ### فارسی
 
@@ -8,7 +38,7 @@
 - انتخاب خودکار فقط برای فایل‌های تصویری/ویدیویی با نتیجهٔ قطعیِ `DEFINITELY_CORRUPT` انجام می‌شود؛ موارد `SUSPECT` خودکار انتخاب نمی‌شوند.
 - سیاست پشتیبان‌گیری اندروید تنظیمات و تصویرهای دسته‌ها را نگه می‌دارد، اما نشست‌ها، وضعیت بازبینی، دفترچهٔ Undo و cache قدیمیِ فایل‌ها را از پشتیبان ابری و انتقال دستگاه کنار می‌گذارد؛ `cacheDir` نیز به‌طور پیش‌فرض در پشتیبان اندروید نیست.
 - نسخهٔ کش پروب به ۸ رسیده است تا نتیجه‌های قدیمی‌تر دوباره استفاده نشوند؛ برای سیاست‌های Quick/Deep و انتخاب خودکار تست‌های رگرسیون JVM اضافه شده‌اند.
-- **نسخهٔ ساخت:** `versionName 1.6.5` / `versionCode 24`. این کاندید هنوز tag یا Release ندارد و روی گوشی واقعی یا نمونهٔ ویدیوی گزارش‌شده تأیید نشده است؛ بهبود دقت میدانی ادعا نمی‌شود.
+- **نسخهٔ ساخت:** `versionName 1.6.5` / `versionCode 24`. تگ‌های نامنطبق `v1.7.0` و `v1.7.1` روی همین commit قرار گرفتند؛ هر دو گارد Release را پیش از build رد کردند و هیچ APK asset ندارند. آزمون گوشی واقعی یا نمونهٔ ویدیوی گزارش‌شده هم انجام نشده بود.
 
 ### English
 
@@ -16,7 +46,7 @@
 - Automatic preselection is limited to image/video results marked `DEFINITELY_CORRUPT`; `SUSPECT` items are never auto-selected.
 - Android backup keeps settings and category avatars while excluding sessions, review state, the undo journal, and legacy file-cache data from cloud backup and device transfer; Android's `cacheDir` is excluded by default.
 - Probe cache version 8 invalidates older cached decisions, with JVM regression coverage for Quick/Deep policy and automatic selection.
-- **Build version:** `versionName 1.6.5` / `versionCode 24`. This candidate has no tag or Release and has not been confirmed on a real device or against the reported video sample; no real-world accuracy improvement is claimed.
+- **Build version:** `versionName 1.6.5` / `versionCode 24`. The mismatched `v1.7.0` and `v1.7.1` tags both point to this commit; both Release guards rejected them before building, leaving no APK assets. Real-device and reported-video checks had not been completed.
 
 ## خلاصهٔ تکمیلی تگ‌های مخزن اندروید / Android repository tag-history summary
 
@@ -28,7 +58,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` در زمان ساخت همگی `versionName 1.6.2` و `versionCode 23` داشتند. نام تگ و نسخهٔ داخل APK هم‌خوان نبود؛ کاندید فعلی این را با `1.6.5` / `24` اصلاح می‌کند، بدون جابه‌جایی یا بازنویسی تگ‌های قبلی. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند؛ کاندید شاخه `1.7.2` / `26` است. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 

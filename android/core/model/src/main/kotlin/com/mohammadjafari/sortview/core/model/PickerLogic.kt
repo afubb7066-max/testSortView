@@ -54,6 +54,17 @@ fun anchorStorageRoot(file: File, maxDepth: Int = 8): File {
 }
 
 /**
+ * Whether the picker may select its current directory. Source picks may use a
+ * whole volume root; category destinations must be a child folder.
+ */
+fun canPickCurrentFolder(current: File?, browseRoot: File?, allowRootPick: Boolean): Boolean {
+    val dir = current ?: return false
+    if (allowRootPick) return true
+    val root = browseRoot ?: return false
+    return !Paths.samePath(dir, root)
+}
+
+/**
  * Computes the next directory when navigating Up from [current] within [root].
  * Returns `null` when already at [root] (caller should exit browse mode back to
  * the storages dashboard).
