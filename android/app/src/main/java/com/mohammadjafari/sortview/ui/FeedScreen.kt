@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.resolveQuickCategories
 import com.mohammadjafari.sortview.core.model.typeAllowed
 import com.mohammadjafari.sortview.fs.Paths
@@ -44,14 +45,19 @@ import com.mohammadjafari.sortview.ui.feed.FeedEmptyState
 import com.mohammadjafari.sortview.ui.feed.FeedLoadingState
 import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedPagerViewport
+import com.mohammadjafari.sortview.ui.feed.FeedRangeBatchVisibilityEffect
+import com.mohammadjafari.sortview.ui.feed.FeedRangeOverlays
 import com.mohammadjafari.sortview.ui.feed.FeedRailAndTools
 import com.mohammadjafari.sortview.ui.feed.FeedScreenOverlays
+import com.mohammadjafari.sortview.ui.feed.nextFeedPathAfterRange
+import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.FeedScrims
 import com.mohammadjafari.sortview.ui.feed.FeedTopBar
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -69,6 +75,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val feedTools = rememberFeedToolsUiState()
+    val rangeUi = rememberFeedRangeUiState()
 
     var hidden by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(st.thumbGeneration) { hidden = emptySet() }
@@ -82,6 +89,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 (feedTools.showReviewed || file.path !in st.reviewedPaths || file.path !in st.checkedReviewedPaths) }
         }
     }
+    val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
 
     val overlay = rememberFeedScreenOverlayState()
@@ -175,6 +183,47 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         scope.launch { delay(350); sending = false }
     }
 
+    fun sendRange(paths: List<String>, category: Category) {
+        val uniquePaths = paths.distinct()
+        if (uniquePaths.isEmpty()) return
+        if (uniquePaths.any { it !in feedPaths }) {
+            rangeUi.showSheet = false
+            rangeUi.initialPaths = null
+            rangeUi.feedChangedNotice = true
+            return
+        }
+        val nextPath = nextFeedPathAfterRange(feedPaths, uniquePaths)
+        rangeUi.showSheet = false
+        rangeUi.initialPaths = null
+        rangeUi.anchor = null
+        rangeUi.feedChangedNotice = false
+        uniquePaths.forEach(playerState::releasePath)
+        hidden = hidden + uniquePaths.toSet()
+        scrollBackTo = nextPath
+        scope.launch {
+            val report = try {
+                vm.sendPathsToCategory(uniquePaths, category.path)
+            } catch (cancelled: CancellationException) {
+                hidden = hidden - uniquePaths.toSet()
+                throw cancelled
+            } catch (_: Exception) {
+                hidden = hidden - uniquePaths.toSet()
+                snackbar.showSnackbar(context.getString(R.string.err_invalid_category_destination))
+                return@launch
+            }
+            if (report.isComplete) {
+                hidden = hidden - report.files.map { it.path }.toSet()
+            } else {
+                rangeUi.pendingBatchIds = rangeUi.pendingBatchIds + report.batchId
+            }
+        }
+    }
+
+    FeedRangeBatchVisibilityEffect(vm, rangeUi.pendingBatchIds) { report ->
+        rangeUi.pendingBatchIds = rangeUi.pendingBatchIds - report.batchId
+        hidden = hidden - report.files.map { it.path }.toSet()
+    }
+
     LaunchedEffect(seekHint) { if (seekHint != null) { delay(500); seekHint = null } }
     InvalidDestinationSnackbarEffect(st.status, snackbar, includeCategoryValidation = true)
     LaunchedEffect(scrollBackTo, feedFiles.size, st.thumbGeneration) {
@@ -192,8 +241,9 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             overlay.showSwipeGuide = true
         }
     }
-    LaunchedEffect(feedFiles.size) {
-        if (feedFiles.isNotEmpty() && pagerState.currentPage > feedFiles.size - 1) {
+    LaunchedEffect(feedFiles.size, scrollBackTo) {
+        val targetExists = scrollBackTo?.let { target -> feedFiles.any { it.path == target } } == true
+        if (!targetExists && feedFiles.isNotEmpty() && pagerState.currentPage > feedFiles.size - 1) {
             pagerState.scrollToPage(feedFiles.size - 1)
         }
     }
@@ -275,6 +325,11 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                     scrollBackTo = restored?.firstOrNull()
                 },
                 onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },
+                onSelectRange = {
+                    rangeUi.initialPaths = null
+                    rangeUi.feedChangedNotice = false
+                    rangeUi.showSheet = true
+                },
                 onOpenWith = { file ->
                     if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) overlay.confirmExecutablePath = file.path
                     else openWithSystem(context, vm, file.path, file.ext)
@@ -293,6 +348,14 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                 categoryAvatars = prefs.categoryAvatars,
                 onSendCategory = { cat -> sendCurrent(cat.path, cat.name) },
                 onLongPressCategory = { cat -> overlay.selectedCategory = cat },
+            )
+            FeedRangeOverlays(
+                state = rangeUi,
+                feedPaths = feedPaths,
+                currentPage = pagerState.currentPage,
+                categories = st.categories,
+                avatarPaths = prefs.categoryAvatars,
+                onConfirmSend = { paths, category -> sendRange(paths, category) },
             )
         }
     }

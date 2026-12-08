@@ -125,6 +125,31 @@
     <string name="feed_tools_range">Select a range</string>
     <string name="feed_tools_corrupt">Find corrupt files</string>
     <string name="feed_tools_coming_soon">Coming soon</string>
+    <string name="feed_range_sheet_title">Select a range</string>
+    <string name="feed_range_current_position">Current file: %1$d of %2$d</string>
+    <string name="feed_range_from_start">From the beginning through this file</string>
+    <string name="feed_range_from_start_hint">Include every file from the beginning through the current file.</string>
+    <string name="feed_range_through_end">From this file through the end</string>
+    <string name="feed_range_through_end_hint">Include the current file and everything after it.</string>
+    <string name="feed_range_anchor_action">Choose a start and end (A → B)</string>
+    <string name="feed_range_anchor_hint">Set this file as A, then move to B and finish the range.</string>
+    <string name="feed_range_choose_category">Choose a destination for %1$d files</string>
+    <string name="feed_range_back_to_actions">Change range</string>
+    <string name="feed_range_confirm_title">Move this range?</string>
+    <string name="feed_range_confirm_count">%1$d files will be sent to:</string>
+    <string name="feed_range_approx_size">Approximate total size: %1$s</string>
+    <string name="feed_range_size_checking">checking…</string>
+    <string name="feed_range_large_warning">Large selection: %1$d files. Double-check before moving.</string>
+    <string name="feed_range_confirm_send">Move range</string>
+    <string name="feed_range_anchor_start">Range starts at %1$s</string>
+    <string name="feed_range_anchor_end">Current endpoint: %1$s</string>
+    <string name="feed_range_anchor_swipe">Swipe to the file that should be the endpoint.</string>
+    <string name="feed_range_complete_here">Finish range here</string>
+    <string name="feed_range_feed_changed">The feed changed. Your range selection was cancelled.</string>
+    <string name="feed_range_dismiss">Dismiss</string>
+    <string name="sel_range_select">Select through here</string>
+    <string name="sel_range_armed">Tap an item to select through here</string>
+    <string name="sel_range_hint">The next tap extends from the last selected file to this one.</string>
 
     <!-- v1.2.0: feed fixes + Instagram-style polish -->
     <string name="feed_already_in_category">The file is already in {name}</string>

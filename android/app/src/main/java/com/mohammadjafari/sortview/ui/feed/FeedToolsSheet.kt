@@ -70,6 +70,7 @@ internal fun BoxScope.FeedRailAndTools(
     onOpenSend: () -> Unit,
     onUndoLast: () -> Unit,
     onToggleSound: () -> Unit,
+    onSelectRange: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
 ) {
     val context = LocalContext.current
@@ -95,6 +96,10 @@ internal fun BoxScope.FeedRailAndTools(
             currentFile = currentFile,
             onShowReviewedChange = { toolsState.showReviewed = it },
             onClearReviewed = { clearReviewed(vm, scope, snackbar, context) },
+            onSelectRange = {
+                toolsState.showToolsSheet = false
+                onSelectRange()
+            },
             onOpenWith = { file ->
                 toolsState.showToolsSheet = false
                 onOpenWith(file)
@@ -167,6 +172,7 @@ internal fun FeedToolsSheet(
     onClearReviewed: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
     onDismiss: () -> Unit,
+    onSelectRange: () -> Unit = {},
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -219,7 +225,9 @@ internal fun FeedToolsSheet(
             Text(stringResource(R.string.feed_tools_more), style = MaterialTheme.typography.titleSmall)
             FeedToolsPlaceholder(R.string.feed_tools_sort)
             FeedToolsPlaceholder(R.string.feed_tools_filter)
-            FeedToolsPlaceholder(R.string.feed_tools_range)
+            TextButton(onClick = onSelectRange, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.feed_tools_range))
+            }
             FeedToolsPlaceholder(R.string.feed_tools_corrupt)
             Spacer(Modifier.height(16.dp))
         }

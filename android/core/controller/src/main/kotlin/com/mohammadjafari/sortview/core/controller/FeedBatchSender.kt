@@ -19,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
 /**
- * Feed-only batch orchestration. Preflight and transfer outcomes stay per-file, while all
- * successful paths are pushed as one rail-Undo action after the batch has reported back.
+ * Shared feed/grid batch orchestration. Preflight and transfer outcomes stay per-file, while all
+ * successful paths are pushed as one Undo action after the batch has reported back.
  */
 class FeedBatchSender(
     private val scope: CoroutineScope,
@@ -28,7 +28,7 @@ class FeedBatchSender(
     private val undo: UndoController,
     private val feedUndoStack: FeedUndoStack,
     private val spaceCheck: TransferSpaceCheck = TransferSpaceCheck(),
-    private val onQueued: suspend (destinationPath: String, count: Int) -> Unit = { _, _ -> },
+    private val onQueued: suspend (destinationPath: String, count: Int, countAsFeed: Boolean) -> Unit = { _, _, _ -> },
 ) {
     private data class MutableFileResult(
         val path: String,
@@ -60,7 +60,11 @@ class FeedBatchSender(
     }
 
     /** Check capacity on IO, enqueue one journal/undo batch, then report terminal outcomes. */
-    suspend fun sendPathsToCategory(paths: List<String>, destinationPath: String): FeedBatchSendReport {
+    suspend fun sendPathsToCategory(
+        paths: List<String>,
+        destinationPath: String,
+        countAsFeed: Boolean = true,
+    ): FeedBatchSendReport {
         val uniquePaths = paths.distinct()
         val batch = MutableBatch(
             id = ids.incrementAndGet(),
@@ -118,7 +122,7 @@ class FeedBatchSender(
         }
 
         val accepted = synchronized(lock) { batch.enqueuedCount }
-        if (accepted > 0) onQueued(destinationPath, accepted)
+        if (accepted > 0) onQueued(destinationPath, accepted, countAsFeed)
         return report(batch.id)
     }
 

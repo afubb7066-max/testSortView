@@ -72,6 +72,27 @@ class SortGridContentTest {
     }
 
     @Test
+    fun armedRangeSelectionUsesTheThroughHereCallback() {
+        val ranges = CopyOnWriteArrayList<String>()
+        showGrid(
+            state = SortUiState(
+                files = listOf(file),
+                selection = setOf("/start"),
+                selectionMode = true,
+                selectionAnchorPath = "/start",
+                selectionRangeArmed = true,
+            ),
+            previews = CopyOnWriteArrayList(),
+            selections = CopyOnWriteArrayList(),
+            longPresses = CopyOnWriteArrayList(),
+            rangeSelections = ranges,
+        )
+
+        composeRule.onNode(hasClickAction()).performClick()
+        composeRule.runOnIdle { assertEquals(listOf(file.path), ranges.toList()) }
+    }
+
+    @Test
     fun longPressForwardsTheTilePathToSelectionCallback() {
         val previews = CopyOnWriteArrayList<String>()
         val selections = CopyOnWriteArrayList<String>()
@@ -92,6 +113,7 @@ class SortGridContentTest {
         previews: MutableList<String>,
         selections: MutableList<String>,
         longPresses: MutableList<String>,
+        rangeSelections: MutableList<String> = CopyOnWriteArrayList(),
     ) {
         composeRule.setContent {
             MaterialTheme {
@@ -105,6 +127,7 @@ class SortGridContentTest {
                     onOpenPreview = { previews += it },
                     onTileTap = { selections += it },
                     onTileLongPress = { longPresses += it },
+                    onSelectThroughHere = { rangeSelections += it },
                 )
             }
         }

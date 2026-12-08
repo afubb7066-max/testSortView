@@ -68,6 +68,8 @@ class ScanController<T : Any>(
                         scanning = false,
                         selection = emptySet(),
                         selectionMode = false,
+                        selectionAnchorPath = null,
+                        selectionRangeArmed = false,
                         movingPaths = emptySet(),
                         errorPaths = emptySet(),
                         status = statusOf(MsgKey.MSG_PLEASE_SELECT_FOLDER),
@@ -81,6 +83,8 @@ class ScanController<T : Any>(
                     files = emptyList(),
                     selection = emptySet(),
                     selectionMode = false,
+                    selectionAnchorPath = null,
+                    selectionRangeArmed = false,
                     movingPaths = emptySet(),
                     errorPaths = emptySet(),
                     foundCount = 0,
@@ -341,6 +345,8 @@ class ScanController<T : Any>(
                     // selection state.
                     selection = emptySet(),
                     selectionMode = false,
+                    selectionAnchorPath = null,
+                    selectionRangeArmed = false,
                     movingPaths = emptySet(),
                     errorPaths = emptySet(),
                     status = if (fresh) {

@@ -16,6 +16,7 @@ import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.ui.grid.GridSelectionController
 import java.io.File
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -219,6 +220,25 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { GridSelectionController.onTileLongPress(it, path) }
     }
 
+    fun toggleRangeSelection() {
+        _state.update { GridSelectionController.toggleRangeSelection(it) }
+    }
+
+    fun selectThroughHere(path: String) {
+        _state.update { current ->
+            GridSelectionController.selectThroughHere(current, current.files.map { it.path }, path)
+        }
+    }
+
+    fun sendSelectionToCategory(categoryPath: String) {
+        val current = _state.value
+        if (!current.selectionMode || current.selection.isEmpty()) return
+        val paths = current.selection.toList()
+        viewModelScope.launch {
+            feed.sendPathsToCategory(paths, categoryPath, countAsFeed = false)
+        }
+    }
+
     fun exitSelectionMode() {
         _state.update { GridSelectionController.exitSelectionMode(it) }
     }
@@ -246,7 +266,14 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoLastMove() = undoCtl.undoLastMove()
 
-    fun onDigit(k: Int) = category.onDigit(k)
+    fun onDigit(k: Int) {
+        val current = _state.value
+        if (current.selectionMode && current.selection.isNotEmpty() && k in current.categories.indices) {
+            sendSelectionToCategory(current.categories[k].path)
+        } else {
+            category.onDigit(k)
+        }
+    }
 
     // ---------------- feed mode & category avatars ----------------
 
@@ -287,8 +314,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun sendPathToCategory(path: String, categoryPath: String): Boolean =
         feed.sendPathToCategory(path, categoryPath)
 
-    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String): FeedBatchSendReport =
-        feed.sendPathsToCategory(paths, categoryPath)
+    suspend fun sendPathsToCategory(
+        paths: List<String>,
+        categoryPath: String,
+        countAsFeed: Boolean = true,
+    ): FeedBatchSendReport = feed.sendPathsToCategory(paths, categoryPath, countAsFeed)
 
     fun cancelPendingSend(path: String): Boolean = feed.cancelPendingSend(path)
 
