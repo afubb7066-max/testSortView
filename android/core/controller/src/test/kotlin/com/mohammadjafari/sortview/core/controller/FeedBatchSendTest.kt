@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,7 +51,7 @@ class FeedBatchSendTest {
             return true
         }
 
-        override fun enqueueBatch(requests: List<TransferEnqueueRequest>): List<Boolean {
+        override fun enqueueBatch(requests: List<TransferEnqueueRequest>): List<Boolean> {
             requests.forEach { enqueued += it.src to it.dstDir }
             return requests.map { true }
         }
