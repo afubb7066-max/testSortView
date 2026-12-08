@@ -62,6 +62,13 @@ class FeedRangeSelectorTest {
     }
 
     @Test
+    fun `pager target is the next surviving item or the previous item at the end`() {
+        assertEquals(paths[3], nextFeedPathAfterRange(paths, paths.take(3)))
+        assertEquals(paths[0], nextFeedPathAfterRange(paths, paths.drop(1)))
+        assertNull(nextFeedPathAfterRange(paths, paths))
+    }
+
+    @Test
     fun `invalid indexes produce no range or a cancellation`() {
         val anchor = requireNotNull(FeedRangeSelector.beginAnchor(paths, anchorIndex = 0))
 

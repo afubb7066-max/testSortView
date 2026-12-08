@@ -31,6 +31,10 @@ data class SortUiState(
     // selection
     val selection: Set<String> = emptySet(),
     val selectionMode: Boolean = false,
+    /** Most recently added selected path; used as the start for grid range selection. */
+    val selectionAnchorPath: String? = null,
+    /** One-shot gesture mode: the next grid tap extends selection through that tile. */
+    val selectionRangeArmed: Boolean = false,
     // tile tints
     val movingPaths: Set<String> = emptySet(),
     val errorPaths: Set<String> = emptySet(),

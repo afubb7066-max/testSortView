@@ -3,6 +3,9 @@ package com.mohammadjafari.sortview.ui.grid
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,6 +51,7 @@ internal fun SortGridContent(
     onOpenPreview: (String) -> Unit,
     onTileTap: (String) -> Unit,
     onTileLongPress: (String) -> Unit,
+    onSelectThroughHere: (String) -> Unit,
 ) {
     PullToRefreshBox(
         isRefreshing = state.scanning,
@@ -70,7 +74,11 @@ internal fun SortGridContent(
                     thumbGeneration = state.thumbGeneration,
                     tileHeight = thumbSize,
                     onClick = {
-                        if (state.selectionMode) onTileTap(file.path) else onOpenPreview(file.path)
+                        if (state.selectionMode) {
+                            if (state.selectionRangeArmed) onSelectThroughHere(file.path) else onTileTap(file.path)
+                        } else {
+                            onOpenPreview(file.path)
+                        }
                     },
                     onLongClick = { onTileLongPress(file.path) },
                 )
@@ -80,34 +88,63 @@ internal fun SortGridContent(
 }
 
 /** Selection-mode actions shown above the grid. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GridSelectionToolbar(
     selection: Set<String>,
+    rangeSelectionArmed: Boolean,
     onPreview: (String) -> Unit,
     onSelectAll: () -> Unit,
     onClear: () -> Unit,
+    onToggleRangeSelection: () -> Unit,
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start,
-    ) {
-        Text(
-            text = context.resolveStatus(statusOf(R.string.sel_count, "n" to selection.size)),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f),
-        )
-        if (selection.size == 1) {
-            TextButton(onClick = { onPreview(selection.first()) }) {
-                Text(stringResource(R.string.preview_title))
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start,
+        ) {
+            Text(
+                text = context.resolveStatus(statusOf(R.string.sel_count, "n" to selection.size)),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+            if (selection.size == 1) {
+                TextButton(onClick = { onPreview(selection.first()) }) {
+                    Text(stringResource(R.string.preview_title))
+                }
+            }
+            IconButton(onClick = onExit) {
+                Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_cancel))
             }
         }
-        TextButton(onClick = onSelectAll) { Text(stringResource(R.string.sel_select_all)) }
-        TextButton(onClick = onClear) { Text(stringResource(R.string.sel_clear)) }
-        IconButton(onClick = onExit) {
-            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_cancel))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            TextButton(onClick = onSelectAll) { Text(stringResource(R.string.sel_select_all)) }
+            TextButton(onClick = onClear) { Text(stringResource(R.string.sel_clear)) }
+            TextButton(
+                onClick = onToggleRangeSelection,
+                enabled = selection.isNotEmpty(),
+            ) {
+                Text(
+                    stringResource(
+                        if (rangeSelectionArmed) R.string.sel_range_armed else R.string.sel_range_select,
+                    ),
+                )
+            }
+        }
+        if (rangeSelectionArmed) {
+            Text(
+                text = stringResource(R.string.sel_range_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            )
         }
     }
 }

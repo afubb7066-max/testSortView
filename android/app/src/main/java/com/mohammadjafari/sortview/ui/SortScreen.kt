@@ -183,9 +183,11 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
         if (st.selectionMode) {
             GridSelectionToolbar(
                 selection = st.selection,
+                rangeSelectionArmed = st.selectionRangeArmed,
                 onPreview = vm::openPreview,
                 onSelectAll = vm::selectAll,
                 onClear = vm::clearSelection,
+                onToggleRangeSelection = vm::toggleRangeSelection,
                 onExit = vm::exitSelectionMode,
             )
         }
@@ -200,6 +202,7 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
             onOpenPreview = vm::openPreview,
             onTileTap = vm::onTileTap,
             onTileLongPress = vm::onTileLongPress,
+            onSelectThroughHere = vm::selectThroughHere,
         )
 
         Surface(tonalElevation = 2.dp) {
@@ -246,7 +249,8 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
                                 onAction = { action -> vm.onCategoryMenuAction(action, idx) },
                                 onClick = {
                                     confirmHaptic(view)
-                                    vm.onCategoryTap(idx)
+                                    if (st.selectionMode && st.selection.isNotEmpty()) vm.sendSelectionToCategory(cat.path)
+                                    else vm.onCategoryTap(idx)
                                 },
                                 onLongClick = { vm.openCategoryMenu(idx) },
                             )

@@ -71,9 +71,9 @@ class FeedController(
         state = state,
         undo = undo,
         feedUndoStack = feedUndoStack,
-        onQueued = { destination, count ->
+        onQueued = { destination, count, countAsFeed ->
             bumpCategoryUsage(destination, count)
-            state.update { it.copy(feedSentTotal = it.feedSentTotal + count) }
+            if (countAsFeed) state.update { it.copy(feedSentTotal = it.feedSentTotal + count) }
         },
     )
     val feedBatchReports: StateFlow<List<FeedBatchSendReport>> get() = feedBatchSender.reports
@@ -199,8 +199,8 @@ class FeedController(
 
     // ---------------- feed sends (v1.1.0) ----------------
 
-    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String): FeedBatchSendReport =
-        feedBatchSender.sendPathsToCategory(paths, categoryPath)
+    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String, countAsFeed: Boolean = true): FeedBatchSendReport =
+        feedBatchSender.sendPathsToCategory(paths, categoryPath, countAsFeed)
 
     /**
      * Feed-mode single-file send (v1.1.0). The FeedScreen releases the
