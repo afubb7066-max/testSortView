@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
-import com.mohammadjafari.sortview.media.MediaGroup
+import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.ui.SortViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +61,7 @@ internal fun rememberFeedToolsUiState(): FeedToolsUiState = remember { FeedTools
 internal fun BoxScope.FeedRailAndTools(
     vm: SortViewModel,
     state: SortUiState,
+    prefs: FeedPrefs,
     currentFile: SortFile?,
     currentIsMedia: Boolean,
     soundOn: Boolean,
@@ -72,10 +73,36 @@ internal fun BoxScope.FeedRailAndTools(
     onToggleSound: () -> Unit,
     onSelectRange: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
+    onOpenCorrupt: () -> Unit = {},
+    onToggleAutoplay: () -> Unit = {},
+    onToggleLoop: () -> Unit = {},
+    onToggleQuickDock: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     FeedBatchSummaryEffect(vm, snackbar)
+    FeedQuickShortcutBar(
+        selectedIds = prefs.quickShortcuts,
+        currentFile = currentFile,
+        currentReviewed = currentFile?.path?.let(state.reviewedPaths::contains) == true,
+        reviewedReady = state.reviewedStoreReady,
+        showReviewed = toolsState.showReviewed,
+        soundOn = prefs.soundOn,
+        autoplay = prefs.autoplay,
+        loop = prefs.loop,
+        quickDockShown = prefs.showQuickDock,
+        onOpenWith = onOpenWith,
+        onFindCorrupt = onOpenCorrupt,
+        onSelectRange = onSelectRange,
+        onToggleReviewed = { file -> toggleReviewedWithUndo(vm, file.path, scope, snackbar, context) },
+        onToggleShowReviewed = { toolsState.showReviewed = !toolsState.showReviewed },
+        onToggleSound = onToggleSound,
+        onToggleAutoplay = onToggleAutoplay,
+        onToggleLoop = onToggleLoop,
+        onToggleQuickDock = onToggleQuickDock,
+        onOpenSettings = onOpenSettings,
+    )
     FeedRightRail(
         currentFile = currentFile,
         currentIsMedia = currentIsMedia,
@@ -104,12 +131,16 @@ internal fun BoxScope.FeedRailAndTools(
                 toolsState.showToolsSheet = false
                 onOpenWith(file)
             },
+            onFindCorrupt = {
+                toolsState.showToolsSheet = false
+                onOpenCorrupt()
+            },
             onDismiss = { toolsState.showToolsSheet = false },
         )
     }
 }
 
-private fun toggleReviewedWithUndo(
+internal fun toggleReviewedWithUndo(
     vm: SortViewModel,
     path: String,
     scope: CoroutineScope,
@@ -173,6 +204,7 @@ internal fun FeedToolsSheet(
     onOpenWith: (SortFile) -> Unit,
     onDismiss: () -> Unit,
     onSelectRange: () -> Unit = {},
+    onFindCorrupt: () -> Unit = {},
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -214,7 +246,7 @@ internal fun FeedToolsSheet(
             ) {
                 Text(stringResource(R.string.feed_clear_reviewed))
             }
-            currentFile?.takeIf { it.group != MediaGroup.IMAGE }?.let { file ->
+            currentFile?.let { file ->
                 TextButton(onClick = { onOpenWith(file) }) {
                     Text(stringResource(R.string.feed_open_with))
                 }
@@ -228,7 +260,9 @@ internal fun FeedToolsSheet(
             TextButton(onClick = onSelectRange, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_tools_range))
             }
-            FeedToolsPlaceholder(R.string.feed_tools_corrupt)
+            TextButton(onClick = onFindCorrupt, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.feed_tools_corrupt))
+            }
             Spacer(Modifier.height(16.dp))
         }
     }

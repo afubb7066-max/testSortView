@@ -142,6 +142,7 @@ class FeedController(
     /** v1.3.0: show / hide the bottom quick-shortcut bar. */
     fun setShowQuickDock(on: Boolean) =
         saveFeedPrefs(_feedPrefs.value.copy(showQuickDock = on))
+    fun setFeedQuickShortcuts(ids: List<String>) = saveFeedPrefs(_feedPrefs.value.copy(quickShortcuts = ids.distinct()))
 
     /** v1.3.0: the one-time swipe guide has been acknowledged. */
     fun setSwipeGuideSeen() = saveFeedPrefs(_feedPrefs.value.copy(swipeGuideSeen = true))

@@ -35,6 +35,7 @@ class FeedPrefsTest {
         assertTrue(p.categoryAvatars.isEmpty())
         assertTrue(p.categoryUsage.isEmpty())
         assertTrue(p.showQuickDock)
+        assertTrue(p.quickShortcuts.isEmpty())
         assertFalse(p.swipeGuideSeen)
     }
 
@@ -49,6 +50,7 @@ class FeedPrefsTest {
             loop = false,
             typeFilter = listOf("IMAGE", "VIDEO"),
             language = "fa",
+            quickShortcuts = listOf("find_corrupt", "select_range", "sound", "settings", "open_with"),
         )
         val text = json.encodeToString(FeedPrefs.serializer(), p)
         val back = json.decodeFromString(FeedPrefs.serializer(), text)
@@ -56,6 +58,7 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"soundOn\""))
         assertTrue(text.contains("\"typeFilter\""))
         assertTrue(text.contains("\"language\""))
+        assertTrue(text.contains("\"quickShortcuts\""))
     }
 
     @Test

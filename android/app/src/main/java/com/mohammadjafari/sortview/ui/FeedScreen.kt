@@ -1,6 +1,5 @@
 package com.mohammadjafari.sortview.ui
 
-import android.content.Context
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
@@ -67,7 +66,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
+fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit = {}) {
     val st by vm.state.collectAsState()
     val prefs by vm.feedPrefs.collectAsState()
     val context = LocalContext.current
@@ -219,6 +218,27 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         }
     }
 
+    fun openWithSystem(path: String, ext: String) {
+        val error = SystemPlayer.openWithSystemApp(context, path, ext)
+        if (error == null) {
+            vm.notifyOpenedWithSystemPlayer()
+        } else {
+            val message = error.toLocalizedMessage(context)
+            vm.notifyCannotOpen(message)
+            scope.launch {
+                snackbar.showSnackbar(
+                    message = context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to message)),
+                    duration = SnackbarDuration.Long,
+                )
+            }
+        }
+    }
+
+    fun requestOpenWith(file: SortFile) {
+        if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) overlay.confirmExecutablePath = file.path
+        else openWithSystem(file.path, file.ext)
+    }
+
     FeedRangeBatchVisibilityEffect(vm, rangeUi.pendingBatchIds) { report ->
         rangeUi.pendingBatchIds = rangeUi.pendingBatchIds - report.batchId
         hidden = hidden - report.files.map { it.path }.toSet()
@@ -312,6 +332,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
             FeedRailAndTools(
                 vm = vm,
                 state = st,
+                prefs = prefs,
                 currentFile = currentFile,
                 currentIsMedia = currentIsMedia,
                 soundOn = prefs.soundOn,
@@ -330,10 +351,12 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
                     rangeUi.feedChangedNotice = false
                     rangeUi.showSheet = true
                 },
-                onOpenWith = { file ->
-                    if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) overlay.confirmExecutablePath = file.path
-                    else openWithSystem(context, vm, file.path, file.ext)
-                },
+                onOpenWith = { file -> requestOpenWith(file) },
+                onOpenCorrupt = onOpenCorrupt,
+                onToggleAutoplay = { vm.setFeedAutoplay(!prefs.autoplay) },
+                onToggleLoop = { vm.setFeedLoop(!prefs.loop) },
+                onToggleQuickDock = { vm.setShowQuickDock(!prefs.showQuickDock) },
+                onOpenSettings = { overlay.showSettings = true },
             )
             FeedBottomOverlay(
                 snackbar = snackbar,
@@ -368,11 +391,6 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit) {
         overlay = overlay,
         onSend = { category -> sendCurrent(category.path, category.name) },
         onOpenQuickCategoryPicker = openQuickCategoryPicker,
-        onOpenWithSystem = { path, ext -> openWithSystem(context, vm, path, ext) },
+        onOpenWithSystem = { path, ext -> openWithSystem(path, ext) },
     )
-}
-
-private fun openWithSystem(context: Context, vm: SortViewModel, path: String, ext: String) {
-    val err = SystemPlayer.openWithSystemApp(context, path, ext)
-    if (err == null) vm.notifyOpenedWithSystemPlayer() else vm.notifyCannotOpen(err)
 }

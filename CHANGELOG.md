@@ -1,5 +1,23 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.4 — میان‌برهای فید، بازکردن همهٔ فایل‌ها و اسکن خرابی / Feed shortcuts, universal Open with, and corrupt scan entry
+
+### فارسی
+
+- انتخاب و ذخیرهٔ پایدار ۱۰ میان‌بر اختیاری برای فید؛ انتخاب خالی نوار تازه‌ای اضافه نمی‌کند و دکمه‌های اصلی فید دست‌نخورده می‌مانند.
+- «بازکردن با» حالا در ابزارهای فید برای تصویرها هم نمایش داده می‌شود؛ نوع ناشناخته و نبودن برنامهٔ سازگار پیام روشن دارند و تأیید بازکردن فایل اجرایی حفظ شده است.
+- «یافتن فایل‌های خراب» در ابزارهای فید اکنون صفحهٔ واقعی اسکن سلامت را باز می‌کند.
+- تست‌های رگرسیون برای ذخیرهٔ میان‌برها، نمایش/اجرای عمل‌ها، بازکردن با برای تصویر و خطای نوع ناشناخته اضافه شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.4` / `versionCode 28`.
+
+### English
+
+- Added ten opt-in, persisted feed shortcuts. An empty selection adds no new UI, and the existing primary feed controls remain unchanged.
+- Feed tools now offer “Open with” for images as well as other files. Unknown types and missing compatible handlers produce clear errors; executable-file confirmation remains in place.
+- “Find corrupt files” in Feed tools now opens the existing integrity-scanner screen.
+- Added regressions for shortcut persistence, rendering/action routing, image Open-with availability, and unknown-type errors.
+- **Build version:** `versionName 1.7.4` / `versionCode 28`.
+
 ## 1.7.3 — اصلاح تکمیلی مسیر مقصد / Destination validation follow-up
 
 ### فارسی
@@ -74,7 +92,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. `v1.7.2` با `versionCode 26` منتشر شده است؛ نسخهٔ متناظر با اصلاح تکمیلی این تاریخچه `1.7.3` / `versionCode 27` است. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` / `26` و `v1.7.3` / `27` باقی می‌مانند؛ این کاندید از metadata `1.7.4` / `28` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 
