@@ -174,6 +174,7 @@ fun RootApp(vm: SortViewModel = viewModel()) {
         var surface by rememberSaveable {
             mutableIntStateOf(if (folderReady) SURFACE_FEED else SURFACE_SETUP)
         }
+        var corruptReturnSurface by rememberSaveable { mutableIntStateOf(SURFACE_SETUP) }
 
         // v1.2.0 fix of the v1.1.0 first-pick bug: the ViewModel bumps
         // folderSelectionEvent on EVERY confirmed source-folder pick — the
@@ -206,7 +207,10 @@ fun RootApp(vm: SortViewModel = viewModel()) {
             SURFACE_FEED -> FeedScreen(
                 vm,
                 onBack = { surface = SURFACE_SETUP },
-                onOpenCorrupt = { surface = SURFACE_CORRUPT },
+                onOpenCorrupt = {
+                    corruptReturnSurface = SURFACE_FEED
+                    surface = SURFACE_CORRUPT
+                },
             )
             SURFACE_GRID -> SortScreen(
                 vm,
@@ -215,13 +219,16 @@ fun RootApp(vm: SortViewModel = viewModel()) {
             )
             SURFACE_CORRUPT -> CorruptFilesScreen(
                 vm,
-                onBack = { surface = SURFACE_SETUP },
+                onBack = { surface = corruptReturnSurface },
             )
             else -> HomeSetupScreen(
                 vm,
                 onOpenFeed = { surface = SURFACE_FEED },
                 onOpenGrid = { surface = SURFACE_GRID },
-                onOpenCorrupt = { surface = SURFACE_CORRUPT },
+                onOpenCorrupt = {
+                    corruptReturnSurface = SURFACE_SETUP
+                    surface = SURFACE_CORRUPT
+                },
             )
         }
     } else {
