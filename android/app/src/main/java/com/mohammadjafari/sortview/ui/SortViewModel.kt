@@ -7,7 +7,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
-import com.mohammadjafari.sortview.core.controller.toggleFeedQuickShortcut
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.session.FolderSession
@@ -309,10 +308,6 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun setAppLanguage(lang: String) = feed.setAppLanguage(lang)
 
     fun setShowQuickDock(on: Boolean) = feed.setShowQuickDock(on)
-
-    fun setFeedQuickShortcuts(ids: List<String>) = feed.setFeedQuickShortcuts(ids)
-
-    fun toggleFeedQuickShortcut(id: String) = feed.toggleFeedQuickShortcut(id)
 
     fun setSwipeGuideSeen() = feed.setSwipeGuideSeen()
 

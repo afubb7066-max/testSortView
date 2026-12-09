@@ -34,8 +34,6 @@ data class FeedPrefs(
     val categoryUsage: Map<String, Int> = emptyMap(),
     /** v1.3.0: show the bottom quick-shortcut bar. */
     val showQuickDock: Boolean = true,
-    /** v1.7.4: optional feed action shortcuts; empty keeps the existing layout unchanged. */
-    val quickShortcuts: List<String> = emptyList(),
     /** v1.3.0: the one-time swipe-quick-send guide has been shown already. */
     val swipeGuideSeen: Boolean = false,
     /** v1.5.1: last folders picked in the storage picker (newest first, max 5). */

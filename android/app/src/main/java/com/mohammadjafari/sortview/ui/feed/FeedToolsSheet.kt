@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
-import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.ui.SortViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +60,6 @@ internal fun rememberFeedToolsUiState(): FeedToolsUiState = remember { FeedTools
 internal fun BoxScope.FeedRailAndTools(
     vm: SortViewModel,
     state: SortUiState,
-    prefs: FeedPrefs,
     currentFile: SortFile?,
     currentIsMedia: Boolean,
     soundOn: Boolean,
@@ -72,37 +70,15 @@ internal fun BoxScope.FeedRailAndTools(
     onUndoLast: () -> Unit,
     onToggleSound: () -> Unit,
     onSelectRange: () -> Unit,
+    onRangeFromStart: () -> Unit,
+    onRangeThroughEnd: () -> Unit,
+    onBeginRange: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
     onOpenCorrupt: () -> Unit = {},
-    onToggleAutoplay: () -> Unit = {},
-    onToggleLoop: () -> Unit = {},
-    onToggleQuickDock: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     FeedBatchSummaryEffect(vm, snackbar)
-    FeedQuickShortcutBar(
-        selectedIds = prefs.quickShortcuts,
-        currentFile = currentFile,
-        currentReviewed = currentFile?.path?.let(state.reviewedPaths::contains) == true,
-        reviewedReady = state.reviewedStoreReady,
-        showReviewed = toolsState.showReviewed,
-        soundOn = prefs.soundOn,
-        autoplay = prefs.autoplay,
-        loop = prefs.loop,
-        quickDockShown = prefs.showQuickDock,
-        onOpenWith = onOpenWith,
-        onFindCorrupt = onOpenCorrupt,
-        onSelectRange = onSelectRange,
-        onToggleReviewed = { file -> toggleReviewedWithUndo(vm, file.path, scope, snackbar, context) },
-        onToggleShowReviewed = { toolsState.showReviewed = !toolsState.showReviewed },
-        onToggleSound = onToggleSound,
-        onToggleAutoplay = onToggleAutoplay,
-        onToggleLoop = onToggleLoop,
-        onToggleQuickDock = onToggleQuickDock,
-        onOpenSettings = onOpenSettings,
-    )
     FeedRightRail(
         currentFile = currentFile,
         currentIsMedia = currentIsMedia,
@@ -110,6 +86,9 @@ internal fun BoxScope.FeedRailAndTools(
         feedUndoDepth = feedUndoDepth,
         reviewedReady = state.reviewedStoreReady,
         currentReviewed = currentFile?.path?.let(state.reviewedPaths::contains) == true,
+        onRangeFromStart = onRangeFromStart,
+        onRangeThroughEnd = onRangeThroughEnd,
+        onBeginRange = onBeginRange,
         onOpenSend = onOpenSend,
         onUndoLast = onUndoLast,
         onToggleSound = onToggleSound,

@@ -24,6 +24,22 @@ internal class FeedRangeUiState {
 @Composable
 internal fun rememberFeedRangeUiState(): FeedRangeUiState = remember { FeedRangeUiState() }
 
+internal fun FeedRangeUiState.showForPaths(paths: List<String>) {
+    if (paths.isEmpty()) return
+    anchor = null
+    initialPaths = paths
+    feedChangedNotice = false
+    showSheet = true
+}
+
+internal fun FeedRangeUiState.beginAnchor(paths: List<String>, currentIndex: Int) {
+    val created = FeedRangeSelector.beginAnchor(paths, currentIndex) ?: return
+    showSheet = false
+    initialPaths = null
+    anchor = created
+    feedChangedNotice = false
+}
+
 /** Reveals files whose batch send ended unsuccessfully, while successful files leave the source list. */
 @Composable
 internal fun FeedRangeBatchVisibilityEffect(
