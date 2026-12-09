@@ -39,6 +39,7 @@ import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.SystemPlayer
 import com.mohammadjafari.sortview.ui.feed.FeedBottomOverlay
+import com.mohammadjafari.sortview.ui.feed.beginAnchor
 import com.mohammadjafari.sortview.ui.feed.FeedCenterIndicators
 import com.mohammadjafari.sortview.ui.feed.FeedEmptyState
 import com.mohammadjafari.sortview.ui.feed.FeedLoadingState
@@ -46,12 +47,14 @@ import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedPagerViewport
 import com.mohammadjafari.sortview.ui.feed.FeedRangeBatchVisibilityEffect
 import com.mohammadjafari.sortview.ui.feed.FeedRangeOverlays
+import com.mohammadjafari.sortview.ui.feed.FeedRangeSelector
 import com.mohammadjafari.sortview.ui.feed.FeedRailAndTools
 import com.mohammadjafari.sortview.ui.feed.FeedScreenOverlays
 import com.mohammadjafari.sortview.ui.feed.nextFeedPathAfterRange
 import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
+import com.mohammadjafari.sortview.ui.feed.showForPaths
 import com.mohammadjafari.sortview.ui.feed.FeedScrims
 import com.mohammadjafari.sortview.ui.feed.FeedTopBar
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
@@ -110,7 +113,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     fun playsAsMediaVideo(f: SortFile): Boolean =
         if (f.ext.lowercase() == "ts") videoVerdicts[f.path] ?: false else true
 
-    val currentFile = feedFiles.getOrNull(pagerState.currentPage)
+    val currentPage = pagerState.currentPage
+    val currentFile = feedFiles.getOrNull(currentPage)
     val currentIsMedia = currentFile?.let {
         (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
     } == true
@@ -332,7 +336,6 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             FeedRailAndTools(
                 vm = vm,
                 state = st,
-                prefs = prefs,
                 currentFile = currentFile,
                 currentIsMedia = currentIsMedia,
                 soundOn = prefs.soundOn,
@@ -351,12 +354,11 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
                     rangeUi.feedChangedNotice = false
                     rangeUi.showSheet = true
                 },
+                onRangeFromStart = { rangeUi.showForPaths(FeedRangeSelector.fromBeginning(feedPaths, currentPage)) },
+                onRangeThroughEnd = { rangeUi.showForPaths(FeedRangeSelector.throughEnd(feedPaths, currentPage)) },
+                onBeginRange = { rangeUi.beginAnchor(feedPaths, pagerState.currentPage) },
                 onOpenWith = { file -> requestOpenWith(file) },
                 onOpenCorrupt = onOpenCorrupt,
-                onToggleAutoplay = { vm.setFeedAutoplay(!prefs.autoplay) },
-                onToggleLoop = { vm.setFeedLoop(!prefs.loop) },
-                onToggleQuickDock = { vm.setShowQuickDock(!prefs.showQuickDock) },
-                onOpenSettings = { overlay.showSettings = true },
             )
             FeedBottomOverlay(
                 snackbar = snackbar,

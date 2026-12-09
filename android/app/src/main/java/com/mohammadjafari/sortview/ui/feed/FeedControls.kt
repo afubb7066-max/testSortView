@@ -61,10 +61,11 @@ internal fun RailButton(
     icon: @Composable () -> Unit,
     label: String,
     badge: Int? = null,
+    showLabel: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(64.dp),
+        modifier = Modifier.width(if (showLabel) 64.dp else 48.dp),
     ) {
         Box(
             modifier = Modifier
@@ -89,15 +90,17 @@ internal fun RailButton(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+        if (showLabel) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

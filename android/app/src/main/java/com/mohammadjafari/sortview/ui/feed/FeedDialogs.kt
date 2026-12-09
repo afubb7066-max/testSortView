@@ -144,8 +144,6 @@ internal fun FeedSettingsDialog(
     onToggleQuickCategory: (String) -> Unit,
     onSetSwipeLeft: (String?) -> Unit,
     onSetSwipeRight: (String?) -> Unit,
-    quickShortcutIds: List<String> = emptyList(),
-    onToggleQuickShortcut: (String) -> Unit = {},
 ) {
     val allGroups = remember { FEED_TYPE_OPTIONS.map { it.first } }
     AlertDialog(
@@ -153,11 +151,6 @@ internal fun FeedSettingsDialog(
         title = { Text(stringResource(R.string.feed_settings_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                FeedShortcutsSettings(
-                    selectedIds = quickShortcutIds,
-                    onToggle = onToggleQuickShortcut,
-                )
-                Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.feed_sound), style = MaterialTheme.typography.labelLarge)
                 SwitchRow(prefs.soundOn, onChecked = onSetSoundOn)
                 Spacer(Modifier.height(8.dp))
