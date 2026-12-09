@@ -35,6 +35,7 @@ import com.mohammadjafari.sortview.ui.feed.FeedRightRail
 import com.mohammadjafari.sortview.ui.feed.FeedSendSheet
 import com.mohammadjafari.sortview.ui.feed.FeedToolsSheet
 import com.mohammadjafari.sortview.ui.feed.FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG
+import com.mohammadjafari.sortview.ui.feed.FEED_TOOLS_SHEET_CONTENT_TEST_TAG
 import com.mohammadjafari.sortview.ui.picker.BrowsePage
 import com.mohammadjafari.sortview.ui.picker.PICKER_BROWSE_LIST_TEST_TAG
 import java.io.File
@@ -214,7 +215,10 @@ class ComposeUiRegressionTest {
             }
         }
 
+        val toolsContent = composeRule.onNodeWithTag(FEED_TOOLS_SHEET_CONTENT_TEST_TAG)
+        toolsContent.performScrollToNode(hasText("Open with…"))
         composeRule.onNodeWithText("Open with…").assertIsDisplayed().performClick()
+        toolsContent.performScrollToNode(hasText("Find corrupt files"))
         composeRule.onNodeWithText("Find corrupt files").assertIsDisplayed().performClick()
         composeRule.runOnIdle {
             assertEquals(1, openWithCalls.intValue)

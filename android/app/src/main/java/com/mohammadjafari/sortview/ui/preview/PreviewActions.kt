@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.ui.resolveStatus
+import com.mohammadjafari.sortview.ui.toLocalizedMessage
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.SystemPlayer
@@ -78,6 +79,11 @@ internal fun OpenWithSystemButton(vm: SortViewModel, file: SortFile) {
 
 private fun openWithSystem(vm: SortViewModel, context: Context, file: SortFile): String? {
     val error = SystemPlayer.openWithSystemApp(context, file.path, file.ext)
-    if (error == null) vm.notifyOpenedWithSystemPlayer() else vm.notifyCannotOpen(error)
-    return error
+    if (error == null) {
+        vm.notifyOpenedWithSystemPlayer()
+        return null
+    }
+    val message = error.toLocalizedMessage(context)
+    vm.notifyCannotOpen(message)
+    return message
 }

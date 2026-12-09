@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
-import com.mohammadjafari.sortview.R
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -26,29 +25,29 @@ class SystemPlayerTest {
         get() = RuntimeEnvironment.getApplication()
 
     @Test
-    fun unknownExtensionReturnsAnExplicitLocalizedError() {
+    fun unknownExtensionReturnsAnExplicitErrorCategory() {
         val file = File(temporaryFolder.root, "payload.unrecognized-sortview-type").apply {
             writeText("data")
         }
 
         assertEquals(
-            context.getString(R.string.err_unknown_file_type),
+            SystemPlayerError.UNKNOWN_FILE_TYPE,
             SystemPlayer.openWithSystemApp(context, file.path, file.extension),
         )
     }
 
     @Test
-    fun missingFileReturnsAnExplicitLocalizedError() {
+    fun missingFileReturnsAnExplicitErrorCategory() {
         val missing = File(temporaryFolder.root, "missing.jpg")
 
         assertEquals(
-            context.getString(R.string.err_file_not_found),
+            SystemPlayerError.FILE_NOT_FOUND,
             SystemPlayer.openWithSystemApp(context, missing.path, missing.extension),
         )
     }
 
     @Test
-    fun missingCompatibleApplicationReturnsAnExplicitLocalizedError() {
+    fun missingCompatibleApplicationReturnsAnExplicitErrorCategory() {
         val file = File(temporaryFolder.root, "photo.jpg").apply { writeText("image") }
         val noHandlerContext = object : ContextWrapper(context) {
             override fun startActivity(intent: Intent) {
@@ -57,7 +56,7 @@ class SystemPlayerTest {
         }
 
         assertEquals(
-            context.getString(R.string.err_no_compatible_app),
+            SystemPlayerError.NO_COMPATIBLE_APP,
             SystemPlayer.openWithSystemApp(noHandlerContext, file.path, file.extension),
         )
     }

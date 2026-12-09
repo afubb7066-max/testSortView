@@ -223,10 +223,11 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         if (error == null) {
             vm.notifyOpenedWithSystemPlayer()
         } else {
-            vm.notifyCannotOpen(error)
+            val message = error.toLocalizedMessage(context)
+            vm.notifyCannotOpen(message)
             scope.launch {
                 snackbar.showSnackbar(
-                    message = context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to error)),
+                    message = context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to message)),
                     duration = SnackbarDuration.Long,
                 )
             }

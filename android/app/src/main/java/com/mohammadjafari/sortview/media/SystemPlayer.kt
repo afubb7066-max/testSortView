@@ -6,30 +6,37 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
-import com.mohammadjafari.sortview.R
 import java.io.File
 import java.io.FileNotFoundException
 import java.net.URLConnection
+
+/** User-actionable failure categories; UI layers map these to localized strings. */
+enum class SystemPlayerError {
+    FILE_NOT_FOUND,
+    UNKNOWN_FILE_TYPE,
+    NO_COMPATIBLE_APP,
+    OPEN_FAILED,
+}
 
 /**
  * "Open with system player" — the Android port of the desktop
  * open_selected_with_system_player / open_file path. Shared files are exposed
  * through a FileProvider content URI with a read grant.
  *
- * Returns null on success, or a localized, user-readable error message.
+ * Returns null on success, or an error category for the presentation layer.
  */
 object SystemPlayer {
 
     private const val AUTHORITY_SUFFIX = ".files"
 
-    fun openWithSystemApp(context: Context, path: String, ext: String): String? {
+    fun openWithSystemApp(context: Context, path: String, ext: String): SystemPlayerError? {
         val file = File(path)
-        if (!file.isFile) return context.getString(R.string.err_file_not_found)
+        if (!file.isFile) return SystemPlayerError.FILE_NOT_FOUND
 
         val extension = ext.trim().lowercase().removePrefix(".")
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: URLConnection.guessContentTypeFromName(file.name)
-            ?: return context.getString(R.string.err_unknown_file_type)
+            ?: return SystemPlayerError.UNKNOWN_FILE_TYPE
 
         return try {
             val uri: Uri = FileProvider.getUriForFile(
@@ -43,11 +50,11 @@ object SystemPlayer {
             context.startActivity(intent)
             null
         } catch (_: ActivityNotFoundException) {
-            context.getString(R.string.err_no_compatible_app)
+            SystemPlayerError.NO_COMPATIBLE_APP
         } catch (_: FileNotFoundException) {
-            context.getString(R.string.err_file_not_found)
-        } catch (e: Exception) {
-            e.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.err_open_failed)
+            SystemPlayerError.FILE_NOT_FOUND
+        } catch (_: Exception) {
+            SystemPlayerError.OPEN_FAILED
         }
     }
 }
