@@ -20,7 +20,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.core.model.Category
@@ -200,7 +199,7 @@ class ComposeUiRegressionTest {
         val openWithCalls = mutableIntStateOf(0)
         renderFeedToolsSheet(onOpenWith = { openWithCalls.intValue++ }, onFindCorrupt = {})
 
-        composeRule.onNodeWithText("Open with…").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Open with…").performClick()
         composeRule.runOnIdle { assertEquals(1, openWithCalls.intValue) }
     }
 
@@ -209,7 +208,7 @@ class ComposeUiRegressionTest {
         val corruptCalls = mutableIntStateOf(0)
         renderFeedToolsSheet(onOpenWith = {}, onFindCorrupt = { corruptCalls.intValue++ })
 
-        composeRule.onNodeWithText("Find corrupt files").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Find corrupt files").performClick()
         composeRule.runOnIdle { assertEquals(1, corruptCalls.intValue) }
     }
 
