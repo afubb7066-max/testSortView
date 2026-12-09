@@ -195,6 +195,34 @@ class ComposeUiRegressionTest {
     }
 
     @Test
+    fun feedToolsOffersOpenWithForImagesAndStartsCorruptScanEntry() {
+        val openWithCalls = mutableIntStateOf(0)
+        val corruptCalls = mutableIntStateOf(0)
+        val image = SortFile("/media/photo.jpg", "photo.jpg", MediaGroup.IMAGE)
+        composeRule.setContent {
+            MaterialTheme {
+                FeedToolsSheet(
+                    reviewedCount = 0,
+                    showReviewed = false,
+                    currentFile = image,
+                    onShowReviewedChange = {},
+                    onClearReviewed = {},
+                    onOpenWith = { openWithCalls.intValue++ },
+                    onFindCorrupt = { corruptCalls.intValue++ },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Open with…").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Find corrupt files").assertIsDisplayed().performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, openWithCalls.intValue)
+            assertEquals(1, corruptCalls.intValue)
+        }
+    }
+
+    @Test
     fun feedSendSheetCanScrollToEveryCategory() {
         val categories = (0 until 30).map { index ->
             Category(name = "Category ${index.toString().padStart(2, '0')}", path = "/cats/$index")

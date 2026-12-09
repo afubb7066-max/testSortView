@@ -24,12 +24,15 @@ import com.mohammadjafari.sortview.ui.SortViewModel
 internal fun OpenWithSystemButton(vm: SortViewModel, file: SortFile) {
     val context = LocalContext.current
     var confirmExe by remember { mutableStateOf(false) }
+    var openError by remember { mutableStateOf<String?>(null) }
 
     TextButton(onClick = {
         if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) {
             confirmExe = true
         } else {
-            openWithSystem(vm, context, file)
+            openError = openWithSystem(vm, context, file)?.let { error ->
+                context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to error))
+            }
         }
     }) {
         Text(stringResource(R.string.btn_open_with_system))
@@ -45,7 +48,9 @@ internal fun OpenWithSystemButton(vm: SortViewModel, file: SortFile) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmExe = false
-                    openWithSystem(vm, context, file)
+                    openError = openWithSystem(vm, context, file)?.let { error ->
+                        context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to error))
+                    }
                 }) { Text(stringResource(R.string.action_ok)) }
             },
             dismissButton = {
@@ -56,13 +61,23 @@ internal fun OpenWithSystemButton(vm: SortViewModel, file: SortFile) {
             },
         )
     }
+
+    openError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { openError = null },
+            title = { Text(stringResource(R.string.err_cannot_open_title)) },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { openError = null }) {
+                    Text(stringResource(R.string.action_ok))
+                }
+            },
+        )
+    }
 }
 
-private fun openWithSystem(vm: SortViewModel, context: Context, file: SortFile) {
+private fun openWithSystem(vm: SortViewModel, context: Context, file: SortFile): String? {
     val error = SystemPlayer.openWithSystemApp(context, file.path, file.ext)
-    if (error == null) {
-        vm.notifyOpenedWithSystemPlayer()
-    } else {
-        vm.notifyCannotOpen(error)
-    }
+    if (error == null) vm.notifyOpenedWithSystemPlayer() else vm.notifyCannotOpen(error)
+    return error
 }

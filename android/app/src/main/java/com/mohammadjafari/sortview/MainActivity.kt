@@ -203,7 +203,11 @@ fun RootApp(vm: SortViewModel = viewModel()) {
         // the system documents UI (OpenDocumentTree) directly from the
         // screens that own the buttons.
         when (surface) {
-            SURFACE_FEED -> FeedScreen(vm, onBack = { surface = SURFACE_SETUP })
+            SURFACE_FEED -> FeedScreen(
+                vm,
+                onBack = { surface = SURFACE_SETUP },
+                onOpenCorrupt = { surface = SURFACE_CORRUPT },
+            )
             SURFACE_GRID -> SortScreen(
                 vm,
                 onOpenFeed = { surface = SURFACE_FEED },

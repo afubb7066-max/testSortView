@@ -115,6 +115,8 @@ internal fun FeedScreenOverlays(
             onToggleQuickCategory = { vm.toggleQuickCategory(it) },
             onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
             onSetSwipeRight = { vm.setSwipeRightCategory(it) },
+            quickShortcutIds = prefs.quickShortcuts,
+            onToggleQuickShortcut = { vm.toggleFeedQuickShortcut(it) },
         )
     }
     state.previewPath?.let { path ->
