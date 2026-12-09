@@ -7,7 +7,7 @@
 - انتقال بازه‌ای در فید: از ابتدا تا فایل فعلی، از فایل فعلی تا انتها، یا انتخاب لنگردار A→B؛ مقصد و تعداد پیش از انتقال تأیید می‌شوند.
 - انتخاب بازه در گرید و ارسال گروهیِ فضای‌آگاه با نتیجهٔ جداگانه برای هر فایل و یک Undo برای فایل‌های موفق.
 - نشست و وضعیت «مرور شد» فید، ژورنال انتقال و بازیابی پس از crash، و آماده‌سازی پخش‌کنندهٔ ویدیوی صفحهٔ بعد.
-- رفع اعتبارسنج مقصد دسته: دسترسی‌پذیری پوشهٔ انتخاب‌شده بررسی می‌شود، نه پرچمِ گمراه‌کنندهٔ نوشتن روی ریشهٔ حافظه؛ انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی می‌شود.
+- رفع اعتبارسنج مقصد دسته: در حافظهٔ داخلی، اگر مجوز «دسترسی به همهٔ فایل‌ها» فعال باشد، گزارش نادرست `File.canWrite()` از FUSE باعث رد مسیرهای معتبر نمی‌شود؛ کارت‌های جانبی فقط با تشخیص نوشتنی‌بودن خود مسیر پذیرفته می‌شوند. انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی می‌شود.
 - **نسخهٔ ساخت:** `versionName 1.7.2` / `versionCode 26`. این فقط کاندید شاخه است؛ پذیرش دستگاهی و انتشار عمومی هنوز انجام نشده‌اند.
 
 ### English
@@ -15,7 +15,7 @@
 - Added inclusive Feed range transfers: from the beginning through the current file, from the current file through the end, or an anchored A→B range, with destination/count confirmation.
 - Added Grid range selection and a shared space-aware batch sender with per-file outcomes and one Undo action for successful files.
 - Added per-folder Feed session/reviewed state, transfer journaling and crash recovery, and next-video player preparation.
-- Fixed category destination validation to check the selected folder rather than relying on a misleading write probe against the volume root; the picker now blocks and explains root selection for category destinations.
+- Fixed internal-storage category validation to accept paths when All files access is granted even if FUSE gives a false-negative `File.canWrite()` result; removable cards still require the selected path to pass the writeability probe. The picker also blocks and explains root selection for category destinations.
 - **Build version:** `versionName 1.7.2` / `versionCode 26`. This is a branch candidate only; device acceptance and public release remain pending.
 
 ## 1.7.1 — تگ نامنطبق، بدون APK / Mismatched tag, no APK
