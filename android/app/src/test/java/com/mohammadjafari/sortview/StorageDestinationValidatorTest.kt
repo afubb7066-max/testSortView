@@ -62,6 +62,45 @@ class StorageDestinationValidatorTest {
     }
 
     @Test
+    fun `internal destination is accepted when all-files access overrides a false canWrite probe`() {
+        val root = tmp.newFolder("primary_storage")
+        val pictures = File(root, "Pictures").apply { mkdir() }
+        val notCreatedYet = File(pictures, "a")
+        val validator = AndroidStorageDestinationValidator(
+            loadVolumes = {
+                listOf(
+                    StorageVolumeInfo(
+                        root = root,
+                        kind = VolumeKind.INTERNAL,
+                        totalBytes = 100,
+                        freeBytes = 50,
+                        canWrite = false,
+                    ),
+                )
+            },
+            isWritableDirectory = { false },
+            hasBroadStorageWriteAccess = { true },
+        )
+
+        assertTrue(validator.isValidDestination(notCreatedYet))
+    }
+
+    @Test
+    fun `broad storage access does not override a read-only removable volume`() {
+        val root = tmp.newFolder("read_only_card")
+        val child = File(root, "Pictures").apply { mkdir() }
+        val validator = AndroidStorageDestinationValidator(
+            loadVolumes = {
+                listOf(StorageVolumeInfo(root, VolumeKind.SD_CARD, 100, 50, canWrite = false))
+            },
+            isWritableDirectory = { false },
+            hasBroadStorageWriteAccess = { true },
+        )
+
+        assertFalse(validator.isValidDestination(child))
+    }
+
+    @Test
     fun `read-only destination directory is still rejected`() {
         val root = tmp.newFolder("mounted_read_only")
         val child = File(root, "Clips").apply { mkdir() }
