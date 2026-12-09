@@ -196,9 +196,24 @@ class ComposeUiRegressionTest {
     }
 
     @Test
-    fun feedToolsOffersOpenWithForImagesAndStartsCorruptScanEntry() {
+    fun feedToolsOffersOpenWithForImages() {
         val openWithCalls = mutableIntStateOf(0)
+        renderFeedToolsSheet(onOpenWith = { openWithCalls.intValue++ }, onFindCorrupt = {})
+
+        composeRule.onNodeWithText("Open with…").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, openWithCalls.intValue) }
+    }
+
+    @Test
+    fun feedToolsCanOpenCorruptScan() {
         val corruptCalls = mutableIntStateOf(0)
+        renderFeedToolsSheet(onOpenWith = {}, onFindCorrupt = { corruptCalls.intValue++ })
+
+        composeRule.onNodeWithText("Find corrupt files").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(1, corruptCalls.intValue) }
+    }
+
+    private fun renderFeedToolsSheet(onOpenWith: () -> Unit, onFindCorrupt: () -> Unit) {
         val image = SortFile("/media/photo.jpg", "photo.jpg", MediaGroup.IMAGE)
         composeRule.setContent {
             MaterialTheme {
@@ -208,18 +223,11 @@ class ComposeUiRegressionTest {
                     currentFile = image,
                     onShowReviewedChange = {},
                     onClearReviewed = {},
-                    onOpenWith = { openWithCalls.intValue++ },
-                    onFindCorrupt = { corruptCalls.intValue++ },
+                    onOpenWith = onOpenWith,
+                    onFindCorrupt = onFindCorrupt,
                     onDismiss = {},
                 )
             }
-        }
-
-        composeRule.onNodeWithText("Open with…").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Find corrupt files").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.runOnIdle {
-            assertEquals(1, openWithCalls.intValue)
-            assertEquals(1, corruptCalls.intValue)
         }
     }
 
