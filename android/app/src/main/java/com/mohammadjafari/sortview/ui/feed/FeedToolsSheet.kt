@@ -46,7 +46,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 internal const val FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG = "feed-tools-show-reviewed-switch"
-internal const val FEED_TOOLS_SHEET_CONTENT_TEST_TAG = "feed-tools-sheet-content"
 
 @Stable
 internal class FeedToolsUiState {
@@ -214,7 +213,6 @@ internal fun FeedToolsSheet(
                 .fillMaxWidth()
                 .heightIn(max = 620.dp)
                 .verticalScroll(rememberScrollState())
-                .testTag(FEED_TOOLS_SHEET_CONTENT_TEST_TAG)
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
             Text(stringResource(R.string.feed_tools_title), style = MaterialTheme.typography.titleLarge)
