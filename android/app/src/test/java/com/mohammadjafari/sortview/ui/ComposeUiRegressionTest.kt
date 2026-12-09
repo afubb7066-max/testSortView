@@ -213,7 +213,7 @@ class ComposeUiRegressionTest {
         composeRule.runOnIdle { assertEquals(1, corruptCalls.intValue) }
     }
 
-    private fun renderFeedToolsSheet(onOpenWith: () -> Unit, onFindCorrupt: () -> Unit) {
+    private fun renderFeedToolsSheet(onOpenWith: (SortFile) -> Unit, onFindCorrupt: () -> Unit) {
         val image = SortFile("/media/photo.jpg", "photo.jpg", MediaGroup.IMAGE)
         composeRule.setContent {
             MaterialTheme {
