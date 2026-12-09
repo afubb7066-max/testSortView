@@ -1,22 +1,38 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
-## 1.7.2 — کاندید اصلاح‌شدهٔ جاری / Corrected current candidate, unreleased
+## 1.7.3 — اصلاح تکمیلی مسیر مقصد / Destination validation follow-up
+
+### فارسی
+
+- در حافظهٔ داخلی، وقتی مجوز «دسترسی به همهٔ فایل‌ها» فعال است، پاسخ منفی نادرست `File.canWrite()` از FUSE دیگر به‌تنهایی مسیر معتبر دسته را رد نمی‌کند.
+- ریشهٔ volume و مسیرهای قفل‌شدهٔ `Android/data` و `Android/obb` همچنان نامعتبرند؛ مجوز گسترده نیز بررسی نوشتنی‌بودن کارت جانبی را دور نمی‌زند.
+- تست رگرسیون برای مسیر جدید زیر `Pictures` با write-probe منفی و برای کارت جانبی فقط‌خواندنی اضافه شد.
+- **نسخهٔ ساخت:** `versionName 1.7.3` / `versionCode 27`.
+
+### English
+
+- On primary internal storage, a false-negative FUSE `File.canWrite()` result no longer rejects a category path when All files access is granted.
+- Volume roots and locked `Android/data` and `Android/obb` paths remain invalid; broad access does not bypass the writeability check for removable cards.
+- Added regressions for a new `Pictures` child with a negative write probe and for a read-only removable card.
+- **Build version:** `versionName 1.7.3` / `versionCode 27`.
+
+## 1.7.2 — انتشار امضاشده / Signed release
 
 ### فارسی
 
 - انتقال بازه‌ای در فید: از ابتدا تا فایل فعلی، از فایل فعلی تا انتها، یا انتخاب لنگردار A→B؛ مقصد و تعداد پیش از انتقال تأیید می‌شوند.
 - انتخاب بازه در گرید و ارسال گروهیِ فضای‌آگاه با نتیجهٔ جداگانه برای هر فایل و یک Undo برای فایل‌های موفق.
 - نشست و وضعیت «مرور شد» فید، ژورنال انتقال و بازیابی پس از crash، و آماده‌سازی پخش‌کنندهٔ ویدیوی صفحهٔ بعد.
-- رفع اعتبارسنج مقصد دسته: در حافظهٔ داخلی، اگر مجوز «دسترسی به همهٔ فایل‌ها» فعال باشد، گزارش نادرست `File.canWrite()` از FUSE باعث رد مسیرهای معتبر نمی‌شود؛ کارت‌های جانبی فقط با تشخیص نوشتنی‌بودن خود مسیر پذیرفته می‌شوند. انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی می‌شود.
-- **نسخهٔ ساخت:** `versionName 1.7.2` / `versionCode 26`. این فقط کاندید شاخه است؛ پذیرش دستگاهی و انتشار عمومی هنوز انجام نشده‌اند.
+- اصلاح اولیهٔ اعتبارسنج مقصد دسته: بررسی پوشهٔ انتخاب‌شده به‌جای پرچم نوشتنِ ریشه؛ انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی شد.
+- **نسخه و انتشار:** `versionName 1.7.2` / `versionCode 26`، تگ `v1.7.2`؛ APK امضاشده در اجرای Release شمارهٔ `48187649790` منتشر شد. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
 
 ### English
 
 - Added inclusive Feed range transfers: from the beginning through the current file, from the current file through the end, or an anchored A→B range, with destination/count confirmation.
 - Added Grid range selection and a shared space-aware batch sender with per-file outcomes and one Undo action for successful files.
 - Added per-folder Feed session/reviewed state, transfer journaling and crash recovery, and next-video player preparation.
-- Fixed internal-storage category validation to accept paths when All files access is granted even if FUSE gives a false-negative `File.canWrite()` result; removable cards still require the selected path to pass the writeability probe. The picker also blocks and explains root selection for category destinations.
-- **Build version:** `versionName 1.7.2` / `versionCode 26`. This is a branch candidate only; device acceptance and public release remain pending.
+- Initial category-destination fix checks the selected folder instead of the volume-root write flag; the picker also blocks and explains root selection for category destinations.
+- **Version and release:** `versionName 1.7.2` / `versionCode 26`, tag `v1.7.2`; a signed APK was published by Release run `48187649790`. Real-device acceptance remains a separate requirement.
 
 ## 1.7.1 — تگ نامنطبق، بدون APK / Mismatched tag, no APK
 
@@ -58,7 +74,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند؛ کاندید شاخه `1.7.2` / `26` است. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. `v1.7.2` با `versionCode 26` منتشر شده است؛ نسخهٔ متناظر با اصلاح تکمیلی این تاریخچه `1.7.3` / `versionCode 27` است. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 
