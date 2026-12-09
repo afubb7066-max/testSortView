@@ -4,9 +4,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.mohammadjafari.sortview.core.model.SortFile
@@ -67,7 +68,7 @@ class FeedShortcutsTest {
             }
         }
 
-        composeRule.onNodeWithTag(FEED_SHORTCUT_BAR_TEST_TAG).assertDoesNotExist()
+        composeRule.onAllNodesWithTag(FEED_SHORTCUT_BAR_TEST_TAG).assertCountEquals(0)
         val choices = listOf(
             FeedQuickShortcut.FIND_CORRUPT,
             FeedQuickShortcut.SELECT_RANGE,
