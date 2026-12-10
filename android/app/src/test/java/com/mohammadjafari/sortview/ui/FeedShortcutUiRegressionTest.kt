@@ -215,9 +215,12 @@ class FeedShortcutUiRegressionTest {
             }
         }
 
+        val shortcuts = composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
+        shortcuts.performScrollToNode(hasText("Go to first file"))
         composeRule.onNodeWithText("Go to first file").assertIsDisplayed()
-        composeRule.onNodeWithText("Go to last file").assertIsDisplayed()
         composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.FIRST_FILE)).performClick()
+        shortcuts.performScrollToNode(hasText("Go to last file"))
+        composeRule.onNodeWithText("Go to last file").assertIsDisplayed()
         composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.LAST_FILE)).performClick()
         composeRule.runOnIdle {
             assertEquals(FeedShortcutPreferences.MAX_PINNED, selected.value.size)
