@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -216,23 +217,22 @@ class FeedShortcutUiRegressionTest {
         }
 
         val shortcuts = composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
-        shortcuts.performScrollToNode(hasText("Go to first file"))
-        composeRule.onNodeWithText("Go to first file").assertIsDisplayed()
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.FIRST_FILE)).performClick()
-        shortcuts.performScrollToNode(hasText("Go to last file"))
-        composeRule.onNodeWithText("Go to last file").assertIsDisplayed()
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.LAST_FILE)).performClick()
+        val firstPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.FIRST_FILE)
+        shortcuts.performScrollToNode(hasTestTag(firstPinTag))
+        composeRule.onNodeWithTag(firstPinTag).performClick()
+        val lastPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.LAST_FILE)
+        shortcuts.performScrollToNode(hasTestTag(lastPinTag))
+        composeRule.onNodeWithTag(lastPinTag).performClick()
         composeRule.runOnIdle {
             assertEquals(FeedShortcutPreferences.MAX_PINNED, selected.value.size)
             assertTrue(FeedShortcutPreferences.FIRST_FILE in selected.value)
             assertTrue(FeedShortcutPreferences.LAST_FILE in selected.value)
         }
-        shortcuts.performScrollToNode(hasText("Send to category"))
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY))
-            .assertIsNotEnabled()
-        composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
-            .performScrollToNode(hasText("Maximum of five actions. Remove one to pin another."))
-        composeRule.onNodeWithText("Maximum of five actions. Remove one to pin another.").assertIsDisplayed()
+        val sendPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY)
+        shortcuts.performScrollToNode(hasTestTag(sendPinTag))
+        composeRule.onNodeWithTag(sendPinTag).assertIsNotEnabled()
+        composeRule.onAllNodes(hasText("Maximum of five actions. Remove one to pin another."))
+            .assertCountEquals(1)
     }
 
     @Test

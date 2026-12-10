@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,18 +86,18 @@ class FeedRailLayoutRegressionTest {
         }
 
         val root = composeRule.onNodeWithTag("rail-root").fetchSemanticsNode().boundsInRoot
-        val rightBound = composeRule.onAllNodes(hasClickAction())[0].fetchSemanticsNode().boundsInRoot
+        val rightBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("RTL default should be at physical right: $rightBound vs $root", rightBound.center.x > root.center.x)
 
         composeRule.runOnIdle { side.value = FeedRailPosition.LEFT }
-        val leftBound = composeRule.onAllNodes(hasClickAction())[0].fetchSemanticsNode().boundsInRoot
+        val leftBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("Left-hand setting should move rail to physical left: $leftBound vs $root", leftBound.center.x < root.center.x)
 
         composeRule.runOnIdle {
             direction.value = LayoutDirection.Ltr
             side.value = FeedRailPosition.RIGHT
         }
-        val englishRightBound = composeRule.onAllNodes(hasClickAction())[0].fetchSemanticsNode().boundsInRoot
+        val englishRightBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("LTR default should also be physical right: $englishRightBound vs $root", englishRightBound.center.x > root.center.x)
     }
 

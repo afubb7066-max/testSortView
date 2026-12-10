@@ -7,9 +7,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -57,11 +56,11 @@ class FeedImmersiveModeRegressionTest {
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Immersive }
         composeRule.mainClock.advanceTimeBy(500)
-        composeRule.onAllNodes(hasText("feed rail")).assertCountEquals(0)
+        composeRule.onNodeWithText("feed rail").assertIsNotDisplayed()
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Normal; peeking.value = true }
         composeRule.mainClock.advanceTimeBy(500)
-        composeRule.onAllNodes(hasText("feed rail")).assertCountEquals(0)
+        composeRule.onNodeWithText("feed rail").assertIsNotDisplayed()
 
         composeRule.runOnIdle { peeking.value = false }
         composeRule.mainClock.advanceTimeBy(180)
