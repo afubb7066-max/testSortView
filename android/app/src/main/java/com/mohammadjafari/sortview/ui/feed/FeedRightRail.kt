@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -79,7 +80,7 @@ internal fun BoxScope.FeedRightRail(
             Column(
                 modifier = Modifier
                     .align(
-                        if (isPhysicalLeft) Alignment.Absolute.BottomLeft else Alignment.Absolute.BottomRight,
+                        if (isPhysicalLeft) AbsoluteAlignment.BottomLeft else AbsoluteAlignment.BottomRight,
                     )
                     .absolutePadding(
                         left = if (isPhysicalLeft) 6.dp else 0.dp,
