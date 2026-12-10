@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import java.io.File
 
-/** Live A→B status strip, placed below the Feed header while a range anchor is active. */
+/** Live range-selection status strip, placed below the Feed header while an anchor is active. */
 @Composable
 internal fun BoxScope.FeedRangeBanner(
     anchor: FeedRangeAnchor?,

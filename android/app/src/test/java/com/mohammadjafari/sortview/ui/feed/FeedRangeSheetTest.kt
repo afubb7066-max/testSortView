@@ -87,7 +87,7 @@ class FeedRangeSheetTest {
             }
         }
 
-        composeRule.onNodeWithText("Choose a start and end (A → B)").performClick()
+        composeRule.onNodeWithText("Start a range at this file").performClick()
         composeRule.runOnIdle {
             assertEquals(feedPaths, anchor.value?.pathSnapshot)
             assertEquals(1, anchor.value?.anchorIndex)

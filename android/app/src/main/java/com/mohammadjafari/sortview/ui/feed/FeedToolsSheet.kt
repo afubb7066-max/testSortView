@@ -35,6 +35,7 @@ import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.SortFile
@@ -55,7 +56,7 @@ internal class FeedToolsUiState {
 @Composable
 internal fun rememberFeedToolsUiState(): FeedToolsUiState = remember { FeedToolsUiState() }
 
-/** Rail actions plus the tools sheet, kept outside FeedScreen to protect its file-size budget. */
+/** Rail actions; modal tools are hosted separately so Immersive can hide the rail without dismissing them. */
 @Composable
 internal fun BoxScope.FeedRailAndTools(
     vm: SortViewModel,
@@ -64,23 +65,21 @@ internal fun BoxScope.FeedRailAndTools(
     currentIsMedia: Boolean,
     soundOn: Boolean,
     pinnedActions: List<String>,
-    toolsState: FeedToolsUiState,
+    railPosition: String,
+    bottomStackHeight: Dp,
     snackbar: SnackbarHostState,
     onOpenSend: () -> Unit,
     onGoToFirst: () -> Unit,
     onGoToLast: () -> Unit,
     onCustomizeShortcuts: () -> Unit,
     onToggleSound: () -> Unit,
-    onSelectRange: () -> Unit,
     onRangeFromStart: () -> Unit,
     onRangeThroughEnd: () -> Unit,
     onBeginRange: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
-    onOpenCorrupt: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    FeedBatchSummaryEffect(vm, snackbar)
     FeedRightRail(
         currentFile = currentFile,
         currentIsMedia = currentIsMedia,
@@ -88,6 +87,8 @@ internal fun BoxScope.FeedRailAndTools(
         reviewedReady = state.reviewedStoreReady,
         currentReviewed = currentFile?.path?.let(state.reviewedPaths::contains) == true,
         pinnedActions = pinnedActions,
+        railPosition = railPosition,
+        bottomStackHeight = bottomStackHeight,
         onGoToFirst = onGoToFirst,
         onGoToLast = onGoToLast,
         onRangeFromStart = onRangeFromStart,
@@ -99,28 +100,43 @@ internal fun BoxScope.FeedRailAndTools(
         onOpenWith = { file -> onOpenWith(file) },
         onCustomizeShortcuts = onCustomizeShortcuts,
     )
-    if (toolsState.showToolsSheet) {
-        FeedToolsSheet(
-            reviewedCount = state.reviewedCount,
-            showReviewed = toolsState.showReviewed,
-            currentFile = currentFile,
-            onShowReviewedChange = { toolsState.showReviewed = it },
-            onClearReviewed = { clearReviewed(vm, scope, snackbar, context) },
-            onSelectRange = {
-                toolsState.showToolsSheet = false
-                onSelectRange()
-            },
-            onOpenWith = { file ->
-                toolsState.showToolsSheet = false
-                onOpenWith(file)
-            },
-            onFindCorrupt = {
-                toolsState.showToolsSheet = false
-                onOpenCorrupt()
-            },
-            onDismiss = { toolsState.showToolsSheet = false },
-        )
-    }
+}
+
+/** Modal tools host remains composed even while its trigger rail is faded out. */
+@Composable
+internal fun FeedToolsSheetHost(
+    vm: SortViewModel,
+    state: SortUiState,
+    currentFile: SortFile?,
+    toolsState: FeedToolsUiState,
+    snackbar: SnackbarHostState,
+    onSelectRange: () -> Unit,
+    onOpenWith: (SortFile) -> Unit,
+    onOpenCorrupt: () -> Unit,
+) {
+    if (!toolsState.showToolsSheet) return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    FeedToolsSheet(
+        reviewedCount = state.reviewedCount,
+        showReviewed = toolsState.showReviewed,
+        currentFile = currentFile,
+        onShowReviewedChange = { toolsState.showReviewed = it },
+        onClearReviewed = { clearReviewed(vm, scope, snackbar, context) },
+        onSelectRange = {
+            toolsState.showToolsSheet = false
+            onSelectRange()
+        },
+        onOpenWith = { file ->
+            toolsState.showToolsSheet = false
+            onOpenWith(file)
+        },
+        onFindCorrupt = {
+            toolsState.showToolsSheet = false
+            onOpenCorrupt()
+        },
+        onDismiss = { toolsState.showToolsSheet = false },
+    )
 }
 
 internal fun toggleReviewedWithUndo(

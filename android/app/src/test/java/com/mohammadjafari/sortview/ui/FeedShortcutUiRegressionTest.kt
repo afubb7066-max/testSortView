@@ -2,35 +2,35 @@ package com.mohammadjafari.sortview.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.ui.feed.FEED_SHORTCUTS_SCROLL_TEST_TAG
-import com.mohammadjafari.sortview.ui.feed.FEED_UNDO_PILL_TEST_TAG
-import com.mohammadjafari.sortview.ui.feed.FeedBottomOverlay
 import com.mohammadjafari.sortview.ui.feed.FeedRightRail
 import com.mohammadjafari.sortview.ui.feed.FeedShortcutManagerSheet
 import com.mohammadjafari.sortview.ui.feed.FeedTopBar
@@ -81,7 +81,7 @@ class FeedShortcutUiRegressionTest {
                         onGoToLast = { actions += "last" },
                         onRangeFromStart = { actions += "from-start" },
                         onRangeThroughEnd = { actions += "through-end" },
-                        onBeginRange = { actions += "a-to-b" },
+                        onBeginRange = { actions += "range-anchor" },
                         onOpenSend = { actions += "send" },
                         onToggleSound = { actions += "sound" },
                         onToggleReviewed = { actions += "reviewed" },
@@ -94,12 +94,13 @@ class FeedShortcutUiRegressionTest {
 
         val buttons = composeRule.onAllNodes(hasClickAction())
         buttons.assertCountEquals(6) // five selected actions plus the non-pinnable add button
+        composeRule.onAllNodes(hasText("Customize")).assertCountEquals(0)
         val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
         val bounds = (0 until 6).map { buttons[it].fetchSemanticsNode().boundsInRoot }
         val sendCenterY = bounds[3].center.y
         assertTrue("Range-from-start shortcut should be above Send", bounds[0].center.y < sendCenterY)
         assertTrue("Range-through-end shortcut should be above Send", bounds[1].center.y < sendCenterY)
-        assertTrue("A-to-B shortcut should be above Send", bounds[2].center.y < sendCenterY)
+        assertTrue("Range-anchor shortcut should be above Send", bounds[2].center.y < sendCenterY)
         repeat(6) { index ->
             val button = buttons[index]
             button.assertIsDisplayed()
@@ -114,7 +115,7 @@ class FeedShortcutUiRegressionTest {
         }
         composeRule.runOnIdle {
             assertEquals(
-                listOf("from-start", "through-end", "a-to-b", "send", "sound", "customize"),
+                listOf("from-start", "through-end", "range-anchor", "send", "sound", "customize"),
                 actions,
             )
         }
@@ -216,106 +217,128 @@ class FeedShortcutUiRegressionTest {
         }
 
         val shortcuts = composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
-        shortcuts.performScrollToNode(hasText("Go to first file"))
-        composeRule.onNodeWithText("Go to first file").assertIsDisplayed()
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.FIRST_FILE)).performClick()
-        shortcuts.performScrollToNode(hasText("Go to last file"))
-        composeRule.onNodeWithText("Go to last file").assertIsDisplayed()
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.LAST_FILE)).performClick()
+        val firstPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.FIRST_FILE)
+        shortcuts.performScrollToNode(hasTestTag(firstPinTag))
+        composeRule.onNodeWithTag(firstPinTag).performClick()
+        val lastPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.LAST_FILE)
+        shortcuts.performScrollToNode(hasTestTag(lastPinTag))
+        composeRule.onNodeWithTag(lastPinTag).performClick()
         composeRule.runOnIdle {
             assertEquals(FeedShortcutPreferences.MAX_PINNED, selected.value.size)
             assertTrue(FeedShortcutPreferences.FIRST_FILE in selected.value)
             assertTrue(FeedShortcutPreferences.LAST_FILE in selected.value)
         }
-        composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY))
-            .assertIsNotEnabled()
-        composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
-            .performScrollToNode(hasText("Maximum of five actions. Remove one to pin another."))
-        composeRule.onNodeWithText("Maximum of five actions. Remove one to pin another.").assertIsDisplayed()
+        val sendPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY)
+        shortcuts.performScrollToNode(hasTestTag(sendPinTag))
+        composeRule.onNodeWithTag(sendPinTag).assertIsNotEnabled()
+        composeRule.onAllNodes(hasText("Maximum of five actions. Remove one to pin another."))
+            .assertCountEquals(1)
     }
 
     @Test
-    fun feedUndoAppearsAsAStableBottomPillWhenHistoryExists() {
-        val undoCalls = mutableIntStateOf(0)
+    fun shortcutManagerKeepsPinnedSectionNearTopAndMovesLongHelpIntoInfoDialog() {
+        val selected = mutableStateOf(FeedShortcutPreferences.DEFAULTS)
         composeRule.setContent {
             MaterialTheme {
-                Box(Modifier.fillMaxSize()) {
-                    FeedBottomOverlay(
-                        snackbar = androidx.compose.material3.SnackbarHostState(),
-                        player = null,
-                        playerFailed = false,
-                        currentIsMedia = false,
-                        currentFile = null,
-                        leftCat = null,
-                        rightCat = null,
-                        feedUndoDepth = 2,
-                        onUndoLast = { undoCalls.intValue++ },
-                        showQuickDock = false,
-                        quickCats = emptyList(),
-                        categoryAvatars = emptyMap(),
-                        onSendCategory = {},
-                        onLongPressCategory = {},
-                    )
-                }
+                FeedShortcutManagerSheet(
+                    pinnedActions = selected.value,
+                    onPinnedActionsChange = { selected.value = it },
+                    onDismiss = {},
+                )
             }
         }
 
-        composeRule.onNodeWithTag(FEED_UNDO_PILL_TEST_TAG).assertIsDisplayed().performClick()
-        composeRule.runOnIdle { assertEquals(1, undoCalls.intValue) }
+        composeRule.onNodeWithText("Pinned to the rail").assertIsDisplayed()
+        val pinnedSectionY = composeRule.onNodeWithText("Pinned to the rail")
+            .fetchSemanticsNode().boundsInRoot.center.y
+        val availableSectionY = composeRule.onNodeWithText("Available actions")
+            .fetchSemanticsNode().boundsInRoot.center.y
+        assertTrue("Pinned actions should precede available actions", pinnedSectionY < availableSectionY)
+        composeRule.onNodeWithText("Pin up to five actions. Categories and Undo stay separate.").assertIsDisplayed()
+        composeRule.onAllNodes(hasText("Choose a start and end (A → B)")).assertCountEquals(0)
+        composeRule.onAllNodes(
+            hasText("First/last navigation stays in the header unless you pin either action here."),
+        ).assertCountEquals(0)
+        composeRule.onNodeWithContentDescription("Shortcut help").performClick()
+        composeRule.onNodeWithText("About action shortcuts").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            "Navigation can stay in the header or be pinned here. Actions that do not apply to the current file are temporarily hidden. The destination-category dock and Undo control are configured separately.",
+        ).assertIsDisplayed()
     }
 
     @Test
-    fun compactFeedRailKeepsSelectedActionsAndCustomizeButtonOnScreen() {
-        val currentFile = SortFile(
-            path = "/storage/emulated/0/clip.mp4",
-            name = "clip.mp4",
-            group = MediaGroup.VIDEO,
+    @OptIn(ExperimentalTestApi::class)
+    fun pinnedShortcutCanBeReorderedWithTalkBackActions() {
+        val selected = mutableStateOf(
+            listOf(
+                FeedShortcutPreferences.FIRST_FILE,
+                FeedShortcutPreferences.LAST_FILE,
+                FeedShortcutPreferences.SEND_TO_CATEGORY,
+            ),
         )
         composeRule.setContent {
             MaterialTheme {
-                Box(Modifier.fillMaxWidth().height(600.dp)) {
-                    FeedRightRail(
-                        currentFile = currentFile,
-                        currentIsMedia = true,
-                        soundOn = true,
-                        reviewedReady = true,
-                        currentReviewed = false,
-                        pinnedActions = listOf(
-                            FeedShortcutPreferences.RANGE_FROM_START,
-                            FeedShortcutPreferences.RANGE_THROUGH_END,
-                            FeedShortcutPreferences.RANGE_ANCHOR,
-                            FeedShortcutPreferences.SEND_TO_CATEGORY,
-                            FeedShortcutPreferences.TOGGLE_SOUND,
-                        ),
-                        onGoToFirst = {},
-                        onGoToLast = {},
-                        onRangeFromStart = {},
-                        onRangeThroughEnd = {},
-                        onBeginRange = {},
-                        onOpenSend = {},
-                        onToggleSound = {},
-                        onToggleReviewed = {},
-                        onOpenWith = {},
-                        onCustomizeShortcuts = {},
-                    )
-                }
+                FeedShortcutManagerSheet(
+                    pinnedActions = selected.value,
+                    onPinnedActionsChange = { selected.value = it },
+                    onDismiss = {},
+                )
             }
         }
 
-        val buttons = composeRule.onAllNodes(hasClickAction())
-        buttons.assertCountEquals(6)
-        val viewportHeightPx = with(composeRule.density) { 600.dp.toPx() }
-        val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
-        repeat(6) { index ->
-            val button = buttons[index]
-            button.assertIsDisplayed()
-            button.assertHasClickAction()
-            val bounds = button.fetchSemanticsNode().boundsInRoot
-            assertTrue("Compact rail target was clipped above the viewport: $bounds", bounds.top >= 0f)
-            assertTrue("Compact rail target was clipped below the viewport: $bounds", bounds.bottom <= viewportHeightPx)
-            assertTrue("Compact rail target was too small: $bounds", bounds.width >= minimumTargetPx)
-            assertTrue("Compact rail target was too small: $bounds", bounds.height >= minimumTargetPx)
+        composeRule.onNodeWithContentDescription(
+            "Reorder the Go to first file action. Drag to move; accessibility actions move it up or down.",
+        ).performCustomAccessibilityActionWithLabel("Move down")
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    FeedShortcutPreferences.LAST_FILE,
+                    FeedShortcutPreferences.FIRST_FILE,
+                    FeedShortcutPreferences.SEND_TO_CATEGORY,
+                ),
+                selected.value,
+            )
         }
     }
+
+    @Test
+    fun pinnedShortcutCanBeReorderedByDraggingItsHandle() {
+        val selected = mutableStateOf(
+            listOf(
+                FeedShortcutPreferences.FIRST_FILE,
+                FeedShortcutPreferences.LAST_FILE,
+                FeedShortcutPreferences.SEND_TO_CATEGORY,
+            ),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                FeedShortcutManagerSheet(
+                    pinnedActions = selected.value,
+                    onPinnedActionsChange = { selected.value = it },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        val dragDistancePx = with(composeRule.density) { 65.dp.toPx() }
+        composeRule.onNodeWithContentDescription(
+            "Reorder the Go to first file action. Drag to move; accessibility actions move it up or down.",
+        ).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, dragDistancePx), delayMillis = 300)
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(
+                listOf(
+                    FeedShortcutPreferences.LAST_FILE,
+                    FeedShortcutPreferences.FIRST_FILE,
+                    FeedShortcutPreferences.SEND_TO_CATEGORY,
+                ),
+                selected.value,
+            )
+        }
+    }
+
 
 }

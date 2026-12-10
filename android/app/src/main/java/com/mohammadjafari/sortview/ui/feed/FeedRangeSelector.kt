@@ -28,7 +28,7 @@ object FeedRangeSelector {
     fun throughEnd(paths: List<String>, currentIndex: Int): List<String> =
         slice(paths, currentIndex, paths.lastIndex)
 
-    /** Starts an A→B selection and snapshots the complete ordered path list. */
+    /** Starts a range selection and snapshots the complete ordered path list. */
     fun beginAnchor(paths: List<String>, anchorIndex: Int): FeedRangeAnchor? {
         if (anchorIndex !in paths.indices) return null
         return FeedRangeAnchor(paths.toList(), anchorIndex)

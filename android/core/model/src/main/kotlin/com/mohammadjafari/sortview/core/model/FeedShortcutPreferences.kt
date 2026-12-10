@@ -38,4 +38,12 @@ object FeedShortcutPreferences {
         .distinct()
         .take(MAX_PINNED)
         .toList()
+
+    /** Move one normalized pin to another valid slot; invalid positions leave the order unchanged. */
+    fun move(ids: List<String>, fromIndex: Int, toIndex: Int): List<String> {
+        val result = normalize(ids).toMutableList()
+        if (fromIndex !in result.indices || toIndex !in result.indices || fromIndex == toIndex) return result
+        result.add(toIndex, result.removeAt(fromIndex))
+        return result
+    }
 }
