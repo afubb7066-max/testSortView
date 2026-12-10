@@ -37,6 +37,7 @@ class ScanController<T : Any>(
      * on the JVM).
      */
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val folderScanLifecycle: FolderScanLifecycle = FolderScanLifecycle.NONE,
 ) : ScanPort {
 
     private var scanJob: Job? = null
@@ -53,6 +54,7 @@ class ScanController<T : Any>(
 
     override fun scanFolder() {
         val folder = state.value.candidateFolder
+        folderScanLifecycle.onScanStarted(folder)
         scanJob?.cancel()
         // Desktop load_files bumps _scan_generation and _thumbnail_generation
         // here (L2846): in-flight thumbnails from the old list must not leak
@@ -128,6 +130,7 @@ class ScanController<T : Any>(
                     // desktop's "populating..." hop collapses into Ready.
                     it.copy(status = after ?: statusOf(MsgKey.MSG_READY))
                 }
+                folderScanLifecycle.onListingReady(folder)
             } catch (e: ScanException) {
                 state.update {
                     it.copy(
@@ -245,6 +248,7 @@ class ScanController<T : Any>(
     private fun rescanSilently() {
         val folder = state.value.candidateFolder
         if (folder.isEmpty()) return
+        folderScanLifecycle.onScanStarted(folder)
         scanJob?.cancel()
         val started = System.currentTimeMillis()
         silentScanJob = scope.launch(Dispatchers.IO) {
@@ -263,14 +267,7 @@ class ScanController<T : Any>(
     private suspend fun performSilentScan(folder: String, started: Long) {
         state.update { it.copy(status = statusOf(MsgKey.FEED_LOADING_FOLDER)) }
         try {
-            val exts = Filters.parseExtensionFilter(state.value.filterText)
-            val buffer = mutableListOf<SortFile>()
-            FolderScanner().scan(File(folder), state.value.includeSubfolders) { f ->
-                if (exts.isNotEmpty() && Filters.suffixOf(f.name) !in exts) return@scan
-                buffer.add(fileToSortFile(f))
-            }
-            val mode = if (state.value.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
-            val files = buffer.sortedWith(Comparator { a, b -> Filters.compare(a.name, b.name, mode) })
+            val files = SilentFolderListing.scan(state, File(folder), ::fileToSortFile)
             val secs = java.lang.String.format(java.util.Locale.US, "%.1f", (System.currentTimeMillis() - started) / 1000.0)
             state.update {
                 it.copy(
@@ -281,6 +278,7 @@ class ScanController<T : Any>(
             }
             folderFingerprint = Paths.topLevelFingerprint(File(folder))
             saveScanCache(folder, files)
+            folderScanLifecycle.onListingReady(folder)
         } catch (e: ScanException) {
             state.update {
                 it.copy(
@@ -319,6 +317,7 @@ class ScanController<T : Any>(
             scanFolder()
             return
         }
+        folderScanLifecycle.onScanStarted(folder)
         scanJob?.cancel()
         thumbs.invalidate()
         state.update { it.copy(thumbGeneration = it.thumbGeneration + 1) }
@@ -364,11 +363,8 @@ class ScanController<T : Any>(
                 )
             }
             folderFingerprint = Paths.topLevelFingerprint(File(folder))
-            if (fresh) return@launch
-            // Stale: the cached list stays on screen while one silent
-            // rescan replaces it (the rescanSilently contract — no
-            // blanking, no selection reset, no thumbnail wipe).
-            performSilentScan(folder, started)
+            if (fresh) folderScanLifecycle.onListingReady(folder)
+            else performSilentScan(folder, started)
         }
         scanJob = job
         silentScanJob = job

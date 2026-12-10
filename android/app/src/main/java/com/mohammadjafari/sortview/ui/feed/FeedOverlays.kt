@@ -42,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.Category
-import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.swipeProgress
@@ -134,7 +133,7 @@ internal fun BoxScope.FeedScrims() {
     )
 }
 
-/** Top header: close button, folder/index, unpinned first-file navigation, tools, and settings. */
+/** Top header: close, folder/index, first/last navigation, overflow tools, full screen, and settings. */
 @Composable
 internal fun BoxScope.FeedTopBar(
     currentFile: SortFile?,
@@ -144,13 +143,12 @@ internal fun BoxScope.FeedTopBar(
     busy: Boolean,
     onBack: () -> Unit,
     onGoToFirst: () -> Unit,
+    onGoToLast: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTools: () -> Unit = {},
     onToggleImmersive: () -> Unit = {},
-    pinnedActions: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
-    val selectedActions = remember(pinnedActions) { FeedShortcutPreferences.normalize(pinnedActions) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -184,14 +182,19 @@ internal fun BoxScope.FeedTopBar(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
-        if (totalFiles > 0 && FeedShortcutPreferences.FIRST_FILE !in selectedActions) {
-            IconButton(onClick = onGoToFirst) {
-                Icon(
-                    painter = remember { jumpToFirstPainter(Color.White) },
-                    contentDescription = stringResource(R.string.feed_go_first_file),
-                    tint = Color.White,
-                )
-            }
+        IconButton(onClick = onGoToFirst, enabled = totalFiles > 0) {
+            Icon(
+                painter = remember { jumpToFirstPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_go_first_file),
+                tint = Color.White,
+            )
+        }
+        IconButton(onClick = onGoToLast, enabled = totalFiles > 0) {
+            Icon(
+                painter = remember { jumpToLastPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_go_last_file),
+                tint = Color.White,
+            )
         }
         if (busy) {
             CircularProgressIndicator(

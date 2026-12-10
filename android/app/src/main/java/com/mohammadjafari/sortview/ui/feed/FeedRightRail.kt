@@ -44,8 +44,6 @@ internal fun BoxScope.FeedRightRail(
     pinnedActions: List<String>,
     railPosition: String = FeedRailPosition.RIGHT,
     bottomStackHeight: androidx.compose.ui.unit.Dp = 0.dp,
-    onGoToFirst: () -> Unit,
-    onGoToLast: () -> Unit,
     onRangeFromStart: () -> Unit,
     onRangeThroughEnd: () -> Unit,
     onBeginRange: () -> Unit,
@@ -57,8 +55,6 @@ internal fun BoxScope.FeedRightRail(
     feedUndoDepth: Int = 0,
     onUndoLast: () -> Unit = {},
 ) {
-    val firstDescription = stringResource(R.string.feed_go_first_file)
-    val lastDescription = stringResource(R.string.feed_go_last_file)
     val sendDescription = stringResource(R.string.feed_send_title)
     val fromStartDescription = stringResource(R.string.feed_range_rail_start)
     val throughEndDescription = stringResource(R.string.feed_range_rail_end)
@@ -66,8 +62,6 @@ internal fun BoxScope.FeedRightRail(
     val fromStartLabel = stringResource(R.string.feed_range_rail_start_label)
     val throughEndLabel = stringResource(R.string.feed_range_rail_end_label)
     val anchorLabel = stringResource(R.string.feed_range_rail_anchor_label)
-    val firstLabel = stringResource(R.string.feed_shortcut_first_label)
-    val lastLabel = stringResource(R.string.feed_shortcut_last_label)
     val sendLabel = stringResource(R.string.feed_shortcut_send_label)
     val undoDescription = stringResource(R.string.btn_undo_move)
     val undoLabel = stringResource(R.string.feed_shortcut_undo_label)
@@ -107,38 +101,12 @@ internal fun BoxScope.FeedRightRail(
                 ) {
                     selectedActions.forEach { action ->
                         when (action) {
-                            FeedShortcutPreferences.FIRST_FILE -> if (currentFile != null) {
-                                RailButton(
-                                    onClick = onGoToFirst,
-                                    icon = {
-                                        Icon(
-                                            painter = androidx.compose.runtime.remember { jumpToFirstPainter(Color.White) },
-                                            contentDescription = firstDescription,
-                                        )
-                                    },
-                                    label = firstLabel,
-                                    showLabel = !compact,
-                                )
-                            }
-                            FeedShortcutPreferences.LAST_FILE -> if (currentFile != null) {
-                                RailButton(
-                                    onClick = onGoToLast,
-                                    icon = {
-                                        Icon(
-                                            painter = androidx.compose.runtime.remember { jumpToLastPainter(Color.White) },
-                                            contentDescription = lastDescription,
-                                        )
-                                    },
-                                    label = lastLabel,
-                                    showLabel = !compact,
-                                )
-                            }
                             FeedShortcutPreferences.RANGE_FROM_START -> if (currentFile != null) {
                                 RailButton(
                                     onClick = onRangeFromStart,
                                     icon = {
                                         Icon(
-                                            painter = androidx.compose.runtime.remember { jumpToFirstPainter(Color.White) },
+                                            painter = androidx.compose.runtime.remember { rangeFromStartPainter(Color.White) },
                                             contentDescription = fromStartDescription,
                                         )
                                     },
@@ -151,7 +119,7 @@ internal fun BoxScope.FeedRightRail(
                                     onClick = onRangeThroughEnd,
                                     icon = {
                                         Icon(
-                                            painter = androidx.compose.runtime.remember { jumpToLastPainter(Color.White) },
+                                            painter = androidx.compose.runtime.remember { rangeThroughEndPainter(Color.White) },
                                             contentDescription = throughEndDescription,
                                         )
                                     },

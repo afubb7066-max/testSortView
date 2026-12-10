@@ -121,8 +121,8 @@ internal fun FeedSendSheet(
                             cat = cat,
                             avatarPath = prefs.categoryAvatars[cat.path],
                             onClick = {
-                                onDismiss()
                                 onSend(cat)
+                                onDismiss()
                             },
                             onLongClick = { onLongPressCategory(cat) },
                         )

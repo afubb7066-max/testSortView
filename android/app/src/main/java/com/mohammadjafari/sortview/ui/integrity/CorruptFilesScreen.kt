@@ -53,9 +53,11 @@ import com.mohammadjafari.sortview.media.probe.ProbeDepth
 import com.mohammadjafari.sortview.media.probe.autoSelectDefinitelyCorruptMedia
 import com.mohammadjafari.sortview.ui.InvalidDestinationSnackbarEffect
 import com.mohammadjafari.sortview.ui.SortViewModel
+import com.mohammadjafari.sortview.ui.feed.FeedBatchSummaryEffect
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -81,6 +83,10 @@ fun CorruptFilesScreen(
     val graph = remember(context) { context.appGraph }
     val ignoreStore = graph.integrityIgnoreStore
     val scanner = remember(graph) { graph.createIntegrityScanner() }
+    val environmentSubscription = remember(scanner) { graph.observeIntegrityEnvironment(scanner) }
+    DisposableEffect(environmentSubscription) {
+        onDispose { environmentSubscription.close() }
+    }
 
     val scanState by scanner.state.collectAsState()
     var scanJob by remember { mutableStateOf<Job?>(null) }
@@ -122,6 +128,13 @@ fun CorruptFilesScreen(
     }
 
     InvalidDestinationSnackbarEffect(appState.status, snackbarHost)
+    FeedBatchSummaryEffect(vm, snackbarHost) {
+        if (vm.undoFeedLast() != null) scope.launch {
+            vm.state.first { !it.busy }
+            scanner.reset()
+            startScan(selectedDepth)
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -155,8 +168,6 @@ fun CorruptFilesScreen(
         }
         raw.filter { matchesTypeFilter(it.result.kind, typeFilter) }
     }
-
-    val undoLabel = stringResource(R.string.corrupt_undo_btn)
 
     Scaffold(
         modifier = Modifier
@@ -203,11 +214,10 @@ fun CorruptFilesScreen(
                             vm = vm,
                             snackbarHost = snackbarHost,
                             scope = scope,
-                            undoLabel = undoLabel,
                             modifier = Modifier.weight(1f),
                             onMoved = { paths ->
                                 scanner.removePaths(paths.toSet())
-                                selectedPaths = emptySet()
+                                selectedPaths = selectedPaths - paths.toSet()
                             },
                         )
                     }

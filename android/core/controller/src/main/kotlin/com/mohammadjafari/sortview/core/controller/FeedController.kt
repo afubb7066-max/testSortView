@@ -151,6 +151,10 @@ class FeedController(
     fun setShowQuickDock(on: Boolean) =
         saveFeedPrefs(_feedPrefs.value.copy(showQuickDock = on))
 
+    /** S28: opt in to lightweight background Quick Scans after folder listings complete. */
+    fun setAutoQuickScanEnabled(on: Boolean) =
+        saveFeedPrefs(_feedPrefs.value.copy(autoQuickScanEnabled = on))
+
     /** v1.3.0: the one-time swipe guide has been acknowledged. */
     fun setSwipeGuideSeen() = saveFeedPrefs(_feedPrefs.value.copy(swipeGuideSeen = true))
 

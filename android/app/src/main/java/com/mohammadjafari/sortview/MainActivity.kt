@@ -219,6 +219,10 @@ fun RootApp(vm: SortViewModel = viewModel()) {
                     vm,
                     onOpenFeed = { surface = SURFACE_FEED },
                     onBackToSetup = { surface = SURFACE_SETUP },
+                    onOpenCorrupt = {
+                        corruptReturnSurface = SURFACE_GRID
+                        surface = SURFACE_CORRUPT
+                    },
                 )
                 SURFACE_CORRUPT -> CorruptFilesScreen(
                     vm,

@@ -17,7 +17,7 @@
 - تگ‌های نامنطبق `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با `versionName = 1.6.5` و `versionCode = 24` اشاره می‌کنند. runهای Release `48166927835` و `48176245409` در گارد تطبیق پیش از build رد شدند؛ هر دو Release بدون APK asset هستند. هیچ‌کدام از این tagها را جابه‌جا یا دوباره استفاده نکنید.
 - tagهای تاریخی `v1.6.2`، `v1.6.3` و `v1.6.4` متادیتای یکسان داشتند: `versionName = 1.6.2` و `versionCode = 23`. آن tagها نیز دست‌نخورده می‌مانند.
 - Release امضاشدهٔ `v1.7.8` / `versionCode 32` پس از PR #64 منتشر شد؛ tagهای `v1.7.2` تا `v1.7.8` immutable باقی می‌مانند.
-- metadata سورس جاری: **`versionName = 1.7.8`, `versionCode = 32`**؛ تگ انتشار این نسخه `v1.7.8` است. CI/Release جای پذیرش واقعی گوشی را نمی‌گیرد.
+- metadata سورس جاری: **`versionName = 1.7.9`, `versionCode = 33`**؛ تگ متناظر هنگام انتشار `v1.7.9` خواهد بود. CI/Release جای پذیرش واقعی گوشی را نمی‌گیرد.
 - پذیرش واقعی گوشی، از جمله چک‌لیست فاز ۱ و گیت Android 15، همچنان باز است.
 
 ### snapshot عمومی آینده
@@ -32,7 +32,7 @@
 2. تگ اندروید باید دقیقاً `v<versionName>` باشد. `.github/workflows/release-apk.yml` این برابری را کنترل می‌کند و tag ناسازگار را پیش از build رد می‌کند.
 3. هر tag منجر به انتشار عمومی باید با هر چهار Secret امضا ساخته شود: `SORTVIEW_KEYSTORE_B64`، `SORTVIEW_KEYSTORE_PASSWORD`، `SORTVIEW_KEY_ALIAS` و `SORTVIEW_KEY_PASSWORD`. workflow انتشار unsigned را برای tag رد می‌کند.
 4. `workflow_dispatch` روی شاخه هرگز GitHub Release نمی‌سازد. برای APK بدون امضا، ورودی `unsigned_artifact` را روشن کنید؛ بدون این ورودی، نبود Secretها به APK unsigned منجر می‌شود، همهٔ Secretها به APK امضاشده، و تنظیم ناقص Secretها خطاست. ورودی unsigned روی tag رد می‌شود.
-5. tagهای موجود را هرگز جابه‌جا یا بازنویسی نکنید. `v1.7.0` و `v1.7.1` نامنطبق و بدون asset باقی می‌مانند؛ `v1.7.2` تا `v1.7.8` با APK امضاشده منتشر شده‌اند. metadata سورس جاری `1.7.8` / `versionCode 32` است و تگ انتشار این نسخه `v1.7.8` است.
+5. tagهای موجود را هرگز جابه‌جا یا بازنویسی نکنید. `v1.7.0` و `v1.7.1` نامنطبق و بدون asset باقی می‌مانند؛ `v1.7.2` تا `v1.7.8` با APK امضاشده منتشر شده‌اند. metadata سورس جاری `1.7.9` / `versionCode 33` است و تگ متناظر انتشار هنگام انتشار `v1.7.9` خواهد بود.
 
 جزئیات workflow اجرایی در [`release-apk.yml`](release-apk.yml) نگه‌داری می‌شود و باید با `.github/workflows/release-apk.yml` یکسان بماند.
 
@@ -53,7 +53,7 @@ This repository (`afubb7066-max/testSortView`) develops and tests the **Android 
 - The mismatched `v1.7.0` and `v1.7.1` tags both point to commit `3719ada` with app metadata `versionName = 1.6.5`, `versionCode = 24`. Release runs `48166927835` and `48176245409` stopped at tag/version validation before building; neither Release has APK assets. Do not move or reuse either tag.
 - Historical tags `v1.6.2`, `v1.6.3`, and `v1.6.4` all contain `versionName = 1.6.2`, `versionCode = 23`; they also remain immutable.
 - Signed Release `v1.7.8` / `versionCode 32` was published after PR #64; tags `v1.7.2` through `v1.7.8` remain immutable.
-- Current source metadata is **`versionName = 1.7.8`, `versionCode = 32`**; its release tag is `v1.7.8`. CI/Release does not replace real-device acceptance.
+- Current source metadata is **`versionName = 1.7.9`, `versionCode = 33`**; its matching release tag, when published, will be `v1.7.9`. CI/Release does not replace real-device acceptance.
 - Real-device acceptance, including the Phase 1 checklist and Android 15 gate, remains open.
 
 ### Future public snapshot
@@ -68,7 +68,7 @@ If the public snapshot keeps the current `applicationId` (`com.mohammadjafari.so
 2. An Android tag must be exactly `v<versionName>`. `.github/workflows/release-apk.yml` checks this and rejects a mismatch before building.
 3. A public tag release requires all four signing secrets: `SORTVIEW_KEYSTORE_B64`, `SORTVIEW_KEYSTORE_PASSWORD`, `SORTVIEW_KEY_ALIAS`, and `SORTVIEW_KEY_PASSWORD`. Unsigned tagged releases are blocked.
 4. `workflow_dispatch` on a branch never creates a GitHub Release. Set the `unsigned_artifact` input to force an unsigned APK; otherwise, no signing secrets produces an unsigned APK, all four secrets produce a signed APK, and partial signing configuration fails. The unsigned input is rejected on tags.
-5. Never move or rewrite existing tags. Preserve the mismatched, asset-free `v1.7.0` and `v1.7.1` Releases; signed Releases exist for `v1.7.2` through `v1.7.8`. Current source metadata is `1.7.8` / `versionCode 32`, with release tag `v1.7.8`.
+5. Never move or rewrite existing tags. Preserve the mismatched, asset-free `v1.7.0` and `v1.7.1` Releases; signed Releases exist for `v1.7.2` through `v1.7.8`. Current source metadata is `1.7.9` / `versionCode 33`; its matching release tag will be `v1.7.9` when published.
 
 Keep the executable workflow in [`release-apk.yml`](release-apk.yml) identical to `.github/workflows/release-apk.yml`.
 

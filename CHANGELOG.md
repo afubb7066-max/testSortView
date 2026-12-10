@@ -1,5 +1,21 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.9 — ناوبری ثابت و آیکون‌های بازه / Fixed navigation and clearer range icons
+
+### فارسی
+
+- دکمه‌های رفتن به اولین و آخرین فایل همیشه کنار ابزارها، تمام‌صفحه و تنظیمات در نوار بالا قرار دارند و از فهرست میان‌برهای قابل‌سفارشی‌سازی حذف شدند؛ شناسه‌های ذخیره‌شدهٔ قدیمی هم نادیده گرفته می‌شوند.
+- آیکون‌های «از ابتدا تا این فایل»، «از این فایل تا انتها» و «شروع بازه از این فایل» بازطراحی شدند تا مرز و جهت بازه را تصویری‌تر نشان دهند.
+- راهنمای فارسی/انگلیسی و آزمون‌های رگرسیون برای جایگاه دکمه‌ها، حذف آن‌ها از تنظیمات، و رفتار بازه به‌روز شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.9` / `versionCode 33`.
+
+### English
+
+- Go to first and Go to last now stay together in the top bar beside tools, full screen, and settings; both were removed from customizable shortcuts and legacy saved pins are discarded.
+- Reworked the icons for “from beginning through this file,” “from this file through the end,” and starting an A-to-B range to make their direction and boundaries easier to read.
+- Updated Persian/English help and regressions for toolbar placement, shortcut removal, and range behavior.
+- **Build version:** `versionName 1.7.9` / `versionCode 33`.
+
 ## 1.7.8 — کنترل‌های اصلی ثابت فید / Fixed core feed controls
 
 ### فارسی
@@ -166,7 +182,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.8` با APK امضاشده باقی می‌مانند؛ metadata سورس جاری `1.7.8` / `32` است. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.8` با APK امضاشده باقی می‌مانند؛ metadata سورس جاری `1.7.9` / `33` است و تگ متناظر هنگام انتشار باید `v1.7.9` باشد. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 

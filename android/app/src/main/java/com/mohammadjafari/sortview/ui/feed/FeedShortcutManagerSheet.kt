@@ -42,8 +42,6 @@ internal data class FeedShortcutOption(
 )
 
 internal val FEED_SHORTCUT_OPTIONS = listOf(
-    FeedShortcutOption(FeedShortcutPreferences.FIRST_FILE, R.string.feed_go_first_file, R.string.feed_shortcut_first_hint),
-    FeedShortcutOption(FeedShortcutPreferences.LAST_FILE, R.string.feed_go_last_file, R.string.feed_shortcut_last_hint),
     FeedShortcutOption(FeedShortcutPreferences.RANGE_FROM_START, R.string.feed_range_from_start, R.string.feed_range_from_start_hint),
     FeedShortcutOption(
         FeedShortcutPreferences.RANGE_THROUGH_END,
@@ -59,7 +57,7 @@ internal val FEED_SHORTCUT_OPTIONS = listOf(
 internal const val FEED_SHORTCUTS_SCROLL_TEST_TAG = "feed-shortcuts-scroll"
 internal fun feedShortcutPinTestTag(id: String): String = "feed-shortcut-pin-$id"
 
-/** Ordered optional shortcuts; fixed Send and Undo controls and the destination dock are not editable here. */
+/** Optional rail shortcuts; Send, Undo, first/last navigation, and the destination dock stay outside this picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedShortcutManagerSheet(

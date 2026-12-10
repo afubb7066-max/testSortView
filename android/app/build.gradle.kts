@@ -19,8 +19,8 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "1.7.8"
+        versionCode = 33
+        versionName = "1.7.9"
     }
 
     // Android development versioning is independent from the desktop repo.

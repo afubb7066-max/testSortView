@@ -36,8 +36,6 @@ class FeedCoreControlsRegressionTest {
                         reviewedReady = false,
                         currentReviewed = false,
                         pinnedActions = emptyList(),
-                        onGoToFirst = {},
-                        onGoToLast = {},
                         onRangeFromStart = {},
                         onRangeThroughEnd = {},
                         onBeginRange = {},

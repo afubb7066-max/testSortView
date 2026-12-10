@@ -6,9 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,11 +18,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.controller.FeedBatchFileStatus
 import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.data.Category
 import com.mohammadjafari.sortview.ui.SortViewModel
 import com.mohammadjafari.sortview.ui.rememberQuickCategorySystemPicker
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -35,7 +36,6 @@ internal fun CorruptMoveActionButton(
     vm: SortViewModel,
     snackbarHost: SnackbarHostState,
     scope: CoroutineScope,
-    undoLabel: String,
     modifier: Modifier = Modifier,
     onMoved: (List<String>) -> Unit,
 ) {
@@ -43,10 +43,12 @@ internal fun CorruptMoveActionButton(
     var showMoveSheet by remember { mutableStateOf(false) }
     var destinationPath by remember { mutableStateOf("") }
     var pendingCategory by remember { mutableStateOf<Category?>(null) }
+    var moving by remember { mutableStateOf(false) }
     val openPicker = rememberQuickCategorySystemPicker(vm) { destinationPath = it }
 
     Button(
         onClick = { destinationPath = ""; showMoveSheet = true },
+        enabled = !moving,
         modifier = modifier,
     ) {
         Icon(Icons.Filled.Send, contentDescription = null)
@@ -82,34 +84,29 @@ internal fun CorruptMoveActionButton(
             targetCategory = target,
             onConfirm = {
                 pendingCategory = null
-                when {
-                    !vm.isValidDestination(target.path) -> scope.launch {
-                        snackbarHost.showSnackbar(
-                            context.getString(R.string.err_invalid_category_destination),
-                            duration = SnackbarDuration.Long,
-                        )
-                    }
-                    vm.movePathsToCategory(paths, target.path) -> {
-                        onMoved(paths)
-                        scope.launch {
-                            val result = snackbarHost.showSnackbar(
-                                context.getString(R.string.corrupt_moved_snackbar, paths.size, target.name),
-                                actionLabel = undoLabel,
-                                duration = SnackbarDuration.Long,
-                            )
-                            if (result == SnackbarResult.ActionPerformed) vm.undoLastMove()
+                scope.launch {
+                    moving = true
+                    try {
+                        val queued = vm.sendPathsToCategory(paths, target.path, countAsFeed = false)
+                        if (queued.enqueuedCount > 0) {
+                            val completed = if (queued.isComplete) {
+                                queued
+                            } else {
+                                vm.feedBatchReports.first { reports ->
+                                    reports.firstOrNull { it.batchId == queued.batchId }?.isComplete == true
+                                }.first { it.batchId == queued.batchId }
+                            }
+                            val moved = completed.files
+                                .filter { it.status == FeedBatchFileStatus.MOVED }
+                                .map { it.path }
+                            if (moved.isNotEmpty()) onMoved(moved)
                         }
-                    }
-                    else -> scope.launch {
-                        val messageId = if (!vm.isValidDestination(target.path)) {
-                            R.string.err_invalid_category_destination
-                        } else {
-                            R.string.msg_no_new_files_queued
-                        }
-                        snackbarHost.showSnackbar(
-                            context.getString(messageId),
-                            duration = SnackbarDuration.Long,
-                        )
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        snackbarHost.showSnackbar(context.getString(R.string.feed_integrity_send_failed))
+                    } finally {
+                        moving = false
                     }
                 }
             },

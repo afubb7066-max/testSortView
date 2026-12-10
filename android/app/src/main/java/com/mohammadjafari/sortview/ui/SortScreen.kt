@@ -73,7 +73,12 @@ import kotlinx.coroutines.delay
     ExperimentalMaterial3Api::class,
 )
 @Composable
-fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: () -> Unit = {}) {
+fun SortScreen(
+    vm: SortViewModel,
+    onOpenFeed: () -> Unit = {},
+    onBackToSetup: () -> Unit = {},
+    onOpenCorrupt: () -> Unit = {},
+) {
     val st by vm.state.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
@@ -168,7 +173,7 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
             )
             ThemeCircleButton(vm, st.theme)
-            ToolsMenu(vm)
+            ToolsMenu(vm, onOpenCorrupt = onOpenCorrupt)
         }
 
         Text(

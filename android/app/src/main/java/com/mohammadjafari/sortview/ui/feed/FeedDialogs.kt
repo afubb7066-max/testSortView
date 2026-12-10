@@ -149,6 +149,7 @@ internal fun FeedSettingsDialog(
     onToggleQuickCategory: (String) -> Unit,
     onSetSwipeLeft: (String?) -> Unit,
     onSetSwipeRight: (String?) -> Unit,
+    onSetAutoQuickScanEnabled: (Boolean) -> Unit = {},
 ) {
     val allGroups = remember { FEED_TYPE_OPTIONS.map { it.first } }
     AlertDialog(
@@ -167,6 +168,14 @@ internal fun FeedSettingsDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.feed_show_quick_dock), style = MaterialTheme.typography.labelLarge)
                 SwitchRow(prefs.showQuickDock, onChecked = onSetShowQuickDock)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.feed_auto_quick_scan), style = MaterialTheme.typography.labelLarge)
+                SwitchRow(prefs.autoQuickScanEnabled, onChecked = onSetAutoQuickScanEnabled)
+                Text(
+                    stringResource(R.string.feed_auto_quick_scan_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.feed_rail_position), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(4.dp))

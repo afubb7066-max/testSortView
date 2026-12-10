@@ -49,8 +49,6 @@ class FeedRangeRailRtlRegressionTest {
                                 FeedShortcutPreferences.RANGE_THROUGH_END,
                                 FeedShortcutPreferences.RANGE_ANCHOR,
                             ),
-                            onGoToFirst = {},
-                            onGoToLast = {},
                             onRangeFromStart = {},
                             onRangeThroughEnd = {},
                             onBeginRange = {},

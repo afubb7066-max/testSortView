@@ -189,20 +189,12 @@ internal fun ShortcutActionRow(
 @Composable
 private fun FeedShortcutOptionIcon(id: String, tint: Color) {
     when (id) {
-        FeedShortcutPreferences.FIRST_FILE -> Icon(
-            painter = remember(tint) { jumpToFirstPainter(tint) },
-            contentDescription = null,
-        )
-        FeedShortcutPreferences.LAST_FILE -> Icon(
-            painter = remember(tint) { jumpToLastPainter(tint) },
-            contentDescription = null,
-        )
         FeedShortcutPreferences.RANGE_FROM_START -> Icon(
-            painter = remember(tint) { jumpToFirstPainter(tint) },
+            painter = remember(tint) { rangeFromStartPainter(tint) },
             contentDescription = null,
         )
         FeedShortcutPreferences.RANGE_THROUGH_END -> Icon(
-            painter = remember(tint) { jumpToLastPainter(tint) },
+            painter = remember(tint) { rangeThroughEndPainter(tint) },
             contentDescription = null,
         )
         FeedShortcutPreferences.RANGE_ANCHOR -> Icon(

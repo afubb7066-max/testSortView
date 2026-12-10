@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.media.probe
 
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,30 +43,44 @@ class IntegrityScanner(
     val state: StateFlow<IntegrityScanState> = _state.asStateFlow()
 
     private val generation = AtomicInteger(0)
+    private val suppressedPaths = ConcurrentHashMap.newKeySet<String>()
+
+    private val pauseLock = Any()
+    private var manuallyPaused = false
+    private var constrainedPaused = false
 
     @Volatile
     private var pausedFlag = false
 
-    fun pause() {
-        pausedFlag = true
-        _state.update { if (it.running) it.copy(paused = true) else it }
-    }
+    fun pause() = updatePauseState(manual = true)
 
-    fun resume() {
-        pausedFlag = false
-        _state.update { if (it.running) it.copy(paused = false) else it }
+    fun resume() = updatePauseState(manual = false)
+
+    /** Battery/thermal pause is independent of user and lifecycle pause requests. */
+    fun setPausedByConstraints(paused: Boolean) = updatePauseState(constraints = paused)
+
+    private fun updatePauseState(manual: Boolean? = null, constraints: Boolean? = null) {
+        val paused = synchronized(pauseLock) {
+            if (manual != null) manuallyPaused = manual
+            if (constraints != null) constrainedPaused = constraints
+            pausedFlag = manuallyPaused || constrainedPaused
+            pausedFlag
+        }
+        _state.update { if (it.running) it.copy(paused = paused) else it }
     }
 
     fun reset() {
         // Prevent a just-cancelled scan from overwriting a newer folder's state.
         generation.incrementAndGet()
-        pausedFlag = false
+        suppressedPaths.clear()
+        updatePauseState(manual = false)
         _state.value = IntegrityScanState()
     }
 
-    /** Removes moved or newly ignored paths from the current findings without rescanning. */
+    /** Removes moved or newly ignored paths from the current and in-flight findings. */
     fun removePaths(paths: Set<String>) {
         if (paths.isEmpty()) return
+        if (_state.value.running) suppressedPaths.addAll(paths)
         _state.update { cur ->
             cur.copy(
                 definitelyCorrupt = cur.definitelyCorrupt.filterNot { it.path in paths },
@@ -105,18 +120,32 @@ class IntegrityScanner(
         discoverFiles: suspend (suspend (File) -> Unit) -> Unit,
     ): IntegrityScanState = withContext(ioDispatcher) {
         val scanGeneration = generation.incrementAndGet()
+        suppressedPaths.clear()
         val startedAtMs = clockMs()
-        pausedFlag = false
+        synchronized(pauseLock) {
+            manuallyPaused = false
+            pausedFlag = constrainedPaused
+        }
 
         fun publish(transform: (IntegrityScanState) -> IntegrityScanState) {
             _state.update { current ->
-                if (generation.get() == scanGeneration) transform(current) else current
+                if (generation.get() != scanGeneration) {
+                    current
+                } else {
+                    val updated = transform(current)
+                    if (suppressedPaths.isEmpty()) updated else updated.copy(
+                        definitelyCorrupt = updated.definitelyCorrupt.filterNot { it.path in suppressedPaths },
+                        suspect = updated.suspect.filterNot { it.path in suppressedPaths },
+                        wrongExtension = updated.wrongExtension.filterNot { it.path in suppressedPaths },
+                    )
+                }
             }
         }
 
         publish {
             IntegrityScanState(
                 running = true,
+                paused = pausedFlag,
                 discovering = true,
                 depth = depth,
                 startedAtMs = startedAtMs,
@@ -301,6 +330,7 @@ class IntegrityScanner(
                     wrongExtension = synchronized(findingLock) { wrongExtAcc.toList() },
                 )
             }
+            if (generation.get() == scanGeneration) suppressedPaths.clear()
             _state.value
         } catch (ce: CancellationException) {
             runCatching { cache?.flush() }
@@ -322,6 +352,7 @@ class IntegrityScanner(
                     wrongExtension = synchronized(findingLock) { wrongExtAcc.toList() },
                 )
             }
+            if (generation.get() == scanGeneration) suppressedPaths.clear()
             throw ce
         } catch (_: Exception) {
             runCatching { cache?.flush() }
@@ -341,6 +372,7 @@ class IntegrityScanner(
                     unsupportedCount = unsupportedCounter.get(),
                 )
             }
+            if (generation.get() == scanGeneration) suppressedPaths.clear()
             _state.value
         }
     }

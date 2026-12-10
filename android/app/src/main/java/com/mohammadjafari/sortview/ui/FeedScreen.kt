@@ -36,6 +36,7 @@ import com.mohammadjafari.sortview.ui.feed.FeedScreenContent
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentActions
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentState
 import com.mohammadjafari.sortview.ui.feed.FeedUiMode
+import com.mohammadjafari.sortview.ui.feed.integritySendAction
 import com.mohammadjafari.sortview.ui.feed.beginAnchor
 import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedRangeBatchVisibilityEffect
@@ -59,6 +60,7 @@ import kotlinx.coroutines.launch
 fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit = {}) {
     val st by vm.state.collectAsState()
     val prefs by vm.feedPrefs.collectAsState()
+    val autoQuickScanState by vm.autoQuickScanState.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current
@@ -303,12 +305,18 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         if (restored != null) hidden = hidden - restored.toSet()
         scrollBackTo = restored?.firstOrNull()
     }
-
+    val sendIntegrityFinding = integritySendAction(
+        vm, scope, snackbar, { sending }, { sending = it },
+        { path -> playerState.releasePath(path); hidden = hidden + path },
+        vm::removeAutoQuickScanFindings, { paths -> hidden = hidden - paths },
+        context.getString(R.string.feed_integrity_send_failed),
+    )
     FeedScreenContent(
         screen = FeedScreenContentState(
             vm = vm,
             appState = st,
             prefs = prefs,
+            autoQuickScanState = autoQuickScanState,
             feedFiles = feedFiles,
             feedPaths = feedPaths,
             pagerState = pagerState,
@@ -367,7 +375,20 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             onOpenWith = { requestOpenWith(it) },
             onOpenCorrupt = onOpenCorrupt,
             onUndoLast = onUndoLast,
-            onSendCategory = { category -> sendCurrent(category.path, category.name) },
+            onSendIntegrityFinding = { finding ->
+                overlay.pendingIntegritySendPath = finding.path
+                overlay.quickCategoryDestination = ""
+                overlay.showSendSheet = true
+            },
+            onIgnoreIntegrityFinding = vm::ignoreAutoQuickScanFinding,
+            onSendCategory = { category ->
+                val path = overlay.pendingIntegritySendPath
+                if (path == null) sendCurrent(category.path, category.name)
+                else {
+                    overlay.pendingIntegritySendPath = null
+                    sendIntegrityFinding(path, category.path)
+                }
+            },
             onLongPressCategory = { overlay.selectedCategory = it },
             onConfirmSendRange = { paths, category -> sendRange(paths, category) },
             onOpenQuickCategoryPicker = openQuickCategoryPicker,

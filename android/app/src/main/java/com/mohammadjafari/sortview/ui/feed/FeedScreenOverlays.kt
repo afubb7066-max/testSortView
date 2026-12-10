@@ -20,6 +20,7 @@ import java.io.File
 /** Ephemeral dialog/sheet state owned by the feed screen's overlay host. */
 internal class FeedScreenOverlayState {
     var showSendSheet by mutableStateOf(false)
+    var pendingIntegritySendPath by mutableStateOf<String?>(null)
     var quickCategoryDestination by mutableStateOf("")
     var showSettings by mutableStateOf(false)
     var showShortcutManager by mutableStateOf(false)
@@ -57,7 +58,10 @@ internal fun FeedScreenOverlays(
             destinationPath = overlay.quickCategoryDestination,
             onDestinationPathChange = { overlay.quickCategoryDestination = it },
             prefs = prefs,
-            onDismiss = { overlay.showSendSheet = false },
+            onDismiss = {
+                overlay.showSendSheet = false
+                overlay.pendingIntegritySendPath = null
+            },
             onSend = onSend,
             onLongPressCategory = { overlay.selectedCategory = it },
             onQuickAddCategory = { name, destination ->
@@ -121,6 +125,7 @@ internal fun FeedScreenOverlays(
             onToggleQuickCategory = { vm.toggleQuickCategory(it) },
             onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
             onSetSwipeRight = { vm.setSwipeRightCategory(it) },
+            onSetAutoQuickScanEnabled = { vm.setAutoQuickScanEnabled(it) },
         )
     }
     if (overlay.showShortcutManager) {

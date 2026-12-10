@@ -107,16 +107,63 @@ internal fun fullscreenPainter(color: Color): Painter = object : Painter() {
     }
 }
 
-/** Range bracket glyph: two endpoints connected by a vertical span (no language-dependent letters/arrows). */
+/** Highlight a selection from the first feed item through the current item. */
+internal fun rangeFromStartPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val cap = StrokeCap.Round
+        val muted = color.copy(alpha = 0.38f)
+        // File rows; the first two are inside the selected span, later rows are not.
+        drawLine(color, Offset(11f, 4f), Offset(20f, 4f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(11f, 9f), Offset(19f, 9f), strokeWidth = 2f, cap = cap)
+        drawLine(muted, Offset(11f, 15f), Offset(20f, 15f), strokeWidth = 1.6f, cap = cap)
+        drawLine(muted, Offset(11f, 20f), Offset(18f, 20f), strokeWidth = 1.6f, cap = cap)
+        // Left bracket marks the start and the current file where the range ends.
+        drawLine(color, Offset(5f, 4f), Offset(5f, 9f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(5f, 4f), Offset(8f, 4f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(5f, 9f), Offset(8f, 9f), strokeWidth = 2f, cap = cap)
+        drawCircle(color, radius = 2.3f, center = Offset(5f, 4f))
+        drawCircle(color, radius = 2.3f, center = Offset(5f, 9f))
+    }
+}
+
+/** Highlight a selection from the current item through the last feed item. */
+internal fun rangeThroughEndPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val cap = StrokeCap.Round
+        val muted = color.copy(alpha = 0.38f)
+        // Earlier file is unselected; current and final rows are in the range.
+        drawLine(muted, Offset(11f, 4f), Offset(20f, 4f), strokeWidth = 1.6f, cap = cap)
+        drawLine(color, Offset(11f, 10f), Offset(19f, 10f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(11f, 15f), Offset(20f, 15f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(11f, 20f), Offset(18f, 20f), strokeWidth = 2f, cap = cap)
+        // Left bracket starts at the current file and reaches the feed's last item.
+        drawLine(color, Offset(5f, 10f), Offset(5f, 20f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(5f, 10f), Offset(8f, 10f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(5f, 20f), Offset(8f, 20f), strokeWidth = 2f, cap = cap)
+        drawCircle(color, radius = 2.3f, center = Offset(5f, 10f))
+        drawCircle(color, radius = 2.3f, center = Offset(5f, 20f))
+    }
+}
+
+/** Two distinct endpoints connected as a start-to-end range. */
 internal fun rangeAnchorPainter(color: Color): Painter = object : Painter() {
     override val intrinsicSize: Size = Size(24f, 24f)
 
     override fun DrawScope.onDraw() {
-        drawLine(color, Offset(6f, 4f), Offset(6f, 20f), strokeWidth = 2f, cap = StrokeCap.Round)
-        drawLine(color, Offset(6f, 4f), Offset(17f, 4f), strokeWidth = 2f, cap = StrokeCap.Round)
-        drawLine(color, Offset(6f, 20f), Offset(17f, 20f), strokeWidth = 2f, cap = StrokeCap.Round)
-        drawCircle(color, radius = 2.3f, center = Offset(17f, 4f))
-        drawCircle(color, radius = 2.3f, center = Offset(17f, 20f))
+        val cap = StrokeCap.Round
+        drawLine(color.copy(alpha = 0.65f), Offset(5f, 5f), Offset(5f, 19f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(8f, 5f), Offset(19f, 5f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(8f, 19f), Offset(19f, 19f), strokeWidth = 2f, cap = cap)
+        drawCircle(color, radius = 3f, center = Offset(5f, 5f))
+        drawCircle(color, radius = 3f, center = Offset(5f, 19f))
+        // A small arrow between the endpoint rows makes the A-to-B direction visible.
+        drawLine(color, Offset(13f, 8f), Offset(13f, 15f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(10f, 12f), Offset(13f, 15f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(16f, 12f), Offset(13f, 15f), strokeWidth = 2f, cap = cap)
     }
 }
 

@@ -35,6 +35,7 @@ class FeedPrefsTest {
         assertEquals(FeedShortcutPreferences.DEFAULTS, p.pinnedFeedActions)
         assertTrue(p.pinnedFeedActions.size <= FeedShortcutPreferences.MAX_PINNED)
         assertEquals(FeedRailPosition.RIGHT, p.feedRailPosition)
+        assertFalse(p.autoQuickScanEnabled)
         // v1.3.0 fields: no avatars yet, no usage history, the quick dock
         // shown, the swipe guide not seen.
         assertTrue(p.categoryAvatars.isEmpty())
@@ -60,6 +61,7 @@ class FeedPrefsTest {
                 FeedShortcutPreferences.RANGE_ANCHOR,
             ),
             feedRailPosition = FeedRailPosition.LEFT,
+            autoQuickScanEnabled = true,
         )
         val text = json.encodeToString(FeedPrefs.serializer(), p)
         val back = json.decodeFromString(FeedPrefs.serializer(), text)
@@ -69,7 +71,9 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"language\""))
         assertTrue(text.contains("\"pinnedFeedActions\""))
         assertTrue(text.contains("\"feedRailPosition\""))
+        assertTrue(text.contains("\"autoQuickScanEnabled\""))
         assertEquals(FeedRailPosition.LEFT, back.feedRailPosition)
+        assertTrue(back.autoQuickScanEnabled)
     }
 
     @Test
@@ -102,6 +106,7 @@ class FeedPrefsTest {
         assertEquals(FeedShortcutPreferences.DEFAULTS, decoded.pinnedFeedActions)
         assertEquals(FeedRailPosition.RIGHT, decoded.feedRailPosition)
         assertFalse(decoded.soundOn)
+        assertFalse(decoded.autoQuickScanEnabled)
     }
 
     @Test

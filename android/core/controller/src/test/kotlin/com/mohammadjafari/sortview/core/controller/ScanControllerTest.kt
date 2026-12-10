@@ -15,6 +15,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * v1.5.3 refactor part 2 JVM tests for [ScanController] — the real
@@ -43,6 +44,7 @@ class ScanControllerTest {
     private fun newController(
         root: File,
         state: MutableStateFlow<SortUiState>,
+        folderScanLifecycle: FolderScanLifecycle = FolderScanLifecycle.NONE,
     ): ScanController<String> = ScanController(
         scope = CoroutineScope(Dispatchers.IO),
         state = state,
@@ -50,6 +52,7 @@ class ScanControllerTest {
         thumbs = NoThumbs(),
         undoActive = { false },
         mainDispatcher = Dispatchers.Unconfined,
+        folderScanLifecycle = folderScanLifecycle,
     )
 
     private fun uniqueDir(prefix: String): File =
@@ -81,6 +84,28 @@ class ScanControllerTest {
         // status makes the test race-free (and proves the scan finished).
         await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         assertEquals(listOf("a.txt", "b.jpg", "c9.png", "c10.png"), state.value.files.map { it.name })
+    }
+
+    @Test
+    fun folderScanLifecycle_notifiesForFullAndFreshCachedListings() {
+        val root = rootWith("a.txt")
+        val state = newState(root)
+        val events = CopyOnWriteArrayList<String>()
+        val lifecycle = object : FolderScanLifecycle {
+            override fun onScanStarted(folderPath: String) { events.add("started") }
+            override fun onListingReady(folderPath: String) { events.add("ready") }
+        }
+        val scan = newController(root, state, lifecycle)
+
+        scan.scanFolder()
+        await { events.size == 2 && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
+        scan.openFolderWithCache(root.path)
+        await { events.size == 4 && state.value.status?.parts?.first()?.msgKey == MsgKey.STATUS_SCAN_READY_CACHE }
+        File(root, "late.txt").writeText("x")
+        scan.openFolderWithCache(root.path)
+        await { events.size == 6 && state.value.files.size == 2 }
+
+        assertEquals(listOf("started", "ready", "started", "ready", "started", "ready"), events)
     }
 
     @Test

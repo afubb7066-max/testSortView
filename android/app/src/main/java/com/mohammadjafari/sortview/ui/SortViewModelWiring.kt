@@ -7,6 +7,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
+import com.mohammadjafari.sortview.integrity.AutoQuickScanCoordinator
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.transfer.TransferService
 import com.mohammadjafari.sortview.core.controller.AppSettings
@@ -15,6 +16,7 @@ import com.mohammadjafari.sortview.core.controller.CategorySetController
 import com.mohammadjafari.sortview.core.controller.FeedController
 import com.mohammadjafari.sortview.core.controller.FeedReviewedCoordinator
 import com.mohammadjafari.sortview.core.controller.FeedSessionCoordinator
+import com.mohammadjafari.sortview.core.controller.FolderScanLifecycle
 import com.mohammadjafari.sortview.core.controller.ScanController
 import com.mohammadjafari.sortview.core.controller.ThumbnailCacheController
 import com.mohammadjafari.sortview.core.controller.TransferEnginePort
@@ -22,6 +24,7 @@ import com.mohammadjafari.sortview.core.controller.UndoController
 import com.mohammadjafari.sortview.ui.controller.AndroidAvatarImageAdapter
 import com.mohammadjafari.sortview.ui.controller.CategorySetsStore
 import com.mohammadjafari.sortview.ui.controller.ThumbEnginePort
+import kotlinx.coroutines.Job
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +40,7 @@ internal class SortControllerBundle(
     val feed: FeedController,
     val feedSession: FeedSessionCoordinator,
     val feedReviewed: FeedReviewedCoordinator,
+    val autoQuickScan: AutoQuickScanCoordinator,
     val category: CategoryController,
     val categorySets: CategorySetController,
 )
@@ -55,12 +59,22 @@ internal fun createSortControllerBundle(
     lateinit var undoCtl: UndoController
 
     val thumbs = ThumbEnginePort(graph.thumbnailEngine)
+    val autoScanner = graph.createIntegrityScanner(parallelism = 1)
+    val environmentSubscription = graph.observeIntegrityEnvironment(autoScanner)
+    scope.coroutineContext[Job]?.invokeOnCompletion { environmentSubscription.close() }
+    var autoQuickScanCoordinator: AutoQuickScanCoordinator? = null
     val scan = ScanController(
         scope = scope,
         state = state,
         scanCache = graph.scanCache,
         thumbs = thumbs,
         undoActive = { undoCtl.isActive },
+        folderScanLifecycle = object : FolderScanLifecycle {
+            override fun onScanStarted(folderPath: String) =
+                checkNotNull(autoQuickScanCoordinator).onScanStarted(folderPath)
+            override fun onListingReady(folderPath: String) =
+                checkNotNull(autoQuickScanCoordinator).onListingReady(folderPath)
+        },
     )
     val thumbnailCache = ThumbnailCacheController(
         scope = scope,
@@ -106,6 +120,8 @@ internal fun createSortControllerBundle(
         undo = undoCtl,
         destinationValidator = graph.destinationValidator,
     )
+    autoQuickScanCoordinator = AutoQuickScanCoordinator(scope, state, feed.feedPrefs, autoScanner)
+    val autoQuickScan = checkNotNull(autoQuickScanCoordinator)
     val feedSession = FeedSessionCoordinator(
         scope = scope,
         store = graph.folderSessionStore,
@@ -148,6 +164,7 @@ internal fun createSortControllerBundle(
         feed = feed,
         feedSession = feedSession,
         feedReviewed = feedReviewed,
+        autoQuickScan = autoQuickScan,
         category = category,
         categorySets = categorySets,
     )

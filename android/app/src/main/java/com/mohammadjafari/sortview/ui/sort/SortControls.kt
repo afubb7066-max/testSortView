@@ -227,7 +227,7 @@ internal fun ThemeCircleButton(vm: SortViewModel, current: String) {
 
 /** Desktop tools overflow menu: category sets save/load/export/import, clear thumbs, about. */
 @Composable
-internal fun ToolsMenu(vm: SortViewModel) {
+internal fun ToolsMenu(vm: SortViewModel, onOpenCorrupt: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -270,6 +270,12 @@ internal fun ToolsMenu(vm: SortViewModel) {
                 text = { Text(stringResource(R.string.thumbs_clear)) },
                 onClick = { open = false; vm.startClearThumbnailCache() },
             )
+            if (onOpenCorrupt != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.setup_find_corrupt)) },
+                    onClick = { open = false; onOpenCorrupt() },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.about_title)) },
                 onClick = { open = false; vm.showAbout() },

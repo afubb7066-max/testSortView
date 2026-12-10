@@ -73,11 +73,11 @@ class FeedShortcutControllerTest {
             mainDispatcher = Dispatchers.Unconfined,
         )
         val expected = listOf(
-            FeedShortcutPreferences.LAST_FILE,
-            FeedShortcutPreferences.FIRST_FILE,
             FeedShortcutPreferences.RANGE_ANCHOR,
+            FeedShortcutPreferences.RANGE_FROM_START,
             FeedShortcutPreferences.TOGGLE_SOUND,
             FeedShortcutPreferences.OPEN_WITH,
+            FeedShortcutPreferences.RANGE_THROUGH_END,
         )
 
         try {
@@ -89,8 +89,10 @@ class FeedShortcutControllerTest {
                     FeedShortcutPreferences.LAST_FILE,
                     FeedShortcutPreferences.SEND_TO_CATEGORY,
                     FeedShortcutPreferences.RANGE_ANCHOR,
+                    FeedShortcutPreferences.RANGE_FROM_START,
                     FeedShortcutPreferences.TOGGLE_SOUND,
                     FeedShortcutPreferences.OPEN_WITH,
+                    FeedShortcutPreferences.RANGE_THROUGH_END,
                 ),
             )
 

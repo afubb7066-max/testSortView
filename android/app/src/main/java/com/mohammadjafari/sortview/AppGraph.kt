@@ -15,7 +15,9 @@ import com.mohammadjafari.sortview.fs.AndroidStorageDestinationValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.TransferCoordinator
 import com.mohammadjafari.sortview.fs.TransferMessages
+import com.mohammadjafari.sortview.integrity.AndroidIntegrityEnvironmentMonitor
 import com.mohammadjafari.sortview.media.ThumbnailEngine
+import com.mohammadjafari.sortview.media.probe.AutoIntegrityMonitor
 import com.mohammadjafari.sortview.media.probe.DefaultAndroidProbeDelegate
 import com.mohammadjafari.sortview.media.probe.FileProbe
 import com.mohammadjafari.sortview.media.probe.IntegrityScanner
@@ -116,11 +118,19 @@ class AppGraph(private val app: Application) {
         createDiskProbeCache(File(app.cacheDir, "probe_cache.json"))
     }
 
-    fun createIntegrityScanner(): IntegrityScanner = IntegrityScanner(
+    private val integrityEnvironmentMonitor by lazy { AndroidIntegrityEnvironmentMonitor(app) }
+
+    fun createIntegrityScanner(parallelism: Int = 2): IntegrityScanner = IntegrityScanner(
         fileProbe = FileProbe(platform = DefaultAndroidProbeDelegate, cache = probeCache),
         ignoreStore = integrityIgnoreStore,
         cache = probeCache,
+        parallelism = parallelism,
     )
+
+    fun observeIntegrityEnvironment(scanner: IntegrityScanner): AutoCloseable {
+        val policy = AutoIntegrityMonitor(scanner::setPausedByConstraints)
+        return integrityEnvironmentMonitor.observe { environment -> policy.update(environment) }
+    }
 
     /** Keeps concrete folder traversal in the application wiring layer, not UI screens. */
     suspend fun scanIntegrityCandidates(

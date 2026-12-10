@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.FeedPrefs
@@ -14,9 +15,12 @@ import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.media.probe.IntegrityFinding
 import com.mohammadjafari.sortview.ui.grid.GridSelectionController
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -48,6 +52,25 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     val feedPrefs: StateFlow<FeedPrefs> get() = feed.feedPrefs
 
     val feedBatchReports get() = feed.feedBatchReports
+
+    val autoQuickScanState get() = controllers.autoQuickScan.scanState
+
+    fun removeAutoQuickScanFindings(paths: Set<String>) = controllers.autoQuickScan.removePaths(paths)
+
+    fun ignoreAutoQuickScanFinding(finding: IntegrityFinding) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val file = File(finding.path)
+                val canonicalPath = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+                getApplication<Application>().appGraph.integrityIgnoreStore.ignore(
+                    canonicalPath,
+                    finding.sizeBytes,
+                    finding.lastModified,
+                )
+            }
+            controllers.autoQuickScan.removePaths(setOf(finding.path))
+        }
+    }
 
     val feedSession: StateFlow<FolderSession?> get() = controllers.feedSession.session
 
@@ -312,6 +335,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun setAppLanguage(lang: String) = feed.setAppLanguage(lang)
 
     fun setShowQuickDock(on: Boolean) = feed.setShowQuickDock(on)
+
+    fun setAutoQuickScanEnabled(on: Boolean) = feed.setAutoQuickScanEnabled(on)
 
     fun setSwipeGuideSeen() = feed.setSwipeGuideSeen()
 

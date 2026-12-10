@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +69,59 @@ class IntegrityScannerStreamingTest {
         assertEquals(1, finalState.unsupportedCount)
         assertEquals(setOf(first.absolutePath, second.absolutePath), finalState.definitelyCorrupt.map { it.path }.toSet())
         assertTrue(finalState.suspect.isEmpty())
+    }
+
+    @Test
+    fun removingFindingSuppressesItsLaterStreamingAndFinalSnapshots() = runBlocking {
+        val file = corruptFile("dismissed.jpg", System.currentTimeMillis() - 10L * 60L * 1000L)
+        val scanner = scanner(clock = System::currentTimeMillis)
+        val findingPublished = CompletableDeferred<Unit>()
+        val finishDiscovery = CompletableDeferred<Unit>()
+        val scan = async {
+            scanner.scanDiscovered { emit ->
+                emit(file)
+                findingPublished.complete(Unit)
+                finishDiscovery.await()
+            }
+        }
+
+        findingPublished.await()
+        withTimeout(5_000L) {
+            while (scanner.state.value.definitelyCorrupt.none { it.path == file.absolutePath }) delay(10L)
+        }
+        scanner.removePaths(setOf(file.absolutePath))
+        assertTrue(scanner.state.value.definitelyCorrupt.isEmpty())
+
+        finishDiscovery.complete(Unit)
+        val finalState = scan.await()
+        assertTrue(finalState.done)
+        assertTrue("dismissed paths must not reappear in the terminal snapshot", finalState.definitelyCorrupt.isEmpty())
+    }
+
+    @Test
+    fun environmentalPauseSurvivesScanStartAndManualResumeUntilConstraintsClear() = runBlocking {
+        val file = corruptFile("paused.jpg", System.currentTimeMillis() - 10L * 60L * 1000L)
+        val scanner = scanner(clock = System::currentTimeMillis)
+        scanner.setPausedByConstraints(true)
+
+        val scan = async {
+            scanner.scanDiscovered { emit -> emit(file) }
+        }
+        withTimeout(5_000L) {
+            while (!scanner.state.value.running || !scanner.state.value.paused) delay(10L)
+        }
+        assertFalse(scanner.state.value.done)
+
+        scanner.resume()
+        assertTrue("manual resume must not override an active system constraint", scanner.state.value.paused)
+        scanner.pause()
+        scanner.setPausedByConstraints(false)
+        assertTrue("clearing constraints must not override a manual pause", scanner.state.value.paused)
+        scanner.resume()
+
+        val finalState = scan.await()
+        assertTrue(finalState.done)
+        assertFalse(finalState.paused)
     }
 
     @Test

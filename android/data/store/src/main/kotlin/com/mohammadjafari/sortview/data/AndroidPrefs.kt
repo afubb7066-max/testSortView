@@ -44,6 +44,8 @@ data class FeedPrefs(
     val pinnedFeedActions: List<String> = FeedShortcutPreferences.DEFAULTS,
     /** Physical edge for the feed action rail; defaults right even in RTL. */
     val feedRailPosition: String = FeedRailPosition.RIGHT,
+    /** S28: opt-in lightweight background Quick Scan after each folder listing. */
+    val autoQuickScanEnabled: Boolean = false,
 )
 
 class AndroidPrefs(filesDir: File) {

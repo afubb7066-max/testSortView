@@ -88,29 +88,29 @@ class FeedRailLayoutRegressionTest {
         val railLayout = composeRule.onNodeWithTag(FEED_RIGHT_RAIL_LAYOUT_TEST_TAG)
             .fetchSemanticsNode().boundsInRoot
         assertEquals("Rail layout should span its parent: $railLayout vs $root", root.width, railLayout.width, 0.5f)
-        val rightBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
+        val rightBound = composeRule.onNodeWithContentDescription("انتخاب از ابتدا تا این فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("RTL default should be at physical right: $rightBound vs $root", rightBound.center.x > root.center.x)
 
         composeRule.runOnIdle { side.value = FeedRailPosition.LEFT }
-        val leftBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
+        val leftBound = composeRule.onNodeWithContentDescription("انتخاب از ابتدا تا این فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("Left-hand setting should move rail to physical left: $leftBound vs $root", leftBound.center.x < root.center.x)
 
         composeRule.runOnIdle {
             direction.value = LayoutDirection.Ltr
             side.value = FeedRailPosition.RIGHT
         }
-        val englishRightBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
+        val englishRightBound = composeRule.onNodeWithContentDescription("انتخاب از ابتدا تا این فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("LTR default should also be physical right: $englishRightBound vs $root", englishRightBound.center.x > root.center.x)
     }
 
     @Test
     fun fixedSendAndUndoStayAboveTheBottomDockOnAShortScreen() {
         val pinned = listOf(
-            FeedShortcutPreferences.FIRST_FILE,
-            FeedShortcutPreferences.LAST_FILE,
             FeedShortcutPreferences.RANGE_FROM_START,
             FeedShortcutPreferences.RANGE_THROUGH_END,
+            FeedShortcutPreferences.RANGE_ANCHOR,
             FeedShortcutPreferences.OPEN_WITH,
+            FeedShortcutPreferences.TOGGLE_SOUND,
         )
         composeRule.setContent {
             MaterialTheme {
@@ -124,8 +124,6 @@ class FeedRailLayoutRegressionTest {
                         pinnedActions = pinned,
                         bottomStackHeight = 160.dp,
                         feedUndoDepth = 2,
-                        onGoToFirst = {},
-                        onGoToLast = {},
                         onRangeFromStart = {},
                         onRangeThroughEnd = {},
                         onBeginRange = {},
@@ -166,11 +164,9 @@ class FeedRailLayoutRegressionTest {
             soundOn = true,
             reviewedReady = false,
             currentReviewed = false,
-            pinnedActions = listOf(FeedShortcutPreferences.FIRST_FILE),
+            pinnedActions = listOf(FeedShortcutPreferences.RANGE_FROM_START),
             railPosition = position,
             bottomStackHeight = bottomStackHeight,
-            onGoToFirst = {},
-            onGoToLast = {},
             onRangeFromStart = {},
             onRangeThroughEnd = {},
             onBeginRange = {},

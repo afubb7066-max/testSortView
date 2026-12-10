@@ -1,9 +1,10 @@
 package com.mohammadjafari.sortview.core.model
 
-/** Stable IDs and normalization rules for user-pinned operational actions on the feed rail. */
+/** Optional pinned feed actions and normalization rules; fixed control IDs are retained only for migration. */
 object FeedShortcutPreferences {
     const val MAX_PINNED = 5
 
+    /** Legacy persisted IDs: first/last navigation is fixed in the top bar and excluded from ALL_IDS. */
     const val FIRST_FILE = "first_file"
     const val LAST_FILE = "last_file"
     /** Legacy persisted ID: Send is a fixed core control and is intentionally excluded from ALL_IDS. */
@@ -15,13 +16,11 @@ object FeedShortcutPreferences {
     const val RANGE_ANCHOR = "range_anchor"
     const val OPEN_WITH = "open_with"
 
-    /** Default to three high-value actions; first navigation can stay in the header, while last is rail-only. */
+    /** Default optional pins; Send/Undo and first/last navigation remain fixed outside this list. */
     val DEFAULTS = listOf(TOGGLE_SOUND, TOGGLE_REVIEWED, RANGE_ANCHOR)
 
     /** All actions offered by the shortcut picker, in its canonical display order. */
     val ALL_IDS = listOf(
-        FIRST_FILE,
-        LAST_FILE,
         RANGE_FROM_START,
         RANGE_THROUGH_END,
         RANGE_ANCHOR,
