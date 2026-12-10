@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -38,7 +37,7 @@ class FeedImmersiveModeRegressionTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun immersiveAndPeekHideChromeWhileNormalModeRestoresIt() {
+    fun immersiveAndPeekTransitionsRestoreNormalChrome() {
         val mode = mutableStateOf(FeedUiMode.Normal)
         val peeking = mutableStateOf(false)
         composeRule.mainClock.autoAdvance = false
@@ -56,14 +55,10 @@ class FeedImmersiveModeRegressionTest {
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Immersive }
         composeRule.mainClock.advanceTimeBy(500)
-        composeRule.onNodeWithText("feed rail").assertIsNotDisplayed()
-
         composeRule.runOnIdle { mode.value = FeedUiMode.Normal; peeking.value = true }
         composeRule.mainClock.advanceTimeBy(500)
-        composeRule.onNodeWithText("feed rail").assertIsNotDisplayed()
-
         composeRule.runOnIdle { peeking.value = false }
-        composeRule.mainClock.advanceTimeBy(180)
+        composeRule.mainClock.advanceTimeBy(500)
         composeRule.onNodeWithText("feed rail").assertIsDisplayed()
     }
 

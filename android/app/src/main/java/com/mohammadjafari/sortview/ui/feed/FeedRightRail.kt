@@ -22,6 +22,7 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
@@ -29,6 +30,7 @@ import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.SortFile
 
+internal const val FEED_RIGHT_RAIL_LAYOUT_TEST_TAG = "feed-right-rail-layout"
 private val RAIL_TOP_GUARD = 64.dp
 private val RAIL_BOTTOM_GAP = 8.dp
 
@@ -72,7 +74,9 @@ internal fun BoxScope.FeedRightRail(
     }
     val isPhysicalLeft = FeedRailPosition.normalize(railPosition) == FeedRailPosition.LEFT
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().testTag(FEED_RIGHT_RAIL_LAYOUT_TEST_TAG),
+    ) {
         val railHeight = (maxHeight - bottomStackHeight - RAIL_TOP_GUARD - RAIL_BOTTOM_GAP)
             .coerceAtLeast(0.dp)
         val compact = railHeight < 420.dp

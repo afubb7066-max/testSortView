@@ -23,6 +23,7 @@ import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.media.MediaGroup
+import com.mohammadjafari.sortview.ui.feed.FEED_RIGHT_RAIL_LAYOUT_TEST_TAG
 import com.mohammadjafari.sortview.ui.feed.FeedRightRail
 import com.mohammadjafari.sortview.ui.feed.FeedSettingsDialog
 import org.junit.Assert.assertEquals
@@ -86,6 +87,9 @@ class FeedRailLayoutRegressionTest {
         }
 
         val root = composeRule.onNodeWithTag("rail-root").fetchSemanticsNode().boundsInRoot
+        val railLayout = composeRule.onNodeWithTag(FEED_RIGHT_RAIL_LAYOUT_TEST_TAG)
+            .fetchSemanticsNode().boundsInRoot
+        assertEquals("Rail layout should span its parent: $railLayout vs $root", root.width, railLayout.width, 0.5f)
         val rightBound = composeRule.onNodeWithContentDescription("رفتن به اولین فایل").fetchSemanticsNode().boundsInRoot
         assertTrue("RTL default should be at physical right: $rightBound vs $root", rightBound.center.x > root.center.x)
 
