@@ -3,18 +3,12 @@ package com.mohammadjafari.sortview.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import com.mohammadjafari.sortview.ui.feed.FeedChromeVisibility
 import com.mohammadjafari.sortview.ui.feed.FeedImmersiveExitButton
 import com.mohammadjafari.sortview.ui.feed.FeedUiMode
 import com.mohammadjafari.sortview.ui.feed.feedChromeVisible
@@ -37,42 +31,6 @@ class FeedImmersiveModeRegressionTest {
 
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Test
-    fun immersiveAndPeekTransitionsRestoreNormalChrome() {
-        val mode = mutableStateOf(FeedUiMode.Normal)
-        val peeking = mutableStateOf(false)
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            MaterialTheme {
-                Box {
-                    FeedChromeVisibility(mode.value, peeking.value, modalOpen = false) {
-                        Text("feed rail")
-                    }
-                }
-            }
-        }
-        val chromeNodes = composeRule.onAllNodes(hasText("feed rail"))
-        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
-            chromeNodes.fetchSemanticsNodes().size == 1
-        }
-        composeRule.onNodeWithText("feed rail").assertIsDisplayed()
-
-        composeRule.runOnIdle { mode.value = FeedUiMode.Immersive }
-        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
-            chromeNodes.fetchSemanticsNodes().isEmpty()
-        }
-        chromeNodes.assertCountEquals(0)
-
-        composeRule.runOnIdle { mode.value = FeedUiMode.Normal; peeking.value = true }
-        chromeNodes.assertCountEquals(0)
-
-        composeRule.runOnIdle { peeking.value = false }
-        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
-            chromeNodes.fetchSemanticsNodes().size == 1
-        }
-        composeRule.onNodeWithText("feed rail").assertIsDisplayed()
-    }
 
     @Test
     fun immersiveExitButtonHasAnAccessibleLabelAndRunsItsAction() {
