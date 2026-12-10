@@ -19,17 +19,16 @@ android {
         applicationId = "com.mohammadjafari.sortview"
         minSdk = 26
         targetSdk = 35
-        versionCode = 23
-        versionName = "1.6.2"
+        versionCode = 33
+        versionName = "1.7.9"
     }
 
-    // Phase 5 release signing: the release-apk.yml workflow exposes the
-    // four GitHub Secrets as environment variables; when they are absent
-    // (a plain local build) the release APK is simply built unsigned so
-    // assembleRelease keeps succeeding everywhere.
+    // Android development versioning is independent from the desktop repo.
+    // Treat an unset OR blank keystore path as unsigned: GitHub Actions passes
+    // an empty string for an unsigned workflow_dispatch build.
     signingConfigs {
         create("release") {
-            val ksPath = System.getenv("SORTVIEW_KEYSTORE_FILE")
+            val ksPath = System.getenv("SORTVIEW_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
             if (ksPath != null) {
                 storeFile = File(ksPath)
                 storePassword = System.getenv("SORTVIEW_KEYSTORE_PASSWORD")
@@ -51,7 +50,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            if (System.getenv("SORTVIEW_KEYSTORE_FILE") != null) {
+            if (System.getenv("SORTVIEW_KEYSTORE_FILE")?.isNotBlank() == true) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
@@ -68,6 +67,7 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
     }
 }
 
@@ -126,9 +126,14 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
 
-    // JVM regression tests (PathsTest, UndoCoordinatorTest,
-    // TransferEngineTest, FeedPrefsTest) — run in CI via testDebugUnitTest.
+    // JVM regression tests — run in CI via testDebugUnitTest.
     testImplementation("junit:junit:4.13.2")
+
+    // S03b: Compose UI regressions run on the JVM with Robolectric, no emulator.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
+    testImplementation("org.robolectric:robolectric:4.14.1")
 }
 
 // ---------------------------------------------------------------------

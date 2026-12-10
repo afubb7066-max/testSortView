@@ -1,29 +1,20 @@
 package com.mohammadjafari.sortview.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,7 +22,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,11 +47,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.ui.grid.GridSelectionToolbar
+import com.mohammadjafari.sortview.ui.grid.SortGridContent
 import com.mohammadjafari.sortview.ui.sort.CategoryChip
-import com.mohammadjafari.sortview.ui.sort.FileTile
 import com.mohammadjafari.sortview.ui.sort.SortHeaderBar
 import com.mohammadjafari.sortview.ui.sort.SortSharedDialogs
 import com.mohammadjafari.sortview.ui.sort.ThemeCircleButton
@@ -79,12 +69,16 @@ import kotlinx.coroutines.delay
  * in `:core:model` (`SortLogic.kt`).
  */
 @OptIn(
-    ExperimentalFoundationApi::class,
     ExperimentalLayoutApi::class,
     ExperimentalMaterial3Api::class,
 )
 @Composable
-fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: () -> Unit = {}) {
+fun SortScreen(
+    vm: SortViewModel,
+    onOpenFeed: () -> Unit = {},
+    onBackToSetup: () -> Unit = {},
+    onOpenCorrupt: () -> Unit = {},
+) {
     val st by vm.state.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
@@ -179,7 +173,7 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
             )
             ThemeCircleButton(vm, st.theme)
-            ToolsMenu(vm)
+            ToolsMenu(vm, onOpenCorrupt = onOpenCorrupt)
         }
 
         Text(
@@ -192,56 +186,29 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
         )
 
         if (st.selectionMode) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = context.resolveStatus(statusOf(R.string.sel_count, "n" to st.selection.size)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                if (st.selection.size == 1) {
-                    TextButton(onClick = { vm.openPreview(st.selection.first()) }) {
-                        Text(stringResource(R.string.preview_title))
-                    }
-                }
-                TextButton(onClick = { vm.selectAll() }) { Text(stringResource(R.string.sel_select_all)) }
-                TextButton(onClick = { vm.clearSelection() }) { Text(stringResource(R.string.sel_clear)) }
-                IconButton(onClick = { vm.exitSelectionMode() }) {
-                    Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_cancel))
-                }
-            }
+            GridSelectionToolbar(
+                selection = st.selection,
+                rangeSelectionArmed = st.selectionRangeArmed,
+                onPreview = vm::openPreview,
+                onSelectAll = vm::selectAll,
+                onClear = vm::clearSelection,
+                onToggleRangeSelection = vm::toggleRangeSelection,
+                onExit = vm::exitSelectionMode,
+            )
         }
 
-        PullToRefreshBox(
-            isRefreshing = st.scanning,
-            onRefresh = { vm.refresh() },
+        SortGridContent(
+            state = st,
+            thumbSize = thumbDp,
+            thumbPx = thumbPx,
             modifier = Modifier.fillMaxWidth().weight(1f),
-        ) {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = thumbDp),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(8.dp),
-            ) {
-                items(st.files, key = { it.path }) { file ->
-                    FileTile(
-                        file = file,
-                        selected = file.path in st.selection,
-                        moving = file.path in st.movingPaths,
-                        failed = file.path in st.errorPaths,
-                        thumbLoader = { target, reqPx -> vm.loadThumbnail(target, reqPx) },
-                        thumbPx = thumbPx,
-                        thumbGeneration = st.thumbGeneration,
-                        tileHeight = thumbDp,
-                        onClick = {
-                            if (st.selectionMode) vm.onTileTap(file.path) else vm.openPreview(file.path)
-                        },
-                        onLongClick = { vm.onTileLongPress(file.path) },
-                    )
-                }
-            }
-        }
+            onRefresh = { vm.refresh() },
+            onLoadThumbnail = { target, reqPx -> vm.loadThumbnail(target, reqPx) },
+            onOpenPreview = vm::openPreview,
+            onTileTap = vm::onTileTap,
+            onTileLongPress = vm::onTileLongPress,
+            onSelectThroughHere = vm::selectThroughHere,
+        )
 
         Surface(tonalElevation = 2.dp) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -287,7 +254,8 @@ fun SortScreen(vm: SortViewModel, onOpenFeed: () -> Unit = {}, onBackToSetup: ()
                                 onAction = { action -> vm.onCategoryMenuAction(action, idx) },
                                 onClick = {
                                     confirmHaptic(view)
-                                    vm.onCategoryTap(idx)
+                                    if (st.selectionMode && st.selection.isNotEmpty()) vm.sendSelectionToCategory(cat.path)
+                                    else vm.onCategoryTap(idx)
                                 },
                                 onLongClick = { vm.openCategoryMenu(idx) },
                             )

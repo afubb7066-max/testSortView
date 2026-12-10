@@ -21,6 +21,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.anchorStorageRoot
+import com.mohammadjafari.sortview.core.model.canPickCurrentFolder
 import com.mohammadjafari.sortview.core.model.matchVolumeRoot
 import com.mohammadjafari.sortview.core.model.resolveParentOrExit
 import com.mohammadjafari.sortview.core.model.sanitizeRecentDirs
@@ -60,6 +61,8 @@ internal fun StoragePickerScreen(
     onOpenSystemPicker: () -> Unit,
     /** True for SOURCE picks — the root-pick warning reads includeSubfolders. */
     rootPickWarns: Boolean,
+    /** Destination picks must stay below the mounted volume root. */
+    allowVolumeRootPick: Boolean,
 ) {
     val context = LocalContext.current
     val st by vm.state.collectAsState()
@@ -245,7 +248,17 @@ internal fun StoragePickerScreen(
                 },
                 bottomBar = {
                     if (mode == PickerMode.BROWSE) {
-                        PickerBottomBar(shown) { current?.let { requestPick(it) } }
+                        val canUseCurrent = canPickCurrentFolder(
+                            current = current,
+                            browseRoot = browseRoot,
+                            allowRootPick = allowVolumeRootPick,
+                        )
+                        PickerBottomBar(
+                            listing = shown,
+                            canUseCurrentFolder = canUseCurrent,
+                            showDestinationRootHint = !allowVolumeRootPick && current != null && !canUseCurrent,
+                            onUse = { current?.let { requestPick(it) } },
+                        )
                     }
                 },
             ) { padding ->

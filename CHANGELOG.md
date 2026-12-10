@@ -1,3 +1,191 @@
+# SortView Android — تاریخچهٔ تغییرات / Change history
+
+## 1.7.9 — ناوبری ثابت و آیکون‌های بازه / Fixed navigation and clearer range icons
+
+### فارسی
+
+- دکمه‌های رفتن به اولین و آخرین فایل همیشه کنار ابزارها، تمام‌صفحه و تنظیمات در نوار بالا قرار دارند و از فهرست میان‌برهای قابل‌سفارشی‌سازی حذف شدند؛ شناسه‌های ذخیره‌شدهٔ قدیمی هم نادیده گرفته می‌شوند.
+- آیکون‌های «از ابتدا تا این فایل»، «از این فایل تا انتها» و «شروع بازه از این فایل» بازطراحی شدند تا مرز و جهت بازه را تصویری‌تر نشان دهند.
+- راهنمای فارسی/انگلیسی و آزمون‌های رگرسیون برای جایگاه دکمه‌ها، حذف آن‌ها از تنظیمات، و رفتار بازه به‌روز شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.9` / `versionCode 33`.
+
+### English
+
+- Go to first and Go to last now stay together in the top bar beside tools, full screen, and settings; both were removed from customizable shortcuts and legacy saved pins are discarded.
+- Reworked the icons for “from beginning through this file,” “from this file through the end,” and starting an A-to-B range to make their direction and boundaries easier to read.
+- Updated Persian/English help and regressions for toolbar placement, shortcut removal, and range behavior.
+- **Build version:** `versionName 1.7.9` / `versionCode 33`.
+
+## 1.7.8 — کنترل‌های اصلی ثابت فید / Fixed core feed controls
+
+### فارسی
+
+- دکمه‌های اصلی «ارسال» و «برگرداندن انتقال» همیشه در ریل به‌صورت دایره‌ای و خارج از فهرست میان‌برهای قابل‌ویرایش دیده می‌شوند؛ واگرد مستقیماً زیر ارسال است و تا زمان وجود سابقه غیرفعال می‌ماند.
+- ارسال از گزینه‌های سنجاق‌شدنی حذف شد و شناسهٔ قدیمی آن هنگام نرمال‌سازی ترجیحات کنار گذاشته می‌شود.
+- دکمهٔ «رفتن به آخرین فایل» از نوار بالایی برداشته شد تا فقط یک‌بار و در ریلِ سنجاق‌شده نمایش داده شود.
+- آزمون‌های رگرسیون برای ثابت‌ماندن ارسال/واگرد، ترتیب دکمه‌ها، صفحهٔ تنظیم میان‌برها و سربرگ به‌روزرسانی شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.8` / `versionCode 32`.
+
+### English
+
+- Fixed circular Send and Undo controls are always visible outside the editable shortcut list; Undo sits directly below Send and is disabled until history exists.
+- Send was removed from pinnable options, and its legacy saved pin is discarded during preference normalization.
+- Removed Go to last file from the top bar so it appears only once, on the rail when pinned.
+- Updated regressions for fixed Send/Undo controls, their order, shortcut editing, and top-bar navigation.
+- **Build version:** `versionName 1.7.8` / `versionCode 32`.
+
+## 1.7.7 — بهبود ریل و ژست‌های فید / Feed rail and gesture improvements
+
+### فارسی
+
+- جایگاه فیزیکی ریل فید را می‌توان چپ یا راست انتخاب کرد (پیش‌فرض راست)؛ اندازه‌گیری ریل با نوار پایین هماهنگ است و در چیدمان RTL نیز آزموده شد.
+- متن انتخاب بازه روشن‌تر شد: «از اینجا» برای شروع و «تا اینجا» برای پایان؛ راهنمای مبدأ و مقصد نیز بومی‌سازی شده است.
+- مرتب‌سازی میان‌برهای سنجاق‌شده با کشیدن و با اقدام‌های دسترس‌پذیری انجام می‌شود؛ برچسب reorder برای TalkBack نام محلی اقدام را اعلام می‌کند.
+- حالت Immersive و Peek، پنهان‌کردن chrome فید، کنترل خروج و Back، بازگردانی وضعیت قبلی نوارهای سیستم و خط پیشرفت ویدیو را پوشش می‌دهند.
+- دوبارضربهٔ seek دیگر پخش را ناخواسته دو بار تغییر نمی‌دهد؛ حالت‌های موقت Peek و سرعت ۲× هنگام لغو ژست پاک‌سازی می‌شوند.
+- آزمون‌های رگرسیون برای انتخاب چپ/راست در RTL، چیدمان فشرده، بازه، مرتب‌سازی دسترس‌پذیر، Peek و Immersive اضافه شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.7` / `versionCode 31`.
+
+### English
+
+- Choose the feed rail's physical left or right side (right by default); its measured layout accounts for the bottom bar and is covered in RTL.
+- Clarified range copy: “from here” starts a selection and “through here” finishes it, with localized anchor and destination guidance.
+- Reorder pinned shortcuts by dragging or accessibility actions; TalkBack now announces each action's localized name for the reorder control.
+- Immersive and Peek modes hide feed chrome, provide exit and Back handling, restore the previous system-bar state, and show video progress during Peek.
+- Double-tap seeking no longer toggles playback twice; transient Peek and 2× speed states are cleared when gestures are cancelled.
+- Added regressions for physical rail placement in RTL, compact layout, range copy, accessible reordering, Peek, and Immersive mode.
+- **Build version:** `versionName 1.7.7` / `versionCode 31`.
+
+## 1.7.6 — میان‌برهای عملیاتی قابل‌سفارشی‌سازی فید / Customizable feed action shortcuts
+
+### فارسی
+
+- انتخاب، سنجاق و مرتب‌سازی حداکثر پنج اقدام فید: رفتن به ابتدا/انتها، ارسال به دسته، عملیات بازه‌ای، صدا، مرورشدن و بازکردن با. پیش‌فرض سه اقدامِ صدا، مرورشدن و لنگر بازه است.
+- رفتن به اولین/آخرین فایل تا زمان سنجاق‌شدن در سربرگ می‌ماند؛ داک دسته‌های مقصد مستقل است، ابزارها در سربرگ می‌مانند و Undo به‌صورت pill پایین صفحه نمایش داده می‌شود.
+- هنگام شروع، صفحه تا بارگذاری تنظیمات و پایان بازیابی انتقال منتظر می‌ماند؛ فهرست cache کهنه تا پایان اسکن خاموش در حالت بارگذاری می‌ماند و نشست فید با مسیر فایل ذخیره‌شده بازیابی می‌شود، نه index کهنه پس از ناپدیدشدن فایل.
+- برای ذخیره‌سازی و ترتیب میان‌برها، سقف پنج اقدام، نمایش ریل و بازیابی startup/session/scan آزمون رگرسیون اضافه شد.
+- **نسخهٔ ساخت:** `versionName 1.7.6` / `versionCode 30`.
+
+### English
+
+- Pin and reorder up to five feed actions: jump to first/last, send to category, range operations, sound, reviewed state, and Open with. The defaults are sound, reviewed state, and the range anchor.
+- First/last navigation stays in the header until pinned; the destination-category dock remains separate, tools stay in the header, and Undo appears as a bottom pill.
+- Startup waits for saved settings and transfer recovery; a stale cached listing remains in its loading state until the silent rescan completes. Feed position restores by its saved file path, not a stale index when that file has disappeared.
+- Added regression coverage for shortcut persistence/order and the five-action limit, rail rendering, and startup/session/scan restoration.
+- **Build version:** `versionName 1.7.6` / `versionCode 30`.
+
+## 1.7.5 — دکمه‌های گرد انتقال بازه در ریل فید / Circular range-transfer buttons on the feed rail
+
+### فارسی
+
+- به‌جای پنل تنظیم میان‌برهای عمومی، سه دکمهٔ دایره‌ای مستقیم بالای «ارسال به دسته» در ریل فید قرار گرفت: از ابتدا تا اینجا، از اینجا تا پایان، و انتخاب A→B.
+- برای بازه‌های ابتدا/انتها، انتخاب دسته و تأیید تعداد/حجم موجود حفظ می‌شود؛ A→B از فایل فعلی لنگر می‌گیرد و با کنترل «پایان بازه همین‌جا» تکمیل می‌شود.
+- تنظیمات و ذخیره‌سازی میان‌برهای اشتباهِ 1.7.4 حذف شدند؛ «بازکردن با» و ورودی اسکن فایل‌های خراب باقی مانده‌اند.
+- **نسخهٔ ساخت کاندید:** `versionName 1.7.5` / `versionCode 29`.
+
+### English
+
+- Replaced general shortcut configuration with three direct circular range-transfer buttons above “Send to category” on the feed rail: beginning-to-here, here-to-end, and A→B.
+- Beginning/end ranges continue to the existing destination picker and count/size confirmation. A→B anchors the current file and completes through “Finish range here.”
+- Removed the mistaken 1.7.4 shortcut settings and persistence; universal Open with and the corrupt-scan entry remain.
+- **Candidate build version:** `versionName 1.7.5` / `versionCode 29`.
+
+## 1.7.4 — میان‌برهای فید، بازکردن همهٔ فایل‌ها و اسکن خرابی / Feed shortcuts, universal Open with, and corrupt scan entry
+
+### فارسی
+
+- انتخاب و ذخیرهٔ پایدار ۱۰ میان‌بر اختیاری برای فید؛ انتخاب خالی نوار تازه‌ای اضافه نمی‌کند و دکمه‌های اصلی فید دست‌نخورده می‌مانند.
+- «بازکردن با» حالا در ابزارهای فید برای تصویرها هم نمایش داده می‌شود؛ نوع ناشناخته و نبودن برنامهٔ سازگار پیام روشن دارند و تأیید بازکردن فایل اجرایی حفظ شده است.
+- «یافتن فایل‌های خراب» در ابزارهای فید اکنون صفحهٔ واقعی اسکن سلامت را باز می‌کند.
+- تست‌های رگرسیون برای ذخیرهٔ میان‌برها، نمایش/اجرای عمل‌ها، بازکردن با برای تصویر و خطای نوع ناشناخته اضافه شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.4` / `versionCode 28`.
+
+### English
+
+- Added ten opt-in, persisted feed shortcuts. An empty selection adds no new UI, and the existing primary feed controls remain unchanged.
+- Feed tools now offer “Open with” for images as well as other files. Unknown types and missing compatible handlers produce clear errors; executable-file confirmation remains in place.
+- “Find corrupt files” in Feed tools now opens the existing integrity-scanner screen.
+- Added regressions for shortcut persistence, rendering/action routing, image Open-with availability, and unknown-type errors.
+- **Build version:** `versionName 1.7.4` / `versionCode 28`.
+
+## 1.7.3 — اصلاح تکمیلی مسیر مقصد / Destination validation follow-up
+
+### فارسی
+
+- در حافظهٔ داخلی، وقتی مجوز «دسترسی به همهٔ فایل‌ها» فعال است، پاسخ منفی نادرست `File.canWrite()` از FUSE دیگر به‌تنهایی مسیر معتبر دسته را رد نمی‌کند.
+- ریشهٔ volume و مسیرهای قفل‌شدهٔ `Android/data` و `Android/obb` همچنان نامعتبرند؛ مجوز گسترده نیز بررسی نوشتنی‌بودن کارت جانبی را دور نمی‌زند.
+- تست رگرسیون برای مسیر جدید زیر `Pictures` با write-probe منفی و برای کارت جانبی فقط‌خواندنی اضافه شد.
+- **نسخهٔ ساخت:** `versionName 1.7.3` / `versionCode 27`.
+
+### English
+
+- On primary internal storage, a false-negative FUSE `File.canWrite()` result no longer rejects a category path when All files access is granted.
+- Volume roots and locked `Android/data` and `Android/obb` paths remain invalid; broad access does not bypass the writeability check for removable cards.
+- Added regressions for a new `Pictures` child with a negative write probe and for a read-only removable card.
+- **Build version:** `versionName 1.7.3` / `versionCode 27`.
+
+## 1.7.2 — انتشار امضاشده / Signed release
+
+### فارسی
+
+- انتقال بازه‌ای در فید: از ابتدا تا فایل فعلی، از فایل فعلی تا انتها، یا انتخاب لنگردار A→B؛ مقصد و تعداد پیش از انتقال تأیید می‌شوند.
+- انتخاب بازه در گرید و ارسال گروهیِ فضای‌آگاه با نتیجهٔ جداگانه برای هر فایل و یک Undo برای فایل‌های موفق.
+- نشست و وضعیت «مرور شد» فید، ژورنال انتقال و بازیابی پس از crash، و آماده‌سازی پخش‌کنندهٔ ویدیوی صفحهٔ بعد.
+- اصلاح اولیهٔ اعتبارسنج مقصد دسته: بررسی پوشهٔ انتخاب‌شده به‌جای پرچم نوشتنِ ریشه؛ انتخاب ریشه برای مقصد دسته در پیکر نیز مسدود و راهنمایی شد.
+- **نسخه و انتشار:** `versionName 1.7.2` / `versionCode 26`، تگ `v1.7.2`؛ APK امضاشده در اجرای Release شمارهٔ `48187649790` منتشر شد. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
+
+### English
+
+- Added inclusive Feed range transfers: from the beginning through the current file, from the current file through the end, or an anchored A→B range, with destination/count confirmation.
+- Added Grid range selection and a shared space-aware batch sender with per-file outcomes and one Undo action for successful files.
+- Added per-folder Feed session/reviewed state, transfer journaling and crash recovery, and next-video player preparation.
+- Initial category-destination fix checks the selected folder instead of the volume-root write flag; the picker also blocks and explains root selection for category destinations.
+- **Version and release:** `versionName 1.7.2` / `versionCode 26`, tag `v1.7.2`; a signed APK was published by Release run `48187649790`. Real-device acceptance remains a separate requirement.
+
+## 1.7.1 — تگ نامنطبق، بدون APK / Mismatched tag, no APK
+
+### فارسی
+
+- تگ `v1.7.1` به commit `3719ada` با metadata برنامهٔ `1.6.5/24` اشاره می‌کند؛ run `48176245409` در گارد تطبیق پیش از build متوقف شد و Release هیچ APKای ندارد. این تگ جابه‌جا یا دوباره استفاده نمی‌شود.
+- کاندید شاخهٔ `1.7.1/25` به‌دلیل اشغال نام تگ با مقصد اشتباه supersede شد؛ قابلیت‌هایش در کاندید `1.7.2/26` ادامه دارند.
+
+### English
+
+- Tag `v1.7.1` points to commit `3719ada` with app metadata `1.6.5/24`; run `48176245409` stopped at version/tag validation before building, and the Release has no APK. Do not move or reuse this tag.
+- The branch candidate `1.7.1/25` was superseded because its tag name was occupied by the wrong commit; its features carry forward in candidate `1.7.2/26`.
+
+## 1.6.5 — کاندید توسعهٔ پیشین / Previous development candidate
+
+### فارسی
+
+- در بررسی عمیق ویدیو، کدکِ ناموجود یا پشتیبانی‌نشده دیگر به‌اشتباه «سالم» فرض نمی‌شود؛ نتیجهٔ نامطمئن برای بازبینی دستی در دستهٔ «مشکوک» می‌ماند.
+- انتخاب خودکار فقط برای فایل‌های تصویری/ویدیویی با نتیجهٔ قطعیِ `DEFINITELY_CORRUPT` انجام می‌شود؛ موارد `SUSPECT` خودکار انتخاب نمی‌شوند.
+- سیاست پشتیبان‌گیری اندروید تنظیمات و تصویرهای دسته‌ها را نگه می‌دارد، اما نشست‌ها، وضعیت بازبینی، دفترچهٔ Undo و cache قدیمیِ فایل‌ها را از پشتیبان ابری و انتقال دستگاه کنار می‌گذارد؛ `cacheDir` نیز به‌طور پیش‌فرض در پشتیبان اندروید نیست.
+- نسخهٔ کش پروب به ۸ رسیده است تا نتیجه‌های قدیمی‌تر دوباره استفاده نشوند؛ برای سیاست‌های Quick/Deep و انتخاب خودکار تست‌های رگرسیون JVM اضافه شده‌اند.
+- **نسخهٔ ساخت:** `versionName 1.6.5` / `versionCode 24`. تگ‌های نامنطبق `v1.7.0` و `v1.7.1` روی همین commit قرار گرفتند؛ هر دو گارد Release را پیش از build رد کردند و هیچ APK asset ندارند. آزمون گوشی واقعی یا نمونهٔ ویدیوی گزارش‌شده هم انجام نشده بود.
+
+### English
+
+- Deep video checks no longer treat an unavailable or unsupported decoder as proof that a file is healthy; uncertain results remain in the manual-review “Suspect” list.
+- Automatic preselection is limited to image/video results marked `DEFINITELY_CORRUPT`; `SUSPECT` items are never auto-selected.
+- Android backup keeps settings and category avatars while excluding sessions, review state, the undo journal, and legacy file-cache data from cloud backup and device transfer; Android's `cacheDir` is excluded by default.
+- Probe cache version 8 invalidates older cached decisions, with JVM regression coverage for Quick/Deep policy and automatic selection.
+- **Build version:** `versionName 1.6.5` / `versionCode 24`. The mismatched `v1.7.0` and `v1.7.1` tags both point to this commit; both Release guards rejected them before building, leaving no APK assets. Real-device and reported-video checks had not been completed.
+
+## خلاصهٔ تکمیلی تگ‌های مخزن اندروید / Android repository tag-history summary
+
+این خلاصه برای پرکردن فاصلهٔ مستندات قبلی است؛ تگ‌ها دست‌نخورده می‌مانند. جزئیات تفکیک نسخهٔ دسکتاپ و اندروید در [`docs/VERSIONING.md`](docs/VERSIONING.md) آمده است.
+
+- **`v1.6.0`** — تگ موجود، بدون APK پیوست‌شده.
+- **`v1.6.1`** — اصلاح پایداری/بیلد در کش اسکن سلامت فایل.
+- **`v1.6.2`** — مقاوم‌سازی بررسی سلامت رسانه و آرشیو؛ نتیجه‌های نامطمئن/پشتیبانی‌نشده برای بازبینی نگه داشته می‌شوند.
+- **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
+- **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
+
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.8` با APK امضاشده باقی می‌مانند؛ metadata سورس جاری `1.7.9` / `33` است و تگ متناظر هنگام انتشار باید `v1.7.9` باشد. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+
+---
+
 ## 1.5.3 — 2026-12-02
 
 «تفکیک مغزِ برنامه» — `SortViewModel` با ۲۱۵۱ خط و حدود ۱۰۰ تابع، به پنج کنترلرِ متمرکز تقسیم شد. **تغییرِ ساختاریِ محض: هیچ رفتاری، هیچ متنی، هیچ نام یا نوعِ StateFlow ای عوض نشده** — صفحه‌ها در خودِ ریفکتور (بخش‌های `refactor part 0..6`) حتی یک خط دست نخورده‌اند و API عمومیِ `SortViewModel` بایت‌به‌بایت همان است؛ فقط بخشِ رفعِ باگِ انتهای همین مدخل، دو باگِ پیکر را (۲۳ خطِ `StoragePickerScreen`) و گیرندهٔ حافظه‌ها را در همان فایل بسته است.
@@ -443,9 +631,16 @@
 - لایسنس GPL-3.0-or-later (دست‌نخورده) + ROADMAP با قرارداد سازگاری با دسکتاپ
 - `desktop/` به مخزن مرجع mohammadjafari-dev/SortView (v1.10.3) اشاره می‌کند
 
-## آینده
+## موارد باز / Open items
 
-- تست v1.1.0 روی گوشی: ورود به فید (دکمه «فید» در گرید یا انتخاب پوشه‌ی جدید)، پخش ویدیو/موسیقی و seek و دوضربه، ارسال با داک/شیت/سوایپ، فعال شدن Undo بعد از چند انتقال (رفع کامل قفل)، زوم عکس و برگشت به گرید — اگر کرش شد، گزارش از «درباره سورت‌ویو → گزارش آخرین کرش» کپی و برای توسعه‌دهنده ارسال شود.
-- بقیه پاریت‌ها: سوییچ زبان درون‌برنامه‌ای (Fa/En)، برچسب نام فایل زیر تامبنیل‌ها، فونت Vazirmatn + آیکون‌های اختصاصی، حجم فایل و لینک مخزن در «درباره»، دکمه «+ پوشه جدید» داخل پوشه‌یاب، صفحه‌ی HomeSetupScreen مستقل (فعلاً گرید نقش صفحه تنظیمات را دارد).
-- کاهش حجم با فعال‌کردن R8/minify + قوانین keep (Media3 و commons-compress) — حدود نصف‌شدن APK.
-- پوشش تست خودکار TransferEngine و سرویس پس‌زمینه.
+### فارسی
+
+- کاندید `1.6.5` هنوز روی گوشی واقعی و نمونهٔ ویدیوی گزارش‌شده آزموده نشده است؛ نتیجهٔ این بررسی را کاربر پس از نصب اعلام می‌کند. تا آن زمان دقت تشخیص در دنیای واقعی تأییدشده محسوب نمی‌شود.
+- برنامهٔ توسعهٔ بعدی و وضعیت هر قابلیت در [`TODOLIST.md`](TODOLIST.md) است؛ این بخش جایگزین فهرست کارها نیست.
+- انتشار عمومی آینده به‌صورت snapshot تمیز Android با نام برنامه‌ریزی‌شدهٔ `v1.0.0` انجام می‌شود؛ مقصد دقیق جداگانه انتخاب خواهد شد. این کار با انتشار دسکتاپ `v1.10.3` ادغام نمی‌شود و برای کاندید فعلی tag/Release ساخته نشده است.
+
+### English
+
+- Candidate `1.6.5` has not yet been tested on a real device or against the reported video sample; the user will report that result after installing it. Real-world detection accuracy is not yet confirmed.
+- The active development backlog is in [`TODOLIST.md`](TODOLIST.md).
+- The planned public Android release is a clean-history snapshot labelled `v1.0.0`; its exact destination will be selected separately. It is independent of desktop `v1.10.3`, and the current candidate has no tag or Release.

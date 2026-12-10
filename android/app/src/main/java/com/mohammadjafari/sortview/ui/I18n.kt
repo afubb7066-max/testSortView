@@ -62,6 +62,7 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.MSG_EXPORTED_TO -> R.string.msg_exported_to
     MsgKey.MSG_FOLDER_NOT_EXIST -> R.string.msg_folder_not_exist
     MsgKey.MSG_IMPORTED_N -> R.string.msg_imported_n
+    MsgKey.MSG_IMPORTING_SET -> R.string.msg_importing_set
     MsgKey.MSG_INVALID_CATEGORY_INDEX -> R.string.msg_invalid_category_index
     MsgKey.MSG_INVALID_DESTINATION_TRANSFER -> R.string.msg_invalid_destination_transfer
     MsgKey.MSG_MOVED_AS_NAME -> R.string.msg_moved_as_name
@@ -84,6 +85,9 @@ internal fun msgKeyResourceId(key: MsgKey): Int = when (key) {
     MsgKey.MSG_SKIPPED_N -> R.string.msg_skipped_n
     MsgKey.MSG_THUMB_CLEARED -> R.string.msg_thumb_cleared
     MsgKey.MSG_TRANSFER_FINISHED -> R.string.msg_transfer_finished
+    MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED -> R.string.msg_undo_journal_write_failed
+    MsgKey.MSG_UNDO_NOT_SAFE -> R.string.msg_undo_not_safe
+    MsgKey.MSG_UNDO_RECOVERY_INCOMPLETE -> R.string.msg_undo_recovery_incomplete
     MsgKey.MSG_UNDOING_LAST_MOVE -> R.string.msg_undoing_last_move
     MsgKey.MSG_UNDONE_BACK_MOVED -> R.string.msg_undone_back_moved
     MsgKey.MSG_UNDONE_BACK_N -> R.string.msg_undone_back_n

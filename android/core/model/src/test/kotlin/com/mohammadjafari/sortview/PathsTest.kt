@@ -90,6 +90,25 @@ class PathsTest {
     }
 
     @Test
+    fun uniqueDestinationTreatsDanglingSymlinksAsOccupiedNames() {
+        val dir = Files.createTempDirectory("sortview-dangling-link").toFile()
+        try {
+            val base = File(dir, "photo.jpg")
+            try {
+                Files.createSymbolicLink(base.toPath(), File(dir, "missing-target").toPath())
+            } catch (error: Exception) {
+                org.junit.Assume.assumeNoException("symlinks are unsupported in this environment", error)
+            }
+
+            assertTrue(Files.isSymbolicLink(base.toPath()))
+            assertEquals("photo (1).jpg", Paths.uniqueDestination(base).name)
+            assertTrue(Files.isSymbolicLink(base.toPath()))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun uniqueDestinationKeepsMultiDotNames() {
         val dir = Files.createTempDirectory("sortview-test2").toFile()
         try {
@@ -100,6 +119,13 @@ class PathsTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun storageVolumeIdMatchesTransferVolumeBoundaries() {
+        assertEquals("storage/emulated/0", Paths.storageVolumeId(File("/storage/emulated/0/DCIM")))
+        assertEquals("storage/ABCD-1234", Paths.storageVolumeId(File("/storage/ABCD-1234/DCIM")))
+        assertEquals("tmp", Paths.storageVolumeId(File("/tmp/sortview")))
     }
 
     @Test

@@ -1,85 +1,89 @@
-# SortView — Android Port | پورت اندروید سورت‌ویو
+# SortView — Android | پورت اندروید سورت‌ویو
 
 <div dir="rtl">
 
 ## فارسی
 
-این مخزن نسخه‌ی اندرویدِ [سورت‌ویو](https://github.com/mohammadjafari-dev/SortView) (دسکتاپ، Python/PyQt6، v1.10.3) را می‌سازد:
-گالری تامبنیل هر پوشه از حافظهٔ گوشی + دسته‌بندی فایل‌ها با یک ضربه (یا کلید عددی ۰ تا ۹)، با همان منطق انتقال امن (هرگز بازنویسی نمی‌کند)، نام یکتا، Undo تا ۵۰ دور، ۶ تم، فیلتر پسوند و مجموعه‌های دستهٔ سازگار با دسکتاپ.
+این مخزن محل توسعه و آزمون نسخهٔ اندروید SortView است؛ برنامه با Kotlin و Jetpack Compose ساخته می‌شود. مخزن دسکتاپ [SortView](https://github.com/mohammadjafari-dev/SortView) یک برنامهٔ جداگانهٔ Python/PyQt6 برای Windows است و فقط مرجع رفتاری/طراحی این پورت محسوب می‌شود.
 
-- نقشه راه فازها و قرارداد سازگاری با دسکتاپ: [`ROADMAP.md`](ROADMAP.md)
-- تاریخچه نسخه‌ها: [`CHANGELOG.md`](CHANGELOG.md)
-- سورس نسخه دسکتاپ (مرجع رفتاری، دست‌نخورده): [`desktop/`](desktop/)
-- لایسنس: GPL-3.0-or-later — Copyright (c) 2026 Mohammad Jafari
+- معرفی و وضعیت معماری: [`ROADMAP.md`](ROADMAP.md) و [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- سیاست نسخه‌گذاری و انتشار اندروید: [`docs/VERSIONING.md`](docs/VERSIONING.md)
+- تاریخچهٔ تغییرات: [`CHANGELOG.md`](CHANGELOG.md)
+- سورس مرجع دسکتاپ: [`desktop/`](desktop/)
+- مجوز: GPL-3.0-or-later — Copyright (c) 2026 Mohammad Jafari
 
-### وضعیت — v1.0.0
+### نسخه و وضعیت فعلی
 
-| نسخه | فاز | وضعیت |
-|---|---|---|
-| 0.1.0 | اسکلت + بیلد خودکار CI | ✅ |
-| 0.2.0 | هسته دسته‌بندی (انتقال امن + Undo) | ✅ |
-| 0.3.0 | موتور تامبنیل (ویدیو/PDF/آرشیو + کش) | ✅ |
-| 0.4.0 | پیش‌نمایش و پخش (Media3 + PDF چندصفحه‌ای + متن) | ✅ |
-| 0.5.0 | پاریت کامل با دسکتاپ (تم‌ها، فیلتر، مجموعه دسته‌ها) | ✅ |
-| 0.6.0 | پالایش (splash، آیکون، pull-to-refresh، هپتیک، progress اعلان) | ✅ |
-| 1.0.0 | زیرساخت انتشار (امضا + ورک‌فلو Release) | ✅ کد کامل — انتشار با push تگ `v1.0.0` |
+- **آخرین انتشار امضاشده:** [`v1.7.8`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.8)، `versionCode = 32`، با APK امضاشده.
+- **نسخهٔ سورس شاخهٔ جاری:** `versionName = 1.7.9`, `versionCode = 33`؛ تگ انتشارِ متناظر هنگام انتشار `v1.7.9` خواهد بود. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
+- **تگ‌های نامنطبق:** `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با metadata `1.6.5/24` اشاره می‌کنند. runهای `48166927835` و `48176245409` پیش از build رد شدند و هیچ‌کدام APK ندارند. هر دو tag حفظ می‌شوند و جابه‌جا یا دوباره استفاده نمی‌شوند.
+- خط نسخه‌گذاری Android مستقل از دسکتاپ است؛ `v1.10.3` دسکتاپ به معنی انتشار اندروید با `v1.10.4` نیست.
+- **انتشار عمومی آینده:** برنامهٔ کاربر انتشار یک snapshot تمیز به‌عنوان Android `v1.0.0` پس از آماده‌شدن و آزمون روی دستگاه است. مخزن دقیق اندروید برای آن snapshot جداگانه تعیین می‌شود؛ مخزن دسکتاپ فعلی جایگزین یا بازنویسی نخواهد شد.
+- آزمون‌های JVM و CI برای بررسی build و منطق پلتفرم‌خنثی‌اند؛ تأیید روی گوشی واقعی و نمونهٔ ویدیوی گزارش‌شده هنوز انجام نشده است.
 
-> ⚠️ CI سبز یعنی «بیلد می‌شود و ۲۵ تست JVM پاس است»، نه «روی گوشی تست شده». معیارهای قبولی روی دستگاه واقعی (مثل جابه‌جایی ۵۰ عکس + Undo کامل) هنوز باید توسط کاربر تأیید شوند.
+### قابلیت‌ها
 
-### دانلود و نصب
+گالری تامبنیل پوشه‌های گوشی، دسته‌بندی با یک ضربه، انتقال بدون بازنویسی و با نام یکتا، Undo، فید رسانه با ریل چپ/راست، انتقال بازه‌ای، میان‌برهای اختیاری قابل‌سفارشی‌سازی با دکمه‌های ثابت ارسال و واگرد و ناوبری ابتدا/انتها در سربرگ، حالت‌های Peek و Immersive، بازکردن انواع فایل با برنامه‌های سیستم، پیش‌نمایش عکس/ویدیو/صدا/PDF/متن، مجموعه‌های دسته، فیلترها، چند تم، فارسی/انگلیسی، و اسکن سلامت فایل با نتیجه‌های «قطعاً خراب» و «مشکوک». موارد مشکوک به‌طور خودکار انتخاب نمی‌شوند.
 
-- **APK دیباگ (بدون امضا، برای تست سریع):** تب Actions ← Build APK ← آخرین اجرای سبز ← Artifacts ← `SortView-debug-apk`
-- **APK امضاشده (انتشار):** تب Releases ← آخرین تگ `v*` ← فایل `SortView-<tag>-release.apk`
+### گرفتن APK برای آزمون
 
-### انتشار یک نسخه (keystore + تگ)
+برای بیلدهای توسعه، از تب **Actions → Build APK** آخرین اجرای موفق را باز کنید و artifact با نام `SortView-debug-apk` را دریافت کنید. این APK برای آزمون است، نه انتشار امضاشده. بیلد موفق به‌تنهایی به معنی تأیید رفتار روی گوشی واقعی نیست.
 
-1. ساخت keystore (یک‌بار):
+### سیاست انتشار
 
-```bash
-keytool -genkeypair -v -keystore sortview-release.keystore \
-  -alias sortview -keyalg RSA -keysize 2048 -validity 10000
-```
+ورک‌فلو `Release APK` در همین مخزن وجود دارد. انتشار tag‌شده فقط وقتی انجام می‌شود که نام تگ `v<versionName>` با `android/app/build.gradle.kts` برابر باشد و هر چهار Secret امضا تنظیم شده باشند. اجرای دستی روی شاخه هرگز GitHub Release نمی‌سازد؛ برای artifact بدون امضا، ورودی `unsigned_artifact` را روشن کنید (حتی اگر Secretها در مخزن تنظیم‌اند). جزئیات در [`docs/VERSIONING.md`](docs/VERSIONING.md) آمده است.
 
-2. افزودن ۴ Secret به مخزن (Settings ← Secrets and variables ← Actions):
-
-| Secret | مقدار |
-|---|---|
-| `SORTVIEW_KEYSTORE_B64` | خروجی `base64 -w0 sortview-release.keystore` |
-| `SORTVIEW_KEYSTORE_PASSWORD` | گذرواژه keystore |
-| `SORTVIEW_KEY_ALIAS` | مثلاً `sortview` |
-| `SORTVIEW_KEY_PASSWORD` | گذرواژه کلید |
-
-3. push تگ:
+### بیلد و تست محلی
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+gradle -p android assembleDebug
+gradle -p android testDebugUnitTest
+gradle -p android assembleRelease
 ```
 
-ورک‌فلو `Release APK` اجرا می‌شود: تست‌های JVM + `assembleRelease` امضاشده + انتشار خودکار در Releases.
-
-> محتوای کامل ورک‌فلو در [`docs/release-apk.yml`](docs/release-apk.yml) آمده است؛ قبل از قدم ۳ آن را یک‌بار به `.github/workflows/release-apk.yml` کپی کنید (ویرایش فایل در رابط وب گیت‌هاب — افزوده‌شدن فایل‌های ورک‌فلو از طریق API مجاز نیست).
-
-### بیلد محلی
-
-```bash
-cd android
-gradle assembleDebug        # خروجی: app/build/outputs/apk/debug/
-gradle assembleRelease      # بدون Secrets: APK بدون امضا
-gradle testDebugUnitTest    # ۲۵ تست JVM
-```
-
-> SortView و ردمی‌هایش با کمک هوش مصنوعی نوشته شده‌اند؛ سورس کامل همین‌جاست.
+برای بیلد محلی، Gradle و JDK 17 باید نصب باشند؛ مخزن در حال حاضر Gradle Wrapper ندارد.
 
 ---
 
 ## English
 
-This repository builds the Android port of [SortView](https://github.com/mohammadjafari-dev/SortView) (desktop, Python/PyQt6, v1.10.3): turn any phone folder into a thumbnail gallery and file every item into its category with one tap (or hardware keys 0-9) — same safe-transfer semantics as the desktop (never overwrites, unique `name (1).ext` names, delete-source-after-verified-copy), in-memory undo (last 50 rounds), six themes, extension filter, and desktop-compatible category sets (`{"name","categories"}` JSON).
+This repository is the development and test home for the SortView Android app, built with Kotlin and Jetpack Compose. The [desktop SortView repository](https://github.com/mohammadjafari-dev/SortView) is a separate Python/PyQt6 Windows application and serves only as a behavioral/design reference for this port.
 
-**Status — v1.0.0:** all five phases implemented (25 green JVM tests in CI); the release is published by pushing tag `v1.0.0` after the four `SORTVIEW_*` secrets are set (see the Persian section above for the exact steps).
+- Project plan and architecture: [`ROADMAP.md`](ROADMAP.md) and [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- Android versioning and release policy: [`docs/VERSIONING.md`](docs/VERSIONING.md)
+- Change history: [`CHANGELOG.md`](CHANGELOG.md)
+- Desktop reference source: [`desktop/`](desktop/)
+- License: GPL-3.0-or-later — Copyright (c) 2026 Mohammad Jafari
 
-**Downloads:** debug APK from Actions artifacts (`SortView-debug-apk`); signed release APK from GitHub Releases (`SortView-<tag>-release.apk`).
+### Current version and status
 
-**Desktop-compatibility contract** (details in `ROADMAP.md` §4): identical `config.json` schema, identical category/sets JSON, identical transfer rules, canonical English strings + Persian texts from `desktop/app_i18n.py`, GPL-3.0-or-later preserved with attribution to Mohammad Jafari.
+- **Most recent signed release:** [`v1.7.8`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.8), `versionCode = 32`, with a signed APK.
+- **Current source version:** `versionName = 1.7.9`, `versionCode = 33`; the matching release tag, when published, will be `v1.7.9`. Real-device acceptance remains separate.
+- **Mismatched tags:** `v1.7.0` and `v1.7.1` both point to commit `3719ada` with app metadata `1.6.5/24`. Release runs `48166927835` and `48176245409` were rejected before building, and neither Release has an APK. Both tags remain untouched and will not be reused.
+- Android and desktop use independent version lines; desktop `v1.10.3` does not make this an Android `v1.10.4` release.
+- **Future public release:** the user's plan is a clean Android snapshot labelled `v1.0.0`, after the app is ready and tested on a device. The exact Android destination repository is to be selected separately; the existing desktop repository will not be overwritten or rewritten.
+- JVM tests and CI validate builds and platform-neutral logic; real-device validation and the reported video sample have not yet been confirmed.
+
+### Features
+
+Folder thumbnail gallery, one-tap categorization, non-overwriting transfers with unique names, undo, a media feed with a physically left/right rail, range transfers, editable optional shortcuts with fixed Send/Undo controls and first/last navigation in the header, Peek/Immersive modes, system-app opening for file types, photo/video/audio/PDF/text previews, category sets, filters, multiple themes, English/Persian localization, and file-integrity scans that distinguish “definitely corrupt” from “suspect.” Suspect items are never auto-selected.
+
+### Download a test APK
+
+For development builds, open the latest successful **Actions → Build APK** run and download the `SortView-debug-apk` artifact. This is a test build, not a signed public release. A successful build alone does not establish real-device behavior.
+
+### Release policy
+
+The `Release APK` workflow is present in this repository. A tagged release is allowed only when the tag `v<versionName>` matches `android/app/build.gradle.kts` and all four signing secrets are configured. A manual branch run never creates a GitHub Release; set the `unsigned_artifact` input to build an unsigned APK even when repository secrets exist. See [`docs/VERSIONING.md`](docs/VERSIONING.md) before any release action.
+
+### Local build and tests
+
+```bash
+gradle -p android assembleDebug
+gradle -p android testDebugUnitTest
+gradle -p android assembleRelease
+```
+
+Gradle and JDK 17 are required locally; this repository currently has no Gradle Wrapper.
 
 </div>

@@ -3,6 +3,8 @@ package com.mohammadjafari.sortview.fs
 import java.io.File
 import java.io.IOException
 import java.math.BigInteger
+import java.nio.file.Files
+import java.nio.file.LinkOption
 
 /**
  * Pure path / naming helpers — behavioral ports of the desktop helpers in
@@ -52,7 +54,7 @@ object Paths {
         val (stem, suffix) = splitName(base.name)
         var candidate = base
         var i = 1
-        while (candidate.exists() || candidate.absolutePath in reserved) {
+        while (Files.exists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS) || candidate.absolutePath in reserved) {
             candidate = File(parent, "$stem ($i)$suffix")
             i++
         }
@@ -201,14 +203,14 @@ object Paths {
      */
     fun sameStorageVolume(a: File, b: File): Boolean {
         return try {
-            volumeKey(a) == volumeKey(b)
+            storageVolumeId(a) == storageVolumeId(b)
         } catch (_: Exception) {
             false
         }
     }
 
-    /** Stable per-volume key of a path (see [sameStorageVolume]). */
-    private fun volumeKey(f: File): String {
+    /** Stable per-volume identity of a path, shared by transfers and folder sessions. */
+    fun storageVolumeId(f: File): String {
         val canon = f.canonicalFile.absolutePath.trimEnd('/')
         val parts = canon.split('/').filter { it.isNotEmpty() }
         if (parts.isEmpty()) return "/"

@@ -16,26 +16,57 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: File-size guard (P0.2 — rules R1/R2)
         run: bash scripts/check-file-sizes.sh
+      - name: Android backup rules guard
+        run: python3 scripts/check-backup-rules.py
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Gradle 8.10.2
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.10.2"
 
       - name: Build debug APK
-        run: gradle -p android --no-daemon assembleDebug
-      - name: JVM unit tests (naturalKey regression)
-        run: gradle -p android --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          gradle -p android --no-daemon assembleDebug --console=plain 2>&1 \
+            | tee "$RUNNER_TEMP/assemble-debug.log"
+      - name: JVM unit tests
+        run: |
+          set -o pipefail
+          gradle -p android --no-daemon testDebugUnitTest --console=plain 2>&1 \
+            | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+      - name: Report Kotlin compiler diagnostics
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          run_temp = Path(os.environ["RUNNER_TEMP"])
+          logs = [run_temp / "assemble-debug.log", run_temp / "test-debug-unit-test.log"]
+          diagnostics = [
+              (log.name, line.rstrip())
+              for log in logs if log.exists()
+              for line in log.read_text(errors="replace").splitlines()
+              if line.lstrip().startswith("e:")
+          ]
+          for log_name, line in diagnostics:
+              escaped = (line.replace("%", "%25").replace("\r", "%0D")
+                        .replace("\n", "%0A").replace(":", "%3A")
+                        .replace(",", "%2C"))
+              print(f"::error title=Kotlin compiler ({log_name})::{escaped}")
+          if not diagnostics:
+              print("::warning title=Kotlin compiler::No compiler diagnostic lines were captured.")
+          PY
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: SortView-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk

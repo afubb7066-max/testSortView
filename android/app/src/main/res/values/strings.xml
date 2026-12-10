@@ -3,6 +3,7 @@
          (desktop/app_i18n.py keys). The {x} placeholders are desktop-style
          and are filled by ui/I18n.kt, NOT by Android's %1$s formatter. -->
     <string name="app_name">SortView</string>
+    <string name="app_loading_settings">Loading saved settings…</string>
 
     <!-- header / left panel -->
     <string name="btn_change_folder">Change folder</string>
@@ -92,17 +93,116 @@
          dock, the send sheet and configurable swipe targets. -->
     <string name="btn_feed">Feed</string>
     <string name="feed_settings_title">Feed settings</string>
-    <string name="feed_quick_dock">Quick shortcuts (up to 6)</string>
+    <string name="feed_quick_dock">Destination categories (up to 6)</string>
+    <string name="feed_auto_quick_scan">Automatic Quick Scan</string>
+    <string name="feed_auto_quick_scan_hint">When enabled, a lightweight Quick Scan starts after the folder listing is ready. Results do not delay the feed; it pauses below 15% battery when not charging or at moderate heat. Deep Scan is manual only.</string>
+    <string name="feed_auto_scan_running">Automatic Quick Scan · %1$d / %2$d checked</string>
+    <string name="feed_auto_scan_paused">Automatic Quick Scan paused · %1$d / %2$d checked</string>
+    <string name="feed_auto_scan_complete">Quick Scan complete · %1$d findings</string>
+    <string name="feed_auto_scan_failed">Automatic Quick Scan could not finish</string>
+    <string name="feed_integrity_quick_title">Automatic Quick Scan finding</string>
+    <string name="feed_integrity_confirmed">Definitely corrupt</string>
+    <string name="feed_integrity_suspect">Needs review</string>
+    <string name="feed_integrity_send">Send to category</string>
+    <string name="feed_integrity_ignore">Ignore</string>
+    <string name="feed_integrity_send_failed">Could not send this file. It was kept in the feed.</string>
+    <string name="feed_shortcuts_title">Feed action shortcuts</string>
+    <string name="feed_shortcuts_hint">Pin up to five optional actions. Send, Undo, and first/last navigation stay fixed.</string>
+    <string name="feed_shortcuts_info">Pin up to five optional actions here. Send and Undo are core controls and cannot be removed. Go to first and Go to last always stay in the top bar beside the tools, never in this list. Fixed controls are disabled when unavailable; optional actions that do not apply to the current file are temporarily hidden. The destination-category dock is separate.</string>
+    <string name="feed_shortcuts_info_title">About action shortcuts</string>
+    <string name="feed_shortcuts_info_button">Shortcut help</string>
+    <string name="feed_shortcuts_reorder">Reorder the %1$s action. Drag to move; accessibility actions move it up or down.</string>
+    <string name="feed_rail_position">Action rail side</string>
+    <string name="feed_rail_position_left">Left</string>
+    <string name="feed_rail_position_right">Right</string>
+    <string name="feed_fullscreen">Enter full screen</string>
+    <string name="feed_exit_fullscreen">Exit full screen</string>
+    <string name="feed_shortcuts_pinned_title">Pinned to the rail</string>
+    <string name="feed_shortcuts_available_title">Available actions</string>
+    <string name="feed_shortcuts_none">No actions are pinned yet. Add an action below to place it on the rail.</string>
+    <string name="feed_shortcuts_count">%1$d of %2$d pinned</string>
+    <string name="feed_shortcuts_pin">Pin shortcut</string>
+    <string name="feed_shortcuts_unpin">Remove from rail</string>
+    <string name="feed_shortcuts_move_up">Move up</string>
+    <string name="feed_shortcuts_move_down">Move down</string>
+    <string name="feed_shortcuts_limit_reached">Maximum of five actions. Remove one to pin another.</string>
+    <string name="feed_shortcuts_customize">Customize action shortcuts</string>
+    <string name="feed_shortcuts_customize_label">Customize</string>
+    <string name="feed_shortcuts_done">Done</string>
+    <string name="feed_shortcuts_settings_hint">Choose up to five optional actions for the feed rail and set their order.</string>
+    <string name="feed_shortcut_sound_hint">Toggle video and audio playback sound.</string>
+    <string name="feed_shortcuts_sound_title">Mute / unmute</string>
+    <string name="feed_shortcut_reviewed_hint">Mark or unmark the current file as reviewed.</string>
+    <string name="feed_shortcut_open_with_hint">Open the current file with a system app.</string>
+    <string name="feed_shortcut_send_label">Send</string>
+    <string name="feed_shortcut_undo_label">Undo</string>
+    <string name="feed_shortcut_open_with_label">Open</string>
+    <string name="feed_more_tools">More feed tools</string>
     <string name="feed_swipe_left">Swipe left sends to:</string>
     <string name="feed_swipe_right">Swipe right sends to:</string>
     <string name="feed_swipe_off">Off</string>
     <string name="feed_send_title">Send to category</string>
     <string name="feed_no_categories">No categories yet — add one below.</string>
     <string name="feed_moved_to">Sent to {name}</string>
+    <string name="feed_batch_send_summary">%1$d of %2$d files moved, %3$d failed, %4$d skipped</string>
     <string name="feed_all_done_title">All files sorted</string>
     <string name="feed_loading_folder">Loading folder\u2026</string>
     <string name="feed_back_to_setup">Back to the setup screen</string>
     <string name="feed_search">Search</string>
+    <string name="feed_reviewed_title">Reviewed</string>
+    <string name="feed_reviewed_mark">Mark reviewed</string>
+    <string name="feed_reviewed_unmark">Remove reviewed mark</string>
+    <string name="feed_reviewed_count">%1$d reviewed</string>
+    <string name="feed_reviewed_marked">Marked as reviewed</string>
+    <string name="feed_reviewed_unmarked">Removed from reviewed</string>
+    <string name="feed_reviewed_undo">Undo</string>
+    <string name="feed_reviewed_update_failed">Could not update reviewed status</string>
+    <string name="feed_tools_title">Tools</string>
+    <string name="feed_go_first_file">Go to first file</string>
+    <string name="feed_go_last_file">Go to last file</string>
+    <string name="feed_tools_more">More tools</string>
+    <string name="feed_show_reviewed">Show reviewed files</string>
+    <string name="feed_show_reviewed_hint">When off, reviewed files are skipped after their fingerprint is checked.</string>
+    <string name="feed_clear_reviewed">Clear reviewed marks</string>
+    <string name="feed_clear_reviewed_title">Clear reviewed marks?</string>
+    <string name="feed_clear_reviewed_body">This clears review marks for this folder only. Files are not changed.</string>
+    <string name="feed_clear_reviewed_confirm">Clear marks</string>
+    <string name="feed_tools_sort">Sort order</string>
+    <string name="feed_tools_filter">Filters</string>
+    <string name="feed_tools_range">Select a range</string>
+    <string name="feed_tools_corrupt">Find corrupt files</string>
+    <string name="feed_tools_coming_soon">Coming soon</string>
+    <string name="feed_range_rail_start">Select from the beginning through here</string>
+    <string name="feed_range_rail_end">Select from here through the end</string>
+    <string name="feed_range_rail_anchor">Start a range selection at this file</string>
+    <string name="feed_range_rail_start_label">Through here</string>
+    <string name="feed_range_rail_end_label">From here</string>
+    <string name="feed_range_rail_anchor_label">Range</string>
+    <string name="feed_range_sheet_title">Select a range</string>
+    <string name="feed_range_current_position">Current file: %1$d of %2$d</string>
+    <string name="feed_range_from_start">From the beginning through this file</string>
+    <string name="feed_range_from_start_hint">Include every file from the beginning through the current file.</string>
+    <string name="feed_range_through_end">From this file through the end</string>
+    <string name="feed_range_through_end_hint">Include the current file and everything after it.</string>
+    <string name="feed_range_anchor_action">Start a range at this file</string>
+    <string name="feed_range_anchor_hint">This file is the start; move to the end and complete the range.</string>
+    <string name="feed_range_choose_category">Choose a destination for %1$d files</string>
+    <string name="feed_range_back_to_actions">Change range</string>
+    <string name="feed_range_confirm_title">Move this range?</string>
+    <string name="feed_range_confirm_count">%1$d files will be sent to:</string>
+    <string name="feed_range_approx_size">Approximate total size: %1$s</string>
+    <string name="feed_range_size_checking">checking…</string>
+    <string name="feed_range_large_warning">Large selection: %1$d files. Double-check before moving.</string>
+    <string name="feed_range_confirm_send">Move range</string>
+    <string name="feed_range_anchor_start">Range starts at %1$s</string>
+    <string name="feed_range_anchor_end">Current endpoint: %1$s</string>
+    <string name="feed_range_anchor_swipe">Swipe to the file that should be the endpoint.</string>
+    <string name="feed_range_complete_here">Finish range here</string>
+    <string name="feed_range_feed_changed">The feed changed. Your range selection was cancelled.</string>
+    <string name="feed_range_dismiss">Dismiss</string>
+    <string name="sel_range_select">Select through here</string>
+    <string name="sel_range_armed">Tap an item to select through here</string>
+    <string name="sel_range_hint">The next tap extends from the last selected file to this one.</string>
 
     <!-- v1.2.0: feed fixes + Instagram-style polish -->
     <string name="feed_already_in_category">The file is already in {name}</string>
@@ -120,20 +220,20 @@
     <string name="feed_filter_other">Other files</string>
     <string name="feed_new_category_name">New category name</string>
     <string name="feed_create_category">+ New category</string>
-    <!-- v1.3.0: Instagram-style send sheet + rail undo + hold-to-2x -->
+    <!-- v1.3.0: Instagram-style send sheet + bottom undo pill + hold-to-2x -->
     <string name="feed_sent_counter">sent: {n}</string>
     <string name="feed_speed_2x">▶▶ 2×</string>
     <string name="feed_run_confirm_title">Run this file?</string>
     <string name="feed_run_confirm_body">"{name}" looks like a program or script. Open it with a system app?</string>
     <string name="feed_run_confirm_yes">Run</string>
-    <string name="feed_show_quick_dock">Quick shortcut bar</string>
+    <string name="feed_show_quick_dock">Show destination category dock</string>
     <string name="feed_swipe_guide_title">Fast sending with swipes</string>
-    <string name="feed_swipe_guide_body">Bind a category to swipe-left and swipe-right (feed settings), then flick a file sideways to send it. The paper-plane button always opens every category, and long-pressing a shortcut or its tile opens its options.</string>
+    <string name="feed_swipe_guide_body">Bind a category to swipe-left and swipe-right (feed settings), then flick a file sideways to send it. The paper-plane button opens the category picker, and long-pressing a category in the destination dock or send sheet opens its options.</string>
     <string name="feed_swipe_guide_cta">Set swipes</string>
     <string name="feed_action_swipe_right">Use for swipe right →</string>
     <string name="feed_action_swipe_left">← Use for swipe left</string>
-    <string name="feed_action_pin">Pin to the quick bar</string>
-    <string name="feed_action_unpin">Unpin from the quick bar</string>
+    <string name="feed_action_pin">Pin to the destination dock</string>
+    <string name="feed_action_unpin">Unpin from the destination dock</string>
     <string name="feed_action_set_avatar">Set picture…</string>
     <string name="feed_action_remove_avatar">Remove picture</string>
     <string name="msg_avatar_saved">Category picture saved</string>
@@ -150,7 +250,7 @@
     <string name="setup_start_feed">Start sorting (Reels)</string>
     <string name="setup_no_categories">No categories yet — add the first one.</string>
     <string name="setup_invalid_categories_warning">%1$d saved category destination(s) are invalid or unavailable. Edit each affected category and choose a writable folder inside storage before transferring.</string>
-    <string name="setup_feed_hint">Pin up to 6 quick shortcuts, then optionally bind swipe-left / swipe-right targets (swipe is OFF until both are chosen here or in the feed settings).</string>
+    <string name="setup_feed_hint">Pin up to six destination categories in the bottom dock, then optionally bind swipe-left / swipe-right targets (swipe is OFF until chosen here or in feed settings).</string>
     <string name="setup_display">Display &amp; language</string>
     <string name="setup_language">App language</string>
     <string name="setup_open_grid">Grid mode (multi-select)</string>
@@ -197,6 +297,9 @@
     <string name="msg_moved_as_name">Moved as {name}</string>
     <string name="msg_transfer_finished">Transfer finished</string>
     <string name="msg_error_moving">Error moving {name}: {err}</string>
+    <string name="msg_undo_journal_write_failed">Undo history could not be saved. Transfer stopped; the source file was kept.</string>
+    <string name="msg_undo_not_safe">Undo skipped because a file changed or its storage is unavailable. Files were left untouched.</string>
+    <string name="msg_undo_recovery_incomplete">Some interrupted transfers could not be reconciled safely. Files were left untouched.</string>
     <string name="msg_invalid_destination_transfer">Cannot move {name}: the destination is invalid or unavailable. Edit the category folder and retry; the original file was kept.</string>
     <string name="msg_cancellation_requested">Cancellation requested for transfers</string>
     <string name="msg_cancelled">Cancelled</string>
@@ -231,6 +334,11 @@
     <string name="dlg_run_file_body">This file looks like a program ({name}). Open it anyway?</string>
     <string name="msg_opening_cancelled">Opening cancelled</string>
     <string name="err_cannot_open">Cannot open: {e}</string>
+    <string name="err_cannot_open_title">Cannot open file</string>
+    <string name="err_unknown_file_type">Unknown file type. Cannot determine an app for this file.</string>
+    <string name="err_no_compatible_app">No compatible app is installed for this file type.</string>
+    <string name="err_file_not_found">File no longer exists or cannot be read.</string>
+    <string name="err_open_failed">Could not open this file.</string>
     <string name="err_cannot_preview_image">Cannot preview image</string>
     <string name="err_cannot_preview_gif">Cannot preview GIF</string>
     <string name="err_video_playback_failed">Video playback failed</string>
@@ -282,6 +390,7 @@
     <string name="msg_exported_to">Exported to: {path}</string>
     <string name="err_set_export">Failed to export set: {e}</string>
     <string name="msg_imported_n">Imported {n} categories.</string>
+    <string name="msg_importing_set">Importing category set…</string>
     <string name="err_set_import">Failed to import: {e}</string>
 
     <!-- Phase 4: thumbnail cache + about (cache texts: app_i18n.py keys) -->
@@ -302,6 +411,7 @@
     <!-- v1.5.0: in-app graphical folder picker (StorageBrowserSheet) -->
     <string name="browser_title">Select folder</string>
     <string name="browser_use_this_folder">Use this folder</string>
+    <string name="picker_destination_root_hint">Choose a folder inside this storage; the storage root cannot be a category destination.</string>
     <string name="browser_new_folder">New folder</string>
     <string name="browser_open_system">Open with the system file manager</string>
     <string name="browser_no_subfolders">No subfolders here</string>

@@ -1,5 +1,7 @@
 package com.mohammadjafari.sortview.fs
 
+import com.mohammadjafari.sortview.core.model.NoOpTransferJournalPort
+import com.mohammadjafari.sortview.core.model.TransferJournalPort
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,8 @@ data class TransferMessages(
     val alreadyInDestination: String = "Already in destination",
     val sizeMismatch: String = "Copy size mismatch",
     val invalidDestination: String = "Invalid or unavailable destination folder",
+    val undoJournalWriteFailed: String =
+        "Undo journal could not be saved; transfer stopped before changing the source file",
 )
 
 /**
@@ -40,7 +44,7 @@ interface TransferHubPort {
     val progress: StateFlow<TransferProgress>
     val droppedVersion: StateFlow<Int>
     fun acknowledge(src: String, dst: String)
-    fun drainCompleted(): List<Pair<String, String>>
+    fun drainCompleted(): List<TransferEvent.Finished>
     fun takeDropped(): Int
     fun isIdle(): Boolean
 }
@@ -50,7 +54,7 @@ object NoOpTransferHubPort : TransferHubPort {
     override val progress: StateFlow<TransferProgress> = MutableStateFlow(TransferProgress())
     override val droppedVersion: StateFlow<Int> = MutableStateFlow(0)
     override fun acknowledge(src: String, dst: String) = Unit
-    override fun drainCompleted(): List<Pair<String, String>> = emptyList()
+    override fun drainCompleted(): List<TransferEvent.Finished> = emptyList()
     override fun takeDropped(): Int = 0
     override fun isIdle(): Boolean = true
 }
@@ -70,6 +74,7 @@ class TransferCoordinator(
     messages: TransferMessages = TransferMessages(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    journalPort: TransferJournalPort = NoOpTransferJournalPort,
 ) : TransferHubPort {
 
     private val _progress = MutableStateFlow(TransferProgress())
@@ -78,7 +83,7 @@ class TransferCoordinator(
     private val _droppedVersion = MutableStateFlow(0)
     override val droppedVersion: StateFlow<Int> = _droppedVersion
 
-    private val completedBacklog = ConcurrentLinkedQueue<Pair<String, String>>()
+    private val completedBacklog = ConcurrentLinkedQueue<TransferEvent.Finished>()
     private val acknowledged = ConcurrentHashMap.newKeySet<Pair<String, String>>()
 
     @Volatile
@@ -91,7 +96,9 @@ class TransferCoordinator(
         msgAlreadyInDestination = messages.alreadyInDestination,
         msgSizeMismatch = messages.sizeMismatch,
         msgInvalidDestination = messages.invalidDestination,
+        msgJournalWriteFailed = messages.undoJournalWriteFailed,
         destinationValidator = destinationValidator,
+        journalPort = journalPort,
     )
 
     init {
@@ -102,31 +109,35 @@ class TransferCoordinator(
         }
         scope.launch {
             engine.events.collect { ev ->
-                if (ev is TransferEvent.Finished) backlogAdd(ev.src to ev.newPath)
+                if (ev is TransferEvent.Finished) backlogAdd(ev)
             }
         }
     }
 
-    private fun backlogAdd(pair: Pair<String, String>) {
+    private fun backlogAdd(event: TransferEvent.Finished) {
+        val pair = event.src to event.newPath
         if (!acknowledged.remove(pair)) {
-            completedBacklog.add(pair)
+            completedBacklog.add(event)
             while (completedBacklog.size > BACKLOG_CAP) completedBacklog.poll()
         }
     }
 
     override fun acknowledge(src: String, dst: String) {
         val pair = src to dst
-        if (!completedBacklog.remove(pair)) {
-            acknowledged.add(pair)
+        val iterator = completedBacklog.iterator()
+        while (iterator.hasNext()) {
+            val event = iterator.next()
+            if (event.src == src && event.newPath == dst && completedBacklog.remove(event)) return
         }
+        acknowledged.add(pair)
     }
 
-    override fun drainCompleted(): List<Pair<String, String>> {
+    override fun drainCompleted(): List<TransferEvent.Finished> {
         acknowledged.clear()
-        val out = mutableListOf<Pair<String, String>>()
+        val out = mutableListOf<TransferEvent.Finished>()
         while (true) {
-            val p = completedBacklog.poll() ?: break
-            out.add(p)
+            val event = completedBacklog.poll() ?: break
+            out.add(event)
         }
         return out
     }

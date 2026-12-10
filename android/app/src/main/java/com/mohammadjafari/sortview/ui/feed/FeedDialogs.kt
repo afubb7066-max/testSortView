@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -28,6 +29,8 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.toggleFeedTypeFilter
 import com.mohammadjafari.sortview.data.FeedPrefs
@@ -129,7 +132,7 @@ internal fun FeedSwipeGuideDialog(
     )
 }
 
-/** Feed settings dialog: sound, autoplay, loop, dock, type filter, pins, swipe targets. */
+/** Feed settings dialog: playback, action pins, filters, destination dock, and swipe targets. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedSettingsDialog(
@@ -140,10 +143,13 @@ internal fun FeedSettingsDialog(
     onSetAutoplay: (Boolean) -> Unit,
     onSetLoop: (Boolean) -> Unit,
     onSetShowQuickDock: (Boolean) -> Unit,
+    onSetRailPosition: (String) -> Unit,
+    onCustomizeShortcuts: () -> Unit,
     onSetTypeFilter: (List<String>) -> Unit,
     onToggleQuickCategory: (String) -> Unit,
     onSetSwipeLeft: (String?) -> Unit,
     onSetSwipeRight: (String?) -> Unit,
+    onSetAutoQuickScanEnabled: (Boolean) -> Unit = {},
 ) {
     val allGroups = remember { FEED_TYPE_OPTIONS.map { it.first } }
     AlertDialog(
@@ -162,6 +168,55 @@ internal fun FeedSettingsDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.feed_show_quick_dock), style = MaterialTheme.typography.labelLarge)
                 SwitchRow(prefs.showQuickDock, onChecked = onSetShowQuickDock)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.feed_auto_quick_scan), style = MaterialTheme.typography.labelLarge)
+                SwitchRow(prefs.autoQuickScanEnabled, onChecked = onSetAutoQuickScanEnabled)
+                Text(
+                    stringResource(R.string.feed_auto_quick_scan_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.feed_rail_position), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val railPosition = FeedRailPosition.normalize(prefs.feedRailPosition)
+                    FilterChip(
+                        selected = railPosition == FeedRailPosition.LEFT,
+                        onClick = { onSetRailPosition(FeedRailPosition.LEFT) },
+                        label = { Text(stringResource(R.string.feed_rail_position_left)) },
+                    )
+                    FilterChip(
+                        selected = railPosition == FeedRailPosition.RIGHT,
+                        onClick = { onSetRailPosition(FeedRailPosition.RIGHT) },
+                        label = { Text(stringResource(R.string.feed_rail_position_right)) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.feed_shortcuts_title), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(
+                            R.string.feed_shortcuts_count,
+                            FeedShortcutPreferences.normalize(prefs.pinnedFeedActions).size,
+                            FeedShortcutPreferences.MAX_PINNED,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    stringResource(R.string.feed_shortcuts_settings_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = onCustomizeShortcuts, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.feed_shortcuts_customize))
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.feed_type_filter), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(6.dp))

@@ -1,78 +1,81 @@
-# TODOLIST — نقشه اجرایی گام‌به‌گام (SortView Android — نسخه ۵ نهایی)
+# TODOLIST — نقشهٔ اجرایی SortView Android
 
-> **راهنمای اجباری برای هوش مصنوعی / توسعه‌دهنده:**
-> این فایل تنها مرجع رسمی اجرای کارها روی مخزن `afubb7066-max/testSortView` است.
-> **سیاست محصولی قطعی (Android-First):** نسخه اندروید مستقل از دسکتاپ ویندوز است؛ هیچ قیدی برای سازگاری `config.json` با دسکتاپ وجود ندارد. فقط ارتقای ایمن کاربران فعلی اندروید (`v1.5.x` / `v1.6.x`) و لایسنس GPL-3.0 / اشاره به پروژه مرجع حفظ شود.
+> **محدوده و منبع حقیقت:** این فهرست برای مخزن توسعه/آزمون اندروید `afubb7066-max/testSortView` است. نسخه‌گذاری و انتشار این پورت از برنامهٔ دسکتاپ جداست؛ مخزن دسکتاپ `mohammadjafari-dev/SortView`، برنامهٔ Windows/Python با تگ `v1.10.3` است و نسخهٔ اندروید را تعیین نمی‌کند. Android را با `v1.10.4` روی مخزن دسکتاپ منتشر نکنید. PRها و تگ‌های مخزن دیگر نیز محدودیت نسخه‌گذاری این مخزن نیستند.
 >
-> **به‌روزرسانی معماری:** استخراج کنترلرها به `:core:controller`، انتقال تست‌های JVM، آداپتورهای اندرویدی در `:app`، حذف baseline حجم فایل و نگهبان مرز ماژول‌ها در این شاخه پیاده‌سازی شده است؛ تأیید نهایی آن همچنان وابسته به CI سبز و بررسی 85/85 است. مرجع معماری جاری [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است؛ آمار معماری و مسیرهای قدیمی‌تر این نقشه، تاریخی‌اند.
-
-## 🔺 اولویت اجرایی جاری و backlog تکمیلی
-
-> این اولویت به درخواست کاربر بر صف تاریخی انتشار پایین‌تر مقدم است. CI/JVM برای baseline ادغام‌شدهٔ S48 در PRهای #30 و #31 سبز است؛ تغییرات تکمیلیِ در حال انجام در شاخهٔ فعال هنوز باید دوباره تست و CI شوند. **تأیید روی نمونهٔ اصلی یا گوشی واقعی نیز هنوز انجام نشده**. طبق R7، فریم سیاه یا بی‌صدایی به‌تنهایی هرگز `DEFINITELY_CORRUPT` نیست. شمارهای بخش وضعیت پایین‌تر فقط گام‌های شماره‌دار قدیمی را می‌شمارند و موارد تکمیلی این بخش را در بر نمی‌گیرند.
-
-- [ ] **`S48` (P0) — تشخیص ویدیوهای غیرقابل‌پخش:** بررسی Quick/Deep و رگرسیون برای track گمشده/بدون sample، دیکد ناموفق و ویدیوی کوچک؛ همهٔ ابهام‌ها فقط `SUSPECT` و بدون انتخاب خودکار. کد فعلی نبودن ترک/نمونه را مشکوک می‌کند؛ در Deep فریم‌های پیاپیِ سیاه را مشکوک می‌داند و در صورت نامشخص/ناسازگار بودن قابلیت decoder نتیجه را سالم فرض نمی‌کند. **CI baseline در PRهای #30/#31 سبز است؛ تست/CI تغییر تکمیلی این شاخه هنوز pending است.** علت گزارش ۱۳۱ مورد از حدود ۱۵۰۰ ویدیو و نتیجهٔ روی دستگاه نیز تأیید نشده‌اند. **پذیرش نهایی:** نمونهٔ واقعی یا گوشی؛ بررسی هر دو تب «قطعاً خراب» و «مشکوک» و تأیید نبود انتخاب خودکار برای موارد مشکوک. تا آن زمان بهبود دقت اعلام نشود.
-- [ ] **Backlog پس از P0 — تجربهٔ اسکن پوشهٔ بزرگ:** پوشه‌های حدود ۳۵٬۵۰۰ فایل هنگام بازگشت بی‌دلیل دوباره اسکن نشوند؛ کش، بازیابی فایل/موقعیت قبلی پس از خروج و ورود، و ابطال امن کش هنگام تغییر فایل بررسی شود.
-- [ ] **Backlog — «بازکردن با»:** برنامه‌های سازگارِ نصب‌شده برای فایل فهرست شوند تا کاربر بتواند برنامهٔ دلخواه را انتخاب کند.
-- [ ] **Backlog — مقصد ساخت دسته:** سایر مسیرهای ساخت سریع دسته خارج از مدیریت ممیزی شوند؛ در صورت نبود ورودی مقصد، مسیر مقصد از کاربر پرسیده شود و به مسیر پیش‌فرض اکتفا نشود. (دو مسیر `FeedSendSheet` و `CorruptMoveSheet` که بررسی شدند همین حالا ورودی مقصد دارند.)
-- [ ] **Backlog — انتشار/versioning و workflow:** تطبیق tag، `versionName` و `versionCode`، CHANGELOG، release امضاشده و مسیر unsigned پیش از انتشار بررسی و خودکار شوند.
-- [ ] **Backlog — ایمنی عملیات فایل:** Undo پایدار پس از crash، timeout سرویس روی Android 15، قواعد backup و پیش‌بررسی فضای مقصد تکمیل و با تست پوشش داده شوند.
-- [ ] **Backlog — دوام prefs و ذخیره‌سازی:** به‌روزرسانی اتمی تنظیمات، سیاست `force(true)` و بررسی یکپارچگی/بازیابی پس از نوشتن ممیزی شود؛ فقط شکاف‌های اثبات‌شده اصلاح شوند.
-- [ ] **Backlog — تست و کیفیت:** تست UI، سرعت/کش/بازیابی اسکن، باقی‌مانده‌های TODO، همگام‌سازی مستندات، workflow و گاردهای CI ادامه یابند.
-- [x] **تصحیح گزارش شمار تست:** PDF دوباره به‌صورت دیداری بررسی شد؛ جدول صفحهٔ ۲ گزارش و پیوست صفحهٔ ۱۰ هر دو ۲۹۳ تست را نشان می‌دهند. عبارت گزارش مستقل در `docs/audits/INDEPENDENT-AUDIT-FA.md` اصلاح شد؛ استخراج متن PDF به‌علت RTL عدد را وارونه نشان می‌داد.
-
-### صف تاریخی انتشار/نسخه‌گذاری (پس از P0؛ نه اولویت جاری)
-
-> موارد `S00` و `S31a` پایین هنوز بدهی انتشارند؛ تا پایان رسیدگی P0 و اعتبارسنجی آن، این صف جلو برده نشود.
+> **وضعیت نسخه:** tagهای `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از build شکست خوردند و Releaseها APK asset ندارند. هیچ‌کدام جابه‌جا یا دوباره استفاده نمی‌شوند. آخرین Release امضاشده `v1.7.8` / `versionCode 32` پس از PR #64 منتشر شد؛ metadata سورس جاری `versionName 1.7.9` / `versionCode 33` با تگ متناظر انتشار هنگام انتشار `v1.7.9` خواهد بود. پذیرش گوشی و گیت Android 15 باز است. snapshot عمومی آینده طبق برنامهٔ کاربر `v1.0.0` خواهد بود؛ مقصد Android جداگانه انتخاب می‌شود. جزئیات: [`docs/VERSIONING.md`](docs/VERSIONING.md).
 >
-> 1. **`S00`** — افزودن چک تطابق نام تگ با `versionName` در `.github/workflows/release-apk.yml` *(کامیت جداگانه؛ نیازمند دسترسی `workflows` یا ویرایش دستی توسط صاحب مخزن)*
-> 2. **`S31a`** — انتشار هات‌فیکس با APK امضاشده و تست `[DEVICE]` روی نمونه‌های واقعی.
-> 3. سپس ادامهٔ گام‌های دیگر طبق اولویت و ممیزی تازه.
+> **قرارداد داده:** جدایی خط نسخه‌گذاری به‌معنی تغییر خودکار قراردادهای داده نیست. قراردادهای فعلیِ وارد/صادر و تنظیمات در [`ROADMAP.md`](ROADMAP.md) §4 آمده‌اند؛ آن‌ها را با tagهای دسکتاپ اشتباه نگیرید.
+>
+> **وضعیت معماری:** هفت ماژول Gradle، کنترلرهای JVM، آداپتورهای اندرویدی در `:app`، گارد حجم فایل و گارد مرز ماژول‌ها در شاخهٔ جاری وجود دارند. مرجع ساختار [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) است.
+>
+> **ممیزی جاری سورس/CI:** [`docs/audits/CURRENT-CODE-AUDIT-FA.md`](docs/audits/CURRENT-CODE-AUDIT-FA.md) snapshot مبنای S12 در commit `fc1b944e9bc74cfef79092d03472238455441cd7` و CI موفق (run `47797479860`) است؛ شمارها/وضعیت این snapshot پیش از تغییرات S12b ثبت شده‌اند و هنوز بازبینی نهایی S12b نشده‌اند.
 
-### نقشه نسخه‌گذاری (نیازمند بازطراحی پس از S48)
-- `v1.6.2` قبلاً به‌عنوان تگ روی کد قدیمی‌ترِ PR #17 استفاده شده است؛ **آن تگ را دوباره استفاده نکنید**. فیکس‌های شاخهٔ جاری با همان نام/شماره قابل انتشار نیستند.
-- پس از اعتبارسنجی S48، نسخه و `versionCode` بعدیِ استفاده‌نشده، CHANGELOG و workflow انتشار تعیین شوند؛ زنجیرهٔ قدیمی `v1.7.0` تا `v2.0.0` فقط طرح تاریخی است و باید با وضعیت تگ‌ها دوباره تطبیق داده شود.
+## 🔺 وضعیت جاری و backlog
+
+- [x] **S48 — پیاده‌سازی و پوشش JVM:** پروب ویدیوی Quick/Deep سیاست صریح دارد؛ codec پشتیبانی‌نشده/ناموجود نتیجهٔ سالم قطعی نمی‌دهد؛ موارد نامطمئن `SUSPECT` می‌مانند؛ انتخاب خودکار فقط رسانهٔ `DEFINITELY_CORRUPT` را برمی‌گزیند. `PROBE_VERSION = 8` نتیجه‌های کش قدیمی را رد می‌کند و تست‌های رگرسیون در CI ادغام‌شده سبز بوده‌اند.
+- [ ] **`[DEVICE]` — پذیرش S48:** نمونهٔ ویدیوی گزارش‌شده یا گوشی واقعی هنوز بررسی نشده است. تا آزمون کاربر، بهبود دقت میدانی اعلام نشود؛ فریم سیاه یا بی‌صدایی به‌تنهایی `DEFINITELY_CORRUPT` نیست.
+- [x] **انتشار S48:** APK امضاشده با tag `v1.7.2` و `versionCode 26` در Release run `48187649790` منتشر شد؛ آزمون دستگاهی مستقل همچنان باز است و از CI نتیجه‌گیری نمی‌شود.
+- [ ] **Backlog — اسکن پوشهٔ بزرگ:** تازگی/اعتبارسنجی مطمئن ScanCache و جلوگیری از اسکن‌های بی‌دلیل در پوشه‌های بزرگ؛ بازیابی موقعیت Pager per-folder در S08 پیاده‌سازی شده است.
+- [ ] **Backlog — «بازکردن با»:** فهرست‌کردن برنامه‌های سازگار نصب‌شده و اجازهٔ انتخاب مقصد بازکردن.
+- [ ] **Backlog — مقصد ساخت دسته:** ممیزی مسیرهای ساخت سریع دسته و درخواست مقصد از کاربر هرجا که مسیر فعلی پیش‌فرضِ ناخواسته می‌سازد.
+- [ ] **Backlog — ایمنی/دوام عملیات فایل:** S11/S12/S12b ژورنال را به `TransferEngine` وصل کرده‌اند؛ S12b ثبت `PREPARED` را batch، پیشرفت عادی را in-memory و checkpointهای پیش از حذف مبدأ/`COMMITTED` را durable کرده است. بازیابی پس از crash و اعتبارسنجی پیش از Undo در S13 پیاده‌سازی و در CI اعتبارسنجی شده‌اند؛ checkbox آن فقط به‌دلیل گیت دستگاهی Android 15 در S12b باز است و `UndoCoordinator` همچنان stack درون‌حافظه‌ای است. `TransferService` اکنون callback `onTimeout` برای Android 15 دارد، اما چرخهٔ واقعی باید روی دستگاه بررسی شود. بنچمارک ۲٬۰۰۰ فایل و رگرسیون ۵۰۰ فایل اضافه شده؛ بااین‌حال پیش‌بررسی فضای آزاد، back-pressure صف و سقف‌گذاری batchهای بزرگ‌تر از این سنجه هنوز لازم‌اند و `completedBacklog` فقط ۱۰۲۴ نتیجهٔ بدون collector را نگه می‌دارد. حلقهٔ enqueue همچنان برای هر منبع `Paths.samePath` را همگام محاسبه می‌کند.
+- [ ] **Backlog — crash/collision حین انتقال:** copy هنوز مستقیم به نام نهایی می‌نویسد. S13 markerهای file-keyدار برای copy/rename/Undo و reconciliation در bootstrap را پیاده‌سازی کرده؛ partial فقط وقتی source و مالکیت marker قابل‌تأیید باشد پاک می‌شود و ابهام‌ها حفظ می‌شوند. کامپایل/JVM مستقل و CI روی `cf7bc3e` سبز است؛ S13 بااین‌حال تا بسته‌شدن گیت دستگاهی S12b باز می‌ماند. مسیر hardlink/rename/Undo در برابر writer بیرونی قفل بین‌پردازه‌ای ندارد؛ برابری طول/mtime، برابری محتوا یا source mutation هم‌زمان را ثابت نمی‌کند. failure-injection برای process kill، collision و race و اعتبارسنجی کامل باقی است.
+- [ ] **Backlog — حریم خصوصی backup:** `crash_log.txt` و `integrity_ignore.json` حاوی مسیرهای محلی‌اند و در قواعد cloud/device backup یا `EXPECTED_EXCLUDES` نیامده‌اند. تصمیم بگیرید کدام داده محلی بماند؛ در صورت حذف، XMLها و guard را هماهنگ کنید. `config.json` و `android_prefs.json` هم مسیر پوشه دارند و فعلاً در backup می‌مانند.
+- [ ] **Backlog — دوام prefs/config:** `AndroidPrefs` read/merge/write جدا از هم است و Feed/Picker jobهای هم‌زمان می‌سازند؛ `AppConfigStore` نیز temp ثابت و writeهای هم‌زمان دارد و fallback rename ابتدا نسخهٔ سالم را حذف می‌کند. خطاها بلعیده می‌شوند، recovery/corruption policy ناسازگار است و آزمون real-store برای interleaving، failed replacement و IO نداریم.
+- [ ] **Backlog — I/O روی UI:** بررسی `File.isFile/isDirectory`، canonical path، `canWrite` و کشف volume از `openPreview`، Feed send، انتخاب source/category، destination validation و SAF tree-URI folder resolver به main thread می‌رسند؛ import مجموعهٔ دسته از SAF جداگانه به IO منتقل شده است. `UndoController.doEnqueue` نیز برای هر فایل `Paths.samePath` را در حلقهٔ batch انجام می‌دهد. مسیرهای stat باقی‌مانده را به IO منتقل و با StrictMode/SD/FUSE و selection بزرگ بررسی کنید.
+- [ ] **Backlog — scan/cache:** recursive walker نام‌های عام `Android/` و `cache/` را حذف می‌کند، symlink guard ندارد؛ resume فقط fingerprint نام‌های ریشه را می‌سنجد و ScanCache پوشه‌های خالی/filtered و type swap را نمی‌بیند. کلیدهای path+size+mtime بازنویسی هم‌اندازه با timestamp مشابه را تشخیص نمی‌دهند. سیاست، invalidation/freshness و benchmark ۲۰هزار فایل نیاز به تصمیم/تست دارند.
+- [ ] **Backlog — SAF و provider:** TreeUriResolver پس از canonicalization root confinement ندارد و IDهای `..` را رد نمی‌کند؛ READ/WRITE persistent grantها آزاد نمی‌شوند، هرچند مسیر بعدی با File است. All-files permission همچنان gate است و SAF fallback واقعی برای Play نیست. `FileProvider` root/external path باز دارد؛ هر share تازه باید محدود و بازبینی شود.
+- [x] **Backlog — import مجموعهٔ دسته با سقف:** import از SAF با خواندن bounded و parse/اعتبارسنجی روی IO پیاده‌سازی شد؛ سقف‌ها ۱ MiB و ۱۰٬۰۰۰ ورودی خام `categories` (پیش از normalization) هستند و عبور از هر سقف خطا می‌دهد. تست JVM حد دقیق/بیش‌ازحد byte و entry، تست controller برای dispatcher IO و حفظ تغییر دسته‌ها حین خواندن، و تست adapter در Robolectric با `ContentResolver` ثبت‌شده اضافه شدند؛ CI مربوط به PR #40 (run `47697758741`) سبز است. **محدودیت باقی‌مانده:** این تست Robolectric یک DocumentsProvider واقعی یا گوشی/emulator نیست؛ بررسی system picker/provider واقعی در backlog آزمون Android باقی می‌ماند. سقف فعلاً فقط برای import است؛ save/export متناظر محدود نشده و خروجی‌های بسیار بزرگ ممکن است دوباره وارد نشوند. هیچ OOM/ANR واقعی مشاهده یا ادعا نشده.
+- [ ] **Backlog — تست انتقال و Android:** S12b افزوده‌های JVM برای ۵۰۰ انتقال واقعی، بنچمارک journal دور ۲٬۰۰۰ فایل با بودجهٔ `<5s`/`<20,000,000 bytes`، خطای checkpoint `VERIFIED` پیش از حذف مبدأ و cancellation حین dispatch دارد؛ تست ۳۰۰ موردی قبلی نیز حفظ شده است. شاخهٔ cross-volume copy `/dev/shm` همچنان در صورت وجود filesystem جدا اجرا می‌شود. failure injection برای read/write واقعی، disk full، cancel حین کپی، source mutation، process kill/crash، collision بیرونی و fallback کپی Undo هنوز لازم است. callback `TransferService.onTimeout` منطق JVM دارد، اما Android 15 واقعی، permission/SAF، پخش/PDF/preview و SD همچنان integration یا checklist دستگاهی می‌خواهند.
+- [ ] **Backlog — تست و کیفیت CI:** عملکرد/بازیابی اسکن و آزمون گوشی؛ اجرای Android Lint در مسیرهای CI عادی، guard حجم در Release workflow و سیاست dependency review. Actionهای build/release به نسخه‌های Node 24 ارتقا یافته‌اند؛ این کار آزمون دستگاهی را جایگزین نمی‌کند. ۹ آزمون Compose/Robolectric (۷ UI + ۲ SAF adapter) آزمون دستگاهی نیستند و coverage percentage ادعا نشده است.
+- [ ] **Backlog — انتشار Play:** `MANAGE_EXTERNAL_STORAGE` اکنون gate اصلی است؛ پیش از انتشار Google Play باید امکان و دامنهٔ دسترسی را با SAF مبتنی بر ContentResolver بازطراحی/ارزیابی کرد. `TreeUriResolver` فعلی fallback دسترسی نیست و مقصد عمومی هنوز تعیین نشده است.
+- [x] **تصحیح گزارش شمار تست:** گزارش مستقلِ قدیمی به‌صورت دیداری بازبینی شد؛ جدول و پیوست آن ۲۹۳ مورد را نشان می‌دهند. این عدد مربوط به snapshot همان ممیزی است، نه شمار فعلی.
+
+### بدهی‌های انتشار/نسخه‌گذاری
+
+- [x] **`S00` — گارد tag/نسخه و مسیر unsigned/signed:** گارد تطبیق tag با `versionName` و الزام امضای tag، به‌همراه مسیر APK آزمایشی unsigned با ورودی `unsigned_artifact`، در workflow اجرایی و آینهٔ مستند پیاده‌سازی و با CI تأیید شد. اجرای دستی روی شاخه GitHub Release نمی‌سازد.
+- [x] **`S31a` — انتشار S48:** Release امضاشدهٔ `v1.7.2`/`versionCode 26` و خلاصهٔ `CHANGELOG.md` تکمیل شد (run `48187649790`). پذیرش `[DEVICE]` همچنان باز است؛ انتشار به معنی تأیید گوشی نیست.
+- **انتشار عمومی آینده:** snapshot تمیز Android با نام برنامه‌ریزی‌شدهٔ `v1.0.0` را خود کاربر پس از آماده‌شدن منتشر می‌کند؛ مقصد دقیق هنوز جداگانه انتخاب می‌شود و مخزن دسکتاپ دست‌نخورده می‌ماند.
 
 ---
 
 ## ۰) مشخصات فنی واقعی مخزن (بازبینی‌شده از سورس شاخهٔ جاری)
 
-- **مبنای شاخهٔ فعال:** `219699c05cc7c3e3b31a14772feb7c8fd095d2a9` (ادغام PR #31؛ تگ فعلی HEAD برابر `v1.6.4`)؛ نسخهٔ سورس در `android/app/build.gradle.kts` هنوز **`1.6.2`** (`versionCode = 23`) است. بررسی refs نشان داد تگ‌های `v1.6.2` تا `v1.6.4` همگی همین metadata را دارند؛ پیش از انتشار بعدی باید S00 و افزایش versionCode انجام شود.
+- **مبنای نسخه:** Release امضاشدهٔ `v1.7.8` / `versionCode 32` پس از PR #64 منتشر شد؛ metadata سورس جاری `versionName = "1.7.9"` و `versionCode = 33` است و تگ متناظر انتشار هنگام انتشار `v1.7.9` خواهد بود. tagهای نامنطبق `v1.7.0` و `v1.7.1` به commit `3719ada` با metadata `1.6.5/24` و بدون APK asset اشاره دارند؛ هر دو دست‌نخورده می‌مانند. tagهای تاریخی `v1.6.2`–`v1.6.4` نیز دست‌نخورده می‌مانند.
 - **زنجیره ابزار:** AGP `8.7.3` | Kotlin `2.0.21` | Gradle `8.10.2` | JDK `17`.
 - **SDK:** `minSdk = 26` | `targetSdk = 35` | `compileSdk = 35`.
 - **دسترسی به فایل‌ها:** دسترسی مستقیم `java.io.File` با `MANAGE_EXTERNAL_STORAGE` و پشتیبان SAF از طریق `TreeUriResolver.kt`؛ Android adapters، `StorageVolumes.kt` و URI resolution در `:app` باقی می‌مانند.
-- **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۷۰ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
-- **نگهبان اندازه:** همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط هستند؛ `config/file-size-baseline.txt` خالی از استثناءهاست. تست معماریِ اجراشده در CI، نبودن وابستگی‌های Android/AndroidX در `android/core/**` و `android/data/**` را بررسی می‌کند؛ `scripts/check-module-boundaries.sh` همان بررسی را برای اجرای محلی فراهم می‌کند.
+- **ماژول‌ها:** هفت ماژول (`:app`, `:core:model`, `:core:probe`, `:core:scan`, `:core:transfer`, `:core:controller`, `:data:store`). `SortViewModel.kt` یک facade اندرویدی ۲۹۶ خطی است؛ کنترلرها و پورت‌های پلتفرم‌خنثی در `:core:controller` هستند، و آداپتورهای Bitmap/SAF در `:app`.
+- **نگهبان اندازه و آزمون‌ها (snapshot ممیزی کد `fc1b944`):** ۱۲۳ فایل Kotlin اصلی در هفت ماژول runtime، به‌علاوهٔ ۱ فایل در `buildSrc`؛ ۵۵ فایل Kotlin زیر `src/test` (۵۳ فایل دارای annotation آزمون و ۲ فایل helper) و ۳۶۱ annotation از نوع `@Test`. همهٔ فایل‌های Kotlin حداکثر ۴۰۰ خط‌اند و `config/file-size-baseline.txt` استثناء ندارد. ۹ آزمون Robolectric/Compose در `src/test` هستند: ۷ آزمون Compose UI و ۲ آزمون adapter با `ShadowContentResolver`. پوشهٔ `androidTest` نداریم؛ این آزمون‌ها روی JVM اجرا می‌شوند، نه دستگاه واقعی. CI گارد حجم، قواعد backup، build دیباگ و JVM unit tests را اجرا می‌کند؛ `scripts/check-module-boundaries.sh` گارد مرز ماژول‌ها را برای اجرای محلی فراهم می‌کند. CI فعلاً Android Lint یا گزارش coverage اجرا نمی‌کند؛ جزئیات و تفکیک تست‌ها در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده‌اند.
 ---
 
-## ۰.۵) خلاصه وضعیت زنده کارها (کامل / دارای نقص باز / انجام‌نشده)
+## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **✅ کامل‌شده و تأییدشده در نقشهٔ محصول (۱۴ گام):** `S01`، `S02`، `S19`، `S20`، `S21`، `S22`، `S23`، `S24a`، `S24b` (رفع باگ برچسب `zipUse@` + تزریق `ZipDeepLimits` + ۴ تست `ZipDeepLimitsTest`)، `S25`، `S26`، `S27`، `S29a`، `S29b` (`ON_START` auto-resume).
-  - *وضعیت تشخیص فایل خراب:* baseline S48 در PRهای #30 و #31 CI/JVM سبز داشته است؛ تغییر تکمیلی فعلی در شاخه هنوز تست/CI نشده است. کلیپ گزارش‌شدهٔ کاربر روی نمونه/گوشی بازتولید نشده و **بهبود دقت تأیید نشده است**. گیت `[DEVICE]` باز است؛ S48 برای انتشار کامل محسوب نشود.
-- **⚠️ بدهی انتشار فیکس (پس از گیت `[DEVICE]` مربوط به S48):** `S00` (نگهبان تگ/نسخه در `release-apk.yml`)، `S31a` (تعیین تگ تازه + افزایش `versionCode` از 23 + تأیید `Release APK` و تست `[DEVICE]`؛ `v1.6.2`، `v1.6.3` و `v1.6.4` استفاده شده‌اند).
-- **🛠️ ماژولارسازی کنترلرها (این شاخه):** `:core:controller`، انتقال تست‌های JVM، آداپتورهای Android در `:app`، تقسیم فایل‌های بزرگ، baseline خالی، نگهبان مرز ماژول‌ها و مستند معماری پیاده‌سازی شده‌اند؛ گیت نهایی هنوز CI سبز و بررسی reviewer برابر 85/85 است.
-- **❌ هنوز انجام‌نشده در نقشهٔ محصول (۴۰ گام):** `S03`، `S03b`، فاز ۱ (`S04`–`S18` شامل `S12b` و `S17b`)، باقی‌مانده فاز ۲ (`S28`، `S30` نیمه‌کامل، `S31b`)، فاز ۳ (`S32`–`S39`)، فاز ۴ (`S40`–`S47`).
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S10`، `S11`، `S12`، `S19`–`S27`، `S29a`، `S29b` و پیاده‌سازی S48. پیاده‌سازی `S12b` در سورس هست، اما گیت Android 15 باز است؛ پیاده‌سازی S13 و اعتبارسنجی مستقل/CI آن سبز است، ولی checkbox S13 تا بسته‌شدن همان گیت دستگاهی باز می‌ماند. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
+- **S48:** تست‌های JVM و CI سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. Release امضاشدهٔ `v1.7.2` منتشر شده، اما گیت `[DEVICE]` همچنان باز است.
+- **نسخه/انتشار:** Release امضاشدهٔ `v1.7.8` / `versionCode 32` پس از PR #64 منتشر شد. metadata سورس `1.7.9` / `versionCode 33` و تگ متناظر انتشار هنگام انتشار `v1.7.9` خواهد بود. tagهای نامنطبق `v1.7.0` و `v1.7.1` هر دو روی commit `3719ada` با metadata `1.6.5/24` هستند و بدون APK asset باقی می‌مانند؛ حفظ شوند و تکرار نشوند. پذیرش دستگاهی جداگانه باز است.
+- **پشتیبان‌گیری:** پس از کشف و حذف domain نامعتبر `cache`، گارد `scripts/check-backup-rules.py` اضافه شد؛ `cacheDir` طبق پیش‌فرض Android بیرون از backup است و `filesDir/cache/` صریحاً حذف می‌شود. Debug run `47579624143` و unsigned Release/R8 run `47579624123` برای نسخهٔ اصلاح‌شده سبز شدند؛ Release عمومی `v1.7.2` بعدتر با run `48187649790` ساخته شد. پذیرش دستگاهی جداگانه باز است.
+- **معماری:** هفت ماژول و گاردهای حجم/مرز در مخزن هستند؛ CI فعلی باید برای هر تغییر تازه سبز بماند. ارجاع‌های تاریخی به شناسهٔ بازبینی یا PR، گیت انتشار اندروید نیستند.
+- **موارد باز در نقشهٔ محصول:** گیت‌های `[DEVICE]`، به‌ویژه Android 15، و معیار گوشی واقعی فاز ۱ در `ROADMAP.md` هنوز اجرا نشده‌اند. انتشار S18 با `v1.7.2` تکمیل شد؛ اصلاح تکمیلی مقصد دسته در سورس `1.7.3/27` است. پیاده‌سازی‌های `S04`–`S17b` کامل‌اند. بخش‌های باقی‌ماندهٔ فاز ۲ (`S28`، `S30`، `S31b`)؛ فاز ۳ (`S32`–`S39`) و فاز ۴ (`S40`–`S47`). `S41` و `S42` بخشی در کد پیاده شده‌اند اما معیارهای باقی‌مانده‌شان هنوز باز است؛ شرح دقیق در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) آمده است.
 
 ---
 
-## ۱) قوانین اجرای هوش مصنوعی (الزامی برای تمام گام‌ها)
+## ۱) قواعد توسعه و اعتبارسنجی
 
-1. **فقط یک گام در هر نوبت:** در هر پیام **دقیقاً یک گام (`Sxx`)** را کامل کن، PR بزن و **بایست**. جلوتر رفتن یا ترکیب دو گام ممنوع است.
-2. **ابتدا سورس را بخوان:** پیش از کدنویسی هر گام، فایل‌های مرتبط را کامل بخوان؛ هرگز بر اساس حدس یا کامنت‌های قدیمی کد نزن.
-3. **محدوده دقیق:** فقط فایل‌های مجاز همان گام را ایجاد یا ویرایش کن؛ کد را کامل بنویس (بدون فایل نیمه‌کاره یا import گم‌شده).
-4. **دستور تأیید ثابت هر گام:**
-   ```bash
-   bash scripts/check-file-sizes.sh && cd android && gradle testDebugUnitTest && gradle assembleDebug
-   ```
-   تا زمانی که تست‌ها و CI سبز نشده‌اند، گام بعدی را شروع نکن و تیک `[x]` نزن.
-5. **تفکیک تست دستگاه واقعی:** موارد دارای برچسب **`[DEVICE]`** کار کاربر روی گوشی واقعی هستند؛ هوش مصنوعی هرگز آن‌ها را بدون تأیید کاربر تمام‌شده اعلام نکند.
-6. **اگر حین اجرا به مشکل معماری برخوردی:** گزارش کن و راه‌حل پیشنهاد بده؛ بدون اجازه محدوده گام‌های بعدی را عوض نکن.
+1. توسعه را در همین مخزن/شاخهٔ اندروید ادامه بده؛ برای هر تغییر کدی، خودکار PR بساز، CI را بررسی کن و در صورت سبز و قابل‌ادغام بودن merge کن، مگر کاربر خلافش را بخواهد. تغییرهای مرتبط را می‌توان در یک PR منسجم جمع کرد.
+2. پیش از تغییر، سورس و قرارداد ماژول را بخوان؛ هر مسئولیت را در ماژول مناسب نگه دار و از رشد فایل‌های بزرگ UI جلوگیری کن.
+3. پس از تغییر، اجرا کن: `bash scripts/check-file-sizes.sh`, `bash scripts/check-module-boundaries.sh`, `git diff --check` و در CI، `testDebugUnitTest` + `assembleDebug`.
+4. checkboxهای کد/تست را فقط پس از موفقیت اعتبارسنجی علامت بزن. موارد `[DEVICE]` کاربرند؛ آن‌ها را انجام‌شده اعلام نکن تا کاربر واقعاً آزمون کند.
+5. tag یا GitHub Release را فقط با درخواست صریح کاربر و پس از تطبیق metadata/CI بساز؛ هرگز چیزی به مخزن دسکتاپ منتشر نکن. برنامهٔ snapshot عمومی Android با نام `v1.0.0` و مقصد جداگانه، مستقل از Releaseهای این مخزن توسعه/آزمون باقی می‌ماند.
+6. اگر تغییر نیازمند تصمیم محصولیِ مهم یا مقصد نامشخص است، آن بخش را مستند و از انتشار/تغییر تاریخچه خودداری کن؛ کار توسعهٔ نامرتبط را متوقف نکن.
 
 ---
 
 ## ۲) خط قرمزهای معماری و ایمنی
 
 - **[R1] سقف حجم فایل:** فایل `.kt` جدید حداکثر **۴۰۰ خط** (ترجیحاً ۲۰۰–۳۵۰ خط). `SortViewModel.kt` فقط Facade نازک است.
-- **[R2] عدم رشد فایل‌های بزرگ UI:** `FeedScreen.kt` (۱۵۸۹)، `StoragePickerScreen.kt` (۱۴۹۴)، `SortScreen.kt` (۱۲۰۰)، `PreviewDialog.kt` (۸۰۰) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود.
+- **[R2] عدم رشد فایل‌های بزرگ UI (اندازهٔ جاری در snapshot ممیزی):** `FeedScreen.kt` (۳۹۸)، `StoragePickerScreen.kt` (۳۲۷)، `SortScreen.kt` (۲۹۴)، `PreviewDialog.kt` (۱۲۳) **نباید بزرگ‌تر شوند**. پیش از افزودن قابلیت جدید به هر صفحه بزرگ، مسئولیت مرتبط از آن استخراج شود؛ اثرهای Pager در `ui/feed/FeedPagerEffects.kt` جدا شده‌اند تا صفحه زیر سقف بماند.
 - **[R3] ایمنی مطلق فایل‌ها:** هرگز فایل کاربر را خودکار حذف یا رونویسی نکن. تمام جابه‌جایی‌ها از `TransferEngine` + `UndoController` + `UndoJournal` *(پس از `S13`)* عبور می‌کنند.
 - **[R4] ایمنی پوشه در Undo:** فقط پوشه‌های ساخته‌شده در همان عملیات (`createdDirs`) که اکنون خالی‌اند هنگام Undo حذف شوند؛ هیچ پوشه از‌قبل‌موجودی هرگز پاک نشود.
 - **[R5] بدون لگ روی Main Thread و اسکن عادی:** هیچ `stat` / `length()` / `lastModified()` / `BitmapFactory` / `MediaMetadataRetriever` / `ExifInterface` روی Main Thread یا وسط اسکن عادی پوشه اجرا نشود.
@@ -97,36 +100,33 @@
 
 ### فاز ۰ — تثبیت زیرساخت پایه و نگهبان‌های CI (`S00`–`S03b`)
 
-- [ ] **S00 — نگهبان برابری نام تگ با `versionName` در `release-apk.yml` (پیش از نسخهٔ بعدی)**
-  - **پیش‌نیاز:** ندارد (کامیت جداگانه پیش از تگ بعدی؛ `v1.6.2` قبلاً استفاده شده و نباید دوباره به‌کار رود).
-  - **فایل‌ها:** `.github/workflows/release-apk.yml`.
-  - **کار:** افزودن یک مرحله در ابتدای جاب `release` (وقتی `github.ref` با `refs/tags/v` شروع می‌شود) که `versionName` را از `android/app/build.gradle.kts` بخواند و اگر `"v$versionName" != "$GITHUB_REF_NAME"` بود، بیلد را با پیام خطای شفاف متوقف کند. *(توجه: ویرایش `.github/workflows/` نیازمند دسترسی `workflows` است؛ اگر اپ گیت‌هاب مجوز نداشت توسط صاحب مخزن مستقیم اعمال شود.)*
+- [x] **S00 — گارد Release tag/metadata و signed/unsigned**
+  - **فایل‌ها:** `.github/workflows/release-apk.yml`, `docs/release-apk.yml`, `android/app/build.gradle.kts`.
+  - **کار و تأیید:** tag باید دقیقاً برابر `v<versionName>` باشد و tag انتشار هر چهار Secret امضا را لازم دارد؛ `workflow_dispatch` روی شاخه با `unsigned_artifact=true` APK unsigned می‌سازد و GitHub Release منتشر نمی‌کند؛ Gradle keystore خالی را مانند مقدار unset می‌شناسد. preflight با `bash -n` و سناریوهای unsigned/signed/tag آزموده شد؛ run `47568983390` تست JVM، ساخت APK، raster check و آپلود artifact را گذراند و امضا و انتشار Release را skip کرد. CI ساخت Debug برای commit نهایی `34430d3` نیز در run `47569025154` سبز شد. هیچ tag یا Release تازه‌ای ساخته نشد.
 
 - [x] **S01 — نگهبان حجم فایل در CI (`P0.2`)**
   - **فایل‌ها:** `scripts/check-file-sizes.sh`، `config/file-size-baseline.txt`، `.github/workflows/build-apk.yml`.
-  - **انجام شد (PR #7؛ به‌روزرسانی در شاخهٔ جاری):** اسکریپت نگهبان ۴۰۰ خطی در CI است؛ پس از تقسیم فایل‌های بزرگ، baseline اکنون بدون هیچ ورودی استثناء باقی مانده است.
+  - **انجام شد:** اسکریپت نگهبان ۴۰۰ خطی در CI است؛ پس از تقسیم فایل‌های بزرگ، baseline اکنون بدون هیچ ورودی استثناء باقی مانده است.
 
 - [x] **S02 — ذخیره‌ساز اتمی (`P0.3`)**
   - **فایل‌ها:** `data/store/AtomicJsonStore.kt`، `AtomicJsonStoreTest.kt`.
   - **انجام شد (مرج در `main`):** پایه ذخیره‌ساز اتمی JSON (`schemaVersion`، `tmp+fsync+rename`، قفل `ReentrantLock` و بازیابی `*.corrupt`) همراه با ۱۰ تست واحد JVM پیاده‌سازی و با CI سبز در `main` مرج شد.
 
-- [ ] **S03 — قوانین Android Auto Backup**
-  - **پیش‌نیاز:** `S02` و انتشار نسخه‌ای که پس از اعتبارسنجی S48 انتخاب می‌شود.
-  - **فایل‌ها:** `AndroidManifest.xml`، `res/xml/data_extraction_rules.xml` (API 31+)، `res/xml/backup_rules.xml` (API ≤30).
-  - **کار:** حذف `sessions/`، `reviewed/`، `undo_journal.json` و `cache/` از Auto Backup (تنظیمات اصلی و آواتارها بمانند).
-  - **پذیرش:** بیلد دیباگ و تست‌ها سبز.
+- [x] **S03 — قوانین Android Auto Backup**
+  - **پیش‌نیاز/سیاست انتشار:** `S02` برقرار است؛ گارد پیش از پذیرش دستگاهی پیاده شد. tag یا Release همچنان به `[DEVICE]` و تصمیم کاربر وابسته است.
+  - **فایل‌ها:** `AndroidManifest.xml`، `res/xml/data_extraction_rules.xml` (API 31+)، `res/xml/backup_rules.xml` (API ≤30)، `scripts/check-backup-rules.py`.
+  - **انجام شد:** `sessions/`، `reviewed/`، `undo_journal.json` و `filesDir/cache/` در قواعد پشتیبان حذف‌اند؛ Android `cacheDir` را به‌طور پیش‌فرض حذف می‌کند. تنظیمات، مجموعه‌دسته‌ها و آواتارها باقی می‌مانند؛ API 31+ هر دو مسیر cloud backup و device transfer را پوشش می‌دهد.
+  - **اعتبارسنجی:** Release lint یک بار domain نامعتبر `cache` را پیدا کرد؛ پس از اصلاح، گارد policy در run `47579624143` پاس شد و unsigned Release/R8 در run `47579624123` build، raster verification و artifact را با موفقیت گذراند. `Verify signature` و انتشار GitHub Release عمداً skip شدند. آزمون دستگاهی، tag یا Release عمومی انجام نشده است.
 
-- [ ] **S03b — زیرساخت تست UI با Compose / Robolectric + سه تست رگرسیون واقعی**
+- [x] **S03b — زیرساخت تست UI با Compose / Robolectric + سه تست رگرسیون واقعی**
   - **پیش‌نیاز:** `S01`.
-  - **فایل‌ها:** `android/app/build.gradle.kts` (افزودن وابستگی‌های `testImplementation` برای `ui-test-junit4` و `robolectric`) + تست‌های UI در `android/app/src/test/.../ui/`.
-  - **کار:** راه‌اندازی تست‌های UI روی JVM (قابل اجرا در `testDebugUnitTest` CI بدون امولاتور) با حداقل ۳ تست رگرسیون برای باگ‌های واقعی پروژه:
-    1. `StoragePickerScreen`: پوشه‌ای با N آیتم (مثلاً ۳۰ فایل/پوشه) همه N آیتم را بدون قیچی‌شدن لیست نمایش دهد.
-    2. ریل کناری `FeedScreen`: هر دکمه ریل هدف لمسی حداقل `48dp × 48dp` داشته باشد و با دسترسی‌پذیری سازگار باشد.
-    3. شیت ارسال دسته‌ها (`FeedSendSheet` / `CorruptMoveSheet`): همه دسته‌های تعریف‌شده بدون افتادگی رندر شوند.
+  - **فایل‌ها:** `android/app/build.gradle.kts` (وابستگی‌های `ui-test-junit4` و `robolectric`) و `android/app/src/test/.../ui/ComposeUiRegressionTest.kt`.
+  - **انجام شد:** تست JVM روی سطح مرورگر واقعیِ استفاده‌شده در `StoragePickerScreen` همهٔ ۳۰ ردیف را با پیمایش بررسی می‌کند؛ هر چهار دکمهٔ ریل از نظر هدف `48dp × 48dp`، Role و توضیح دسترس‌پذیری بررسی می‌شوند؛ و هر ۳۰ دستهٔ `FeedSendSheet` باید قابل پیمایش و نمایش باشند. CI برای خطاهای کامپایل Kotlin نیز annotationهای تشخیصی منتشر می‌کند.
+  - **اعتبارسنجی:** Debug APK و `testDebugUnitTest` در CI run `47582578424` موفق شدند؛ این‌ها آزمون‌های JVM/Robolectric هستند، نه آزمون گوشی. پذیرش دستگاهی همچنان جداگانه باز است.
 
 ---
 
-### زیرسیستم تشخیص فایل خراب و انتشار تاریخی `v1.6.2` (`S19`–`S31b`)
+### زیرسیستم تشخیص فایل خراب و انتشارهای تاریخی `v1.6.2`–`v1.6.4` (`S19`–`S31b`)
 
 #### جدول رسمی پوشش واقعی فرمت‌ها در `FileProbe` (منطبق با کد فعلی)
 | دسته | فرمت‌ها | Quick Scan (کد واقعی) | Deep Scan (کد واقعی) |
@@ -149,7 +149,7 @@
 
 - [x] **S20 — کش واحد Probe (`ProbeCache`)**
   - **فایل‌ها:** `media/probe/ProbeCache.kt`، تست در `FileProbeAndScannerTest.kt` و `ZipAndRegressionProbeTest.kt`.
-  - **وضعیت:** پیاده‌سازی پایه کامل است؛ تغییر فعلی S48 نسخهٔ کش را به `PROBE_VERSION = 8` افزایش می‌دهد و تست، رد کردن نتیجه‌های نسخهٔ ۷ و قدیمی‌تر را پوشش می‌دهد؛ تست/CI این بامپ هنوز pending است. کلید شامل `SHA-256(volumeId|canonicalPath|size|mtime|probeVersion|depth)` است و تغییر فایل پیش از ذخیره کنترل می‌شود.
+  - **وضعیت:** کامل و در CI پوشش داده شده ✅ — `PROBE_VERSION = 8` است و تست، رد کردن نتیجه‌های نسخهٔ ۷ و قدیمی‌تر را پوشش می‌دهد. کلید شامل `SHA-256(volumeId|canonicalPath|size|mtime|probeVersion|depth)` است و تغییر فایل پیش از ذخیره کنترل می‌شود.
 
 - [x] **S21 — تشخیص امضا و پسوند اشتباه (`Sniffer`)**
   - **فایل‌ها:** `media/probe/Sniffer.kt`، تست در `WalkersAndSnifferTest.kt` و `ZipAndRegressionProbeTest.kt`.
@@ -174,7 +174,7 @@
 
 - [x] **S25 — پروب‌های اندرویدی (`DefaultAndroidProbeDelegate`)**
   - **فایل‌ها:** `media/probe/AndroidProbes.kt`، تست تصمیم‌گیری در `FileProbeAndScannerTest.kt`.
-  - **وضعیت:** پیاده‌سازی پایه و تست‌های قبلی موجود است (`BitmapFactory`/`ImageDecoder`/`MediaExtractor`/`MediaMetadataRetriever`/`PdfRenderer` با رعایت R7). baseline S48 در PRهای #30/#31 سبز بوده؛ تغییر تکمیلی فعلی و تأیید `[DEVICE]`/نمونهٔ گزارش‌شده هنوز باز است.
+  - **وضعیت:** پروب‌های Android (`BitmapFactory`/`ImageDecoder`/`MediaExtractor`/`MediaMetadataRetriever`/`PdfRenderer`) و سیاست Deep ویدیوی S48 در JVM/CI سبز هستند. تأیید `[DEVICE]` و نمونهٔ گزارش‌شده همچنان باز است.
 
 - [x] **S26 — هماهنگ‌کننده یکپارچه (`FileProbe`)**
   - **فایل‌ها:** `media/probe/FileProbe.kt`، تست در `WalkersAndSnifferTest.kt`، `FileProbeAndScannerTest.kt` و `ZipAndRegressionProbeTest.kt`.
@@ -186,118 +186,143 @@
 
 - [x] **S29a — رابط نتایج و انتقال پایه فایل‌های خراب (`CorruptFilesScreen` + `CorruptMoveSheet`)**
   - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`، `ui/integrity/CorruptFilesComponents.kt`، `ui/integrity/CorruptMoveSheet.kt`، `ui/integrity/IntegrityStrings.kt`، `ui/HomeSetupScreen.kt`، `MainActivity.kt`، `ui/SortViewModel.kt`، `strings.xml` (`en`/`fa`).
-  - **وضعیت:** پیاده‌سازی و سبز ✅ — اسکن سریع/عمیق، نوار پیشرفت، Pause/Cancel، دو تب «قطعاً خراب» و «مشکوک»، پیش‌انتخاب خودکار فقط برای عکس و ویدیو، فیلتر نوع، دلیل دقیق، دکمه «سالم است» روی `Dispatchers.IO`، شیت انتقال با آواتارهای دایره‌ای + ساخت سریع دسته + دیالوگ تأیید + Snackbar با Undo، و مکث خودکار در `ON_STOP`.
+  - **وضعیت:** پیاده‌سازی و CI سبز ✅ — اسکن سریع/عمیق، نوار پیشرفت، Pause/Cancel، دو تب «قطعاً خراب» و «مشکوک»، پیش‌انتخاب خودکار فقط برای تصویر/ویدیوی `DEFINITELY_CORRUPT`، فیلتر نوع، دلیل دقیق، دکمه «سالم است» روی `Dispatchers.IO`، شیت انتقال با آواتارهای دایره‌ای + ساخت سریع دسته + دیالوگ تأیید + Snackbar با Undo، و مکث خودکار در `ON_STOP`.
 
 - [x] **S29b — ادامه خودکار اسکن در `ON_START` داخل `CorruptFilesScreen.kt`**
   - **پیش‌نیاز:** `S29a`.
   - **فایل‌ها:** `ui/integrity/CorruptFilesScreen.kt`.
   - **وضعیت:** کامل و سبز ✅ — با فلگ `pausedByLifecycle`، اگر `ON_STOP` اسکن فعال را مکث کرده باشد در `ON_START` به‌طور خودکار `scanner.resume()` فراخوانی می‌شود (بدون لغو مکث دستی کاربر).
 
-- [ ] **S31a — انتشار فیکس تشخیص با نسخهٔ استفاده‌نشده (تأیید APK و تست واقعی فایل خراب)**
-  - **پیش‌نیاز:** `S00`، `S24b`، `S29b`، `S48`؛ تگ‌های `v1.6.2`، `v1.6.3` و `v1.6.4` استفاده شده‌اند و نباید جابه‌جا/تکرار شوند. انتشار تا تأیید تست‌های رگرسیون، افزایش `versionCode` و اعتبارسنجی نمونه/دستگاه متوقف بماند.
-  - **کار:** پس از بازبینی تگ‌ها، تعیین `versionName`/`versionCode` بعدی، به‌روزرسانی `CHANGELOG.md`، سبز بودن `Build APK`، زدن تگ تازه و تأیید ساخت و امضای APK در `Release APK` (با چک تطابق تگ و `versionName`).
-  - **`[DEVICE]`:** اجرای نمونهٔ واقعی در هر دو حالت سریع و عمیق و چک تشخیص، تب‌های قطعی/مشکوک، انتقال و Undo روی گوشی واقعی.
+- [x] **S31a — انتشار S48 (`v1.7.2`)**
+  - **وضعیت:** Release امضاشده با `versionCode 26` در run `48187649790` ساخته شد؛ تگ‌های تاریخی `v1.6.2`–`v1.6.4` و نامنطبق `v1.7.0`/`v1.7.1` دست‌نخورده ماندند.
+  - **پیگیری `[DEVICE]`:** اجرای نمونهٔ واقعی در Quick و Deep؛ بررسی هر دو تب، عدم انتخاب خودکار موارد مشکوک، انتقال و Undo روی گوشی واقعی همچنان انجام نشده و Release جای آن را نمی‌گیرد.
+  - **اصلاح تکمیلی مقصد دسته:** در metadata سورس `1.7.3` / `versionCode 27` ثبت شده است؛ مسیر FUSE/All files access در PR پیگیری پوشش داده می‌شود.
 
 ---
 
-### فاز ۱ — `v1.7.0`: ماژولارسازی پیش‌نیاز + نشست + مرورشده + Undo مقاوم در برابر Crash + انتخاب بازه‌ای + `FeedPlayerPool` (`S04`–`S18`)
+### فاز ۱ — Release `v1.7.2` (پس از tag نامنطبق `v1.7.1`): ماژولارسازی پیش‌نیاز + نشست + مرورشده + Undo مقاوم در برابر Crash + انتخاب بازه‌ای + `FeedPlayerPool` (`S04`–`S18`)
 
-- [ ] **S04 — ماژولارسازی `FeedScreen.kt` (گام ۱): استخراج شیت ارسال**
+- [x] **S04 — ماژولارسازی `FeedScreen.kt` (گام ۱): استخراج شیت ارسال**
   - **پیش‌نیاز:** `S01`.
-  - **فایل‌ها:** `ui/feed/FeedSendSheet.kt` (جدید)، `ui/FeedScreen.kt`، `config/file-size-baseline.txt`.
-  - **کار:** انتقال شیت ارسال دسته‌ها (آواتارهای دایره‌ای + افزودن سریع دسته) بدون تغییر رفتار و کاهش baseline `FeedScreen.kt`.
+  - **فایل‌ها:** `ui/feed/FeedSendSheet.kt`، `ui/FeedScreen.kt`.
+  - **انجام شد:** شیت ارسال دسته‌ها (آواتارها، جست‌وجو و افزودن سریع دسته) از صفحه جدا شده است؛ baseline فایل استثناء نداشت و `FeedScreen.kt` اکنون زیر حد ۴۰۰ خط است.
+  - **اعتبارسنجی:** `ComposeUiRegressionTest.feedSendSheetCanScrollToEveryCategory` پیمایش هر ۳۰ دسته را بررسی می‌کند؛ `testDebugUnitTest` و `assembleDebug` در CI مبنای ممیزی سبز شدند.
 
-- [ ] **S05 — ماژولارسازی `FeedScreen.kt` (گام ۲): استخراج تنظیمات و راهنمای سوایپ**
+- [x] **S05 — ماژولارسازی `FeedScreen.kt` (گام ۲): استخراج تنظیمات و راهنمای سوایپ**
   - **پیش‌نیاز:** `S04`.
-  - **فایل‌ها:** `ui/feed/FeedSettingsDialog.kt` (جدید)، `ui/FeedScreen.kt`، `config/file-size-baseline.txt`.
-  - **کار:** انتقال دیالوگ تنظیمات فید و راهنمای سوایپ بدون تغییر رفتار و کاهش baseline `FeedScreen.kt`.
+  - **فایل‌ها:** `ui/feed/FeedDialogs.kt`، `ui/FeedScreen.kt`.
+  - **انجام شد:** `FeedSettingsDialog` و `FeedSwipeGuideDialog` به‌همراه دیالوگ اجرایی در `FeedDialogs.kt` قرار دارند؛ فایل مستقل `FeedSettingsDialog.kt` طرح اولیه ساخته نشده است.
+  - **اعتبارسنجی:** build دیباگ و JVM tests در CI مبنای ممیزی موفق‌اند؛ `FeedScreen.kt` با ۳۹۸ خط زیر سقف است.
 
-- [ ] **S06 — ماژولارسازی پیش‌نیاز `SortScreen.kt`: استخراج Grid و Selection**
+- [x] **S06 — ماژولارسازی پیش‌نیاز `SortScreen.kt`: استخراج Grid و Selection**
   - **پیش‌نیاز:** `S01` *(پیش از افزودن انتخاب بازه‌ای در گرید انجام می‌شود تا `SortScreen` رشد نکند)*.
-  - **فایل‌ها:** `ui/grid/SortGridContent.kt`، `ui/grid/GridSelectionController.kt` (جدید)، `ui/SortScreen.kt`، `config/file-size-baseline.txt`.
-  - **کار:** استخراج نمای گرید و منطق انتخاب چندتایی از `SortScreen.kt` بدون تغییر رفتار + کاهش baseline.
+  - **فایل‌ها:** `ui/grid/SortGridContent.kt`، `ui/grid/GridSelectionController.kt`، `ui/SortScreen.kt`.
+  - **انجام شد:** گرید، pull-to-refresh، نوار انتخاب و مسیریابی ژست‌ها به `SortGridContent.kt`/`GridSelectionToolbar` منتقل شدند. گذارهای انتخاب خالص در `GridSelectionController` قرار دارند و `SortViewModel` آن‌ها را صدا می‌زند؛ رفتار tap/long-press، preview، select-all، clear و Back حفظ شد. `SortScreen.kt` از ۳۳۵ به ۲۹۴ خط رسید.
+  - **تست رگرسیون:** `GridSelectionControllerTest` گذارهای انتخاب را می‌سنجد؛ `SortGridContentTest` بازکردن preview با tap عادی، callback انتخاب در حالت selection و long-press را بررسی می‌کند.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند و CI مربوط به PR #41 (run [47700380419](https://github.com/afubb7066-max/testSortView/actions/runs/47700380419)) با `assembleDebug` و `testDebugUnitTest` موفق بود. baseline خالی ماند و نیازی به استثنا/ویرایش آن نبود.
 
-- [ ] **S07 — ذخیره‌ساز نشست هر پوشه (`FolderSessionStore`)**
+- [x] **S07 — ذخیره‌ساز نشست هر پوشه (`FolderSessionStore`)**
   - **پیش‌نیاز:** `S02`.
-  - **فایل‌ها:** `data/session/FolderSessionStore.kt`، `FolderSessionStoreTest.kt`.
-  - **کار:** فایل جدا برای هر پوشه روی `AtomicJsonStore`: `filesDir/sessions/<sha256(volumeId + canonicalPath)>.json` (کلید شامل شناسه پایدار حافظه برای مقاومت در برابر تغییر Mount کارت SD)، سقف ۳۰ پوشه با LRU. فیلدها: `folderPath`, `volumeId`, `lastOpened`, `lastViewedPath`, `lastViewedIndex`, `randomSeed`, `sortMode`, `activeFilter`. *(لیست `reviewed` اینجا ذخیره نمی‌شود!)*
-  - **تست:** ذخیره/خواندن، LRU، فایل خراب، تغییر مسیر/حافظه.
+  - **فایل‌ها:** ماژول `:data:store`، پکیج `data.session` (`FolderSessionStore.kt`، `FolderSessionStoreTest.kt`).
+  - **انجام شد:** `FolderSessionStore` در `:data:store` هر نشست را با `AtomicJsonStore` در فایل مستقل `filesDir/sessions/<sha256(volumeId|canonicalPath)>.json` می‌نویسد. کلید شامل `volumeId` و مسیر canonical است؛ هنگام بازشدن پوشه timestamp یکنواخت `lastOpened` به‌روزرسانی و با سقف ۳۰ نشست، قدیمی‌ترین نشست حذف می‌شود. فیلدهای مسیر/حافظه، موقعیت، seed مرتب‌سازی، حالت مرتب‌سازی و فیلتر ذخیره می‌شوند؛ دادهٔ `reviewed` عمداً جدا می‌ماند.
+  - **تست رگرسیون:** `FolderSessionStoreTest` round-trip همهٔ فیلدها، canonicalization و جداسازی volume ID، LRU/سقف ۳۰، قرنطینهٔ JSON خراب و رد هویت خالی را بررسی می‌کند.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند و CI مربوط به PR #42 (run [47702908405](https://github.com/afubb7066-max/testSortView/actions/runs/47702908405)) با build و JVM tests موفق بود.
 
-- [ ] **S08 — اتصال ذخیره و بازیابی موقعیت فید (Resume)**
+- [x] **S08 — اتصال ذخیره و بازیابی موقعیت فید (Resume)**
   - **پیش‌نیاز:** `S07`.
-  - **فایل‌ها:** `ui/controller/FeedController.kt` (یا `FeedSessionCoordinator.kt`)، `ui/FeedScreen.kt`، `MainActivity.kt`، تست JVM.
-  - **کار:** ذخیره `lastViewedPath`/`lastViewedIndex` هنگام تغییر صفحه با debounce ~۵۰۰ms + `flush()` اجباری در `ON_STOP`؛ هنگام باز کردن پوشه (از `ScanCache` یا اسکن عادی) رفتن مستقیم `VerticalPager` روی `lastViewedPath` (وگرنه `lastViewedIndex` کلمپ‌شده).
+  - **فایل‌ها:** `core/controller/FeedSessionCoordinator.kt`، `ui/feed/FeedPagerEffects.kt`، `ui/FeedScreen.kt`، `SortViewModel`/wiring، `AppGraph` و تست‌های JVM.
+  - **انجام شد:** هنگام bootstrap و هر انتخاب پوشه، نشست همان volume/path باز می‌شود؛ شناسهٔ volume از منطق مشترک `Paths.storageVolumeId` می‌آید. اثرهای Pager پس از آماده‌شدن نشست و فایل‌ها ابتدا `lastViewedPath` را می‌یابند و در نبود آن `lastViewedIndex` را به بازهٔ صفحه‌ها clamp می‌کنند. صفحهٔ settled با debounce برابر ۵۰۰ms ذخیره می‌شود؛ در `ON_STOP` موقعیت settled جاری ابتدا به coordinator داده و `flush()` همگام/اجباری می‌شود؛ خروج از Feed نیز flush می‌کند. `update()` فقط دو فیلد موقعیت را تغییر می‌دهد تا `lastOpened` و فرادادهٔ دیگر نشست بازنویسی نشوند. فهرست چه از ScanCache بیاید و چه از اسکن عادی، همان مسیر بازیابی را طی می‌کند.
+  - **تست رگرسیون:** تست JVM پوشش debounce و آخرین موقعیت، flush پیش از بازگشت، حفظ موقعیت هنگام جابه‌جایی میان پوشه‌ها، ترجیح path و clamp ایندکس را دارد؛ `PathsTest` نیز مرز volume داخلی/SD را می‌سنجد.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند؛ CI مربوط به PR #43 (run [47704239971](https://github.com/afubb7066-max/testSortView/actions/runs/47704239971)) با build و JVM tests موفق شد. در محیط محلی Java/Gradle موجود نبود؛ آزمون واقعی گوشی همچنان خارج از پوشش CI است.
 
-- [ ] **S09 — ذخیره‌ساز مستقل «مرور شد» (`ReviewedStore`) با اثرانگشت فایل**
+- [x] **S09 — ذخیره‌ساز مستقل «مرور شد» (`ReviewedStore`) با اثرانگشت فایل**
   - **پیش‌نیاز:** `S02`، `S07`.
   - **فایل‌ها:** `data/session/ReviewedStore.kt`، `ReviewedStoreTest.kt`.
-  - **کار:** ذخیره جداگانه از نشست در `filesDir/reviewed/<folderKey>.tsv` با رکورد **`{path, size, mtime}`** و نوشتن دسته‌ای/debounced؛ **بررسی تنبل اثرانگشت** فقط هنگام نمایش همان یک صفحه (روی `IO`، نه حین اسکن عادی — R5) تا اگر فایلی بعداً ویرایش یا جایگزین شد برای همیشه «مرورشده» نماند. **سقف پیش‌فرض: ۵۰٬۰۰۰ ورودی** (حذف LRU قدیمی‌ترین‌ها). متدها: `mark(path, size, mtime)`, `unmark(path)`, `isReviewed(path, size, mtime)`, `pruneMissing(presentPaths)`, `clear`.
-  - **تست:** افزودن/حذف/Undo، تغییر `size`/`mtime` ← ابطال خودکار، فیلتر O(1)، پاکسازی پس از اسکن کامل، تست سرعت روی ۲۰٬۰۰۰ ورودی و اعمال سقف ۵۰٬۰۰۰.
+  - **انجام شد:** store مستقل برای هر `folderKey` زیر `filesDir/reviewed/<folderKey>.tsv`؛ هر ردیف سه فیلد `{path, size, mtime}` دارد و path برای TSV به‌صورت URL-safe Base64 کد می‌شود. `LinkedHashMap` با ترتیب دسترسی O(1) lookup و LRU پایدار بر اساس ترتیب ردیف‌ها فراهم می‌کند؛ سقف پیش‌فرض ۵۰٬۰۰۰ ورودی است. تغییرها پس از debounce برابر ۵۰۰ms به‌صورت دسته‌ای و با جایگزینی اتمی نوشته می‌شوند؛ `flush()` نیز همگام است. `isReviewed` فقط برای صفحهٔ درخواستی اثرانگشت size/mtime را روی IO می‌سنجد و مورد stale را حذف می‌کند؛ `pruneMissing` فقط پس از اسکن کامل باید فراخوانی شود. API شامل `mark`, `unmark` (برای Undo)، `isReviewed`, `pruneMissing`, `clear` و `count` است.
+  - **تست رگرسیون:** هشت تست JVM round-trip/Undo، مسیرهای دارای tab/newline، نوشتن debounced بدون flush دستی، تغییر size/mtime، پاکسازی پس از listing کامل، clear، LRU پایدار پس از reopen، سقف ۵۰٬۰۰۰ و ۲۰٬۰۰۰ lookup را می‌سنجند.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup محلی سبز شدند؛ CI مربوط به PR #44، run [47705990781](https://github.com/afubb7066-max/testSortView/actions/runs/47705990781)، با build و JVM tests موفق شد. در محیط محلی Java/Gradle موجود نبود؛ اتصال UI و فیلتر نمایش در S10 انجام شد.
 
-- [ ] **S10 — رابط «مرور شد» + منوی یکپارچه `FeedToolsSheet`**
+- [x] **S10 — رابط «مرور شد» + منوی یکپارچه `FeedToolsSheet`**
   - **پیش‌نیاز:** `S05`، `S09`.
-  - **فایل‌ها:** `ui/feed/FeedToolsSheet.kt` (جدید)، `ui/FeedScreen.kt`، `strings.xml` (`en`/`fa`).
-  - **کار:** دکمه «مرور شد» در ریل فید (حداکثر ۵ دکمه در ریل: ارسال، Undo، صدا، «مرور شد»، «ابزارها») + Snackbar بازگردانی؛ `FeedToolsSheet` شامل شمارنده مرورشده‌ها، سوییچ «نمایش مرورشده‌ها»، «پاک کردن مرورشده‌ها» (با تأیید) و جایگاه مرتب‌سازی/فیلتر/بازه/فایل‌های خراب.
+  - **فایل‌ها:** `ui/feed/FeedToolsSheet.kt`، `ui/feed/FeedRightRail.kt`، `ui/feed/FeedPagerEffects.kt`، `ui/FeedScreen.kt`، coordinator در `:core:controller` و رشته‌های `en`/`fa`.
+  - **انجام شد:** نشان‌های per-folder به state و فید وصل‌اند؛ اثرانگشت فقط برای نشان ذخیره‌شدهٔ صفحهٔ settled روی IO بررسی می‌شود و فایل معتبرِ مرورشده، مگر با روشن‌بودن سوییچ نمایش، از فید رد می‌شود. ریل حداکثر پنج عمل دارد (ارسال، Undo، صدا، مرور شد، ابزارها) و Snackbar عمل را بازمی‌گرداند. `FeedToolsSheet` شمارنده، سوییچ نمایش، پاک‌کردن با تأیید و جایگاه مرتب‌سازی/فیلتر/بازه/فایل خراب دارد؛ «Open with» در شیت حفظ شده است.
+  - **تست رگرسیون:** Compose/Robolectric دسترس‌پذیری و هدف ۴۸dp هر پنج دکمه، تغییر سوییچ و تأیید پاک‌کردن را می‌سنجد؛ تست‌های JVM coordinator جداسازی پوشه‌ها، toggle/Undo، پاک‌کردن و اعتبارسنجی lazy fingerprint را پوشش می‌دهند؛ `ReviewedStoreTest` snapshot مسیرها را بدون تغییر LRU می‌سنجد.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup و `git diff --check` محلی سبز شدند؛ CI مربوط به PR #45، run [47785661949](https://github.com/afubb7066-max/testSortView/actions/runs/47785661949)، با `assembleDebug` و `testDebugUnitTest` موفق شد. Gradle محلی اجرا نشد چون Java/Gradle Wrapper در محیط نبود.
 
-- [ ] **S11 — ژورنال Undo مقاوم در برابر Crash (گام ۱): مدل و ماشین وضعیت**
+- [x] **S11 — ژورنال Undo مقاوم در برابر Crash (گام ۱): مدل و ماشین وضعیت**
   - **پیش‌نیاز:** `S02` *(پیش از انتقال گروهی ساخته می‌شود تا انتقال گروهی از روز اول رویش سوار شود)*.
   - **فایل‌ها:** `data/undo/UndoJournalModels.kt`، `data/undo/UndoJournalStore.kt`، `UndoJournalStoreTest.kt`.
-  - **کار:** تعریف `JournalRound(roundId, createdAt, createdDirs, entries)` و وضعیت مستقل هر فایل:
-    - مسیر Copy: `PREPARED → COPYING → VERIFIED → SOURCE_REMOVED → COMMITTED` (یا `FAILED`)
-    - مسیر Rename هم‌حافظه: `PREPARED → RENAMED → COMMITTED` (یا `FAILED`)
-    - ذخیره روی `AtomicJsonStore` در `filesDir/undo_journal.json` (آخرین ۲۰ دور / ۷ روز) با تست JVM.
+  - **انجام شد:** `JournalRound(roundId, createdAt, createdDirs, entries)` و state مستقل هر فایل؛ مسیر Copy (`PREPARED → COPYING → VERIFIED → SOURCE_REMOVED → COMMITTED`, یا `FAILED`) و مسیر Rename هم‌حافظه (`PREPARED → RENAMED → COMMITTED`, یا `FAILED`) با transition guardهای strategy-specific. اثرانگشت‌های `{size, mtime}` مبدأ/مقصد برای S13 ذخیره می‌شوند؛ سقف ۲۰ دور و retention هفت‌روزه است و snapshot خراب طبق قرارداد `AtomicJsonStore` قرنطینه می‌شود. نسخهٔ اولیهٔ S11 برای هر تغییر کل سند `filesDir/undo_journal.json` را می‌نوشت؛ S12b همان فایل را به snapshot دوره‌ای ارتقا داد و hot path را به log پیوست‌شوندهٔ `undo_journal.jsonl` منتقل کرد. در پایان S11 این گام فقط مدل/store را فراهم می‌کرد؛ اتصال به انتقال در S12 انجام شد و recovery همچنان به S13 تعلق دارد.
+  - **تست رگرسیون:** شش تست JVM برای transitionهای مجاز/نامجاز و جدایی پیشرفت هر entry، persistence/reopen و `schemaVersion`, duplicate/idempotency، سقف و انقضای retention و قرنطینه/بازنویسی فایل خراب.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup و `git diff --check` محلی سبز شدند؛ CI مربوط به PR #46، run [47787619986](https://github.com/afubb7066-max/testSortView/actions/runs/47787619986)، guardها، `assembleDebug`، `testDebugUnitTest` و آپلود APK را با موفقیت گذراند. Gradle محلی اجرا نشد چون Java و `gradlew` در workspace نبودند.
 
-- [ ] **S12 — ژورنال Undo (گام ۲): ثبت Write-Ahead و اتصال به `TransferEngine`**
+- [x] **S12 — ژورنال Undo (گام ۲): ثبت Write-Ahead و اتصال به `TransferEngine`**
   - **پیش‌نیاز:** `S11`.
-  - **فایل‌ها:** `fs/TransferEngine.kt` (از طریق یک callback/listener کوچک)، `ui/controller/UndoController.kt`، `data/undo/UndoJournalCoordinator.kt` (جدید)، تست JVM.
-  - **کار:** ثبت ورودی `PREPARED` **پیش از شروع عملیات** و به‌روزرسانی وضعیت هر فایل در مراحل کپی/تأیید/حذف مبدأ/تکمیل (بدون افزایش baseline `TransferEngine.kt`).
+  - **فایل‌ها:** `core/model/TransferJournalPort.kt`، `fs/TransferJournalCheckpoint.kt`، `fs/TransferEngine.kt`، `core/controller/UndoController.kt`، `data/undo/UndoJournalCoordinator.kt` و تست‌های JVM.
+  - **انجام شد:** `UndoController` برای هر فایل ticket یکتا می‌سازد؛ همهٔ enqueueهای یک batch باز `roundId` مشترک دارند. در وضعیت فعلی، `TransferEngine` پیش از ورود هر عضو به worker، `PREPARED`های batch را روی IO می‌فرستد؛ `RENAME_PREPARED` برای مسیر Rename و `VERIFIED` برای مسیر Copy پیش از حذف مبدأ، به‌علاوهٔ `COMMITTED` نهایی durable هستند. milestoneهای غیرتخریبی و `FAILED` در حافظه می‌مانند. شکست نوشتن checkpoint اجباری، عملیات را با پیام روشن متوقف می‌کند و مبدأ را حفظ می‌کند؛ پس از تغییر برگشت‌ناپذیر، مقصد نگه داشته می‌شود تا آخرین checkpoint durable برای S13 باقی بماند. `AppGraph` store/coordinator را به transfer و controller وصل می‌کند؛ تغییر کارایی و قالب ذخیره‌سازی در S12b آمده است.
+  - **تست رگرسیون:** تست coordinator برای مسیرهای Copy/Rename/fallback/FAILED و persistence؛ تست controller برای ticketهای مستقل در یک round مشترک؛ تست engine برای write-ahead قبل از تغییر filesystem، cross-volume Copy (در صورت mount جداگانهٔ `/dev/shm`) و failure injection در PREPARED و پس از حذف مبدأ.
+  - **اعتبارسنجی:** guardهای حجم/مرز/backup و `git diff --check` محلی سبز شدند. Java و `gradlew` محلی موجود نبود؛ CI run [47797479860](https://github.com/afubb7066-max/testSortView/actions/runs/47797479860) روی commit `fc1b944`، `assembleDebug`، `testDebugUnitTest`، guardها و آپلود APK را موفق گذراند. هیچ تغییر نسخه/tag/release انجام نشد.
 
-- [ ] **S12b — پشتیبانی `TransferService.onTimeout` برای اندروید ۱۵ (`dataSync`)**
-  - **پیش‌نیاز:** `S12`.
-  - **فایل‌ها:** `fs/TransferService.kt`، تست JVM / منطق توقف ایمن.
-  - **کار:** پیاده‌سازی `override fun onTimeout(startId: Int, fgsType: Int)` در `TransferService` برای سقف زمانی سرویس `dataSync` در Android 15 (API 35): توقف تمیز صف جاری (بدون بریدن فایل نیمه‌کاره، ثبت ایمن وضعیت در `UndoJournal`)، بستن اعلان و فراخوانی `stopSelf(startId)` پیش از کرش `ForegroundServiceDidNotStopInTimeException`.
+- [ ] **S12b — کارایی ژورنال Undo + توقف امن `TransferService.onTimeout` در Android 15** *(پیاده‌سازی در PR #47 merge شد؛ اعتبارسنجی هنوز کامل نیست)*
+  - **پیش‌نیاز:** `S12`؛ آزمون واقعی Android 15 پیش‌نیاز بستن S12b و checkbox S13 است، نه شروع S14. پیاده‌سازی S13 و CI آن می‌تواند پیش از گیت دستگاهی انجام و ثبت شود.
+  - **فایل‌ها:** `UndoJournalStore.kt`/`UndoJournalCoordinator.kt`، `TransferJournalPort.kt`، `TransferEngine.kt`/`TransferFileMover.kt`، `TransferService.kt`، قواعد backup، تست‌های JVM و این فایل.
+  - **انجام شد:** ژورنال از بازنویسی کل JSON به log ترتیبی append-only در `undo_journal.jsonl` با snapshot اتمی دوره‌ای در `undo_journal.json` تبدیل شد. هر batch برای هر `roundId`، `PREPARED`ها را با یک append/sync پیش از تحویل workerها ثبت می‌کند؛ `DESTINATION_RESERVED`، `COPYING`، `SOURCE_REMOVED`، `RENAMED` و `FAILED` در حافظه می‌مانند و فقط `RENAME_PREPARED`/`VERIFIED` پیش از حذف مبدأ و `COMMITTED` نهایی per-file durable نوشته می‌شوند. lookup شکست فقط یک entry را می‌خواند؛ دیگر برای هر فایل snapshot کامل round ساخته نمی‌شود. اگر نوشتن safety checkpoint لازم شکست بخورد، عملیات متوقف می‌شود، مبدأ حفظ و پیام محلی‌سازی‌شدهٔ journal-write-failure نمایش داده می‌شود. JSON و JSONL هر دو از cloud/device backup مستثنا هستند.
+  - **بودجهٔ کارایی/رگرسیون:** تست JVM یک دور ۲٬۰۰۰ فایلی را با حد صریح `<5,000ms` و `<20,000,000 bytes` می‌سنجد و تعداد appendها را به یک batch `PREPARED` به‌علاوهٔ دو checkpoint durable به‌ازای هر فایل محدود می‌کند. تست انتقال ۵۰۰ فایل با یک enqueue batch و صحت تک‌انتقالی اضافه شد؛ cancellation موجود ۳۰۰ فایل حفظ شده، batch معطل در journal-dispatch به‌عنوان dropped شمرده می‌شود و cancellation در شروع مسیر Copy مقصد ایجادشدهٔ تأییدنشده را پاک می‌کند و مبدأ را نگه می‌دارد. تست coordinator پس از reopen نیز آخرین checkpoint durable پیش از انتقال را در حالت cancellation تأیید می‌کند.
+  - **Android 15:** `onTimeout(startId, fgsType)` صف را برای لغو در مرزهای ایمن علامت می‌زند، اعلان foreground را حذف می‌کند و `stopSelf(startId)` را در `finally` فراخوانی می‌کند؛ ترتیب shutdown و مسیر exception تست JVM دارد. آزمون واقعی API 35/دستگاه انجام نشده است.
+  - **اعتبارسنجی:** PR/main runهای #295 [47809308474](https://github.com/afubb7066-max/testSortView/actions/runs/47809308474)، #296 [47809334643](https://github.com/afubb7066-max/testSortView/actions/runs/47809334643)، #297 [47812395516](https://github.com/afubb7066-max/testSortView/actions/runs/47812395516) و #298 [47812428958](https://github.com/afubb7066-max/testSortView/actions/runs/47812428958) در `:data:store:compileKotlin` متوقف شدند: `ByteArray.indexOf` در آن کد مسیر شروع نمی‌پذیرفت. حلقهٔ جست‌وجوی دستی در PR #49 این خطای build را رفع کرد؛ runهای #299 [47829741489](https://github.com/afubb7066-max/testSortView/actions/runs/47829741489) و #300 [47830175262](https://github.com/afubb7066-max/testSortView/actions/runs/47830175262) سبز شدند. runهای #301 [47830285340](https://github.com/afubb7066-max/testSortView/actions/runs/47830285340) و #302 [47830306823](https://github.com/afubb7066-max/testSortView/actions/runs/47830306823) build را گذراندند، اما `testDebugUnitTest` به‌دلیل دریافت‌نشدن artifact خارجی `org.robolectric:android-all-instrumented:9-robolectric-4913185-2-i7` در چند تست Robolectric/Compose شکست خورد؛ annotationها خطای resolution را نشان می‌دهند، نه شکست assertion. هیچ شکست benchmark، زمان‌سنجی، IO یا وابسته به اندازهٔ نمایش گزارش نشد؛ بنابراین بودجهٔ benchmark ۲٬۰۰۰ فایل بدون شواهد دست‌نخورده ماند و fetch وابستگی به‌عنوان ریسک زیرساخت CI ثبت می‌شود، نه flaky بودن تست محصول. بعدتر، runهای متوالی #307 [47864190318](https://github.com/afubb7066-max/testSortView/actions/runs/47864190318)، #308 [47864195380](https://github.com/afubb7066-max/testSortView/actions/runs/47864195380) و #309 [47864693802](https://github.com/afubb7066-max/testSortView/actions/runs/47864693802) سبز شدند؛ اجرای دستی `workflow_dispatch` روی `main`، run #310 [47872393311](https://github.com/afubb7066-max/testSortView/actions/runs/47872393311)، نیز روی `cf7bc3e` سبز شد. run #310 guardهای حجم/backup، `assembleDebug`، `testDebugUnitTest` و آپلود APK را گذراند؛ هر دو workflow فعال‌اند و trigger دستی Build APK موجود است. Gradle محلی در این محیط اجرا نشد. آزمون واقعی Android 15 هنوز باقی است و S12b باز می‌ماند؛ S13 نیز تا بسته‌شدن این گیت دستگاهی کامل علامت نمی‌خورد. هیچ نسخه/tag/release تغییر نکرد.
 
 - [ ] **S13 — ژورنال Undo (گام ۳): بازیابی پس از Crash + اعتبارسنجی پیش از Undo**
-  - **پیش‌نیاز:** `S12`.
-  - **فایل‌ها:** `data/undo/UndoRecovery.kt`، `UndoRecoveryTest.kt`.
-  - **کار:**
-    - در شروع برنامه: بررسی دورهای نیمه‌تمام (مثلاً اگر فایل در `COPYING` قطع شده ← پاکسازی فایل نیمه‌کپی مقصد و حفظ مبدأ؛ اگر `VERIFIED`/`SOURCE_REMOVED` ← نهایی‌سازی امن).
-    - پیش از Undo: اعتبارسنجی مقصد (`size`/`mtime` تغییر نکرده باشد تا ویرایش بعدی کاربر خراب نشود؛ فایل حذف‌شده با پیام شفاف رد شود؛ برخورد نام هنگام برگشت نام یکتا بگیرد؛ در قطع دسترسی SD عملیات بدون آسیب متوقف شود) + پاکسازی ایمن فقط `createdDirs` خالی.
-    - **تست JVM:** شبیه‌سازی قطع ناگهانی در هر وضعیت ماشین حالت + تغییر مقصد + برخورد نام.
+  - **پیش‌نیاز:** `S12b`؛ این گام تا بسته‌شدن گیت S12b کامل اعلام نمی‌شود.
+  - **فایل‌ها:** `data/undo/UndoRecovery.kt`، `UndoRecoveryTest.kt`، `UndoRecoveryStateTest.kt`، `TransferRecoveryMarker.kt`، `UndoRestorer.kt`، `UndoControllerRecoveryEdgeTest.kt` و bootstrap.
+  - **پیاده‌سازی:** recovery پیش از attach/اسکن در bootstrap اجرا می‌شود؛ reconciliation از markerهای file-keyدار برای انتقال/Undo استفاده می‌کند، volume را پیش از تفسیر فایل گمشده بررسی می‌کند، مقصد unmarked را نمی‌پذیرد و موارد مبهم را حفظ می‌کند. اعتبارسنجی fingerprint در مسیر واقعی Undo وصل است؛ پاک‌سازی پوشه فقط برای مسیرهای ثبت‌شده در `createdDirs` و وقتی خالی باشند انجام می‌شود.
+  - **تست‌ها:** ۱۰ سناریوی `UndoRecoveryTest`، چهار سناریوی `UndoRecoveryStateTest`، دو edge test در `UndoControllerRecoveryEdgeTest` و سه تست marker، به‌علاوهٔ رگرسیون‌های `UndoControllerTest`/`UndoCoordinatorTest`/`PathsTest`؛ در مجموع ۲۳ تست جدید مرتبط با S13.
+  - **اعتبارسنجی مستقل (مبنای `cf7bc3e`):** کامپایل هر ۶ ماژول pure با `kotlinc 2.0.21` بدون خطا؛ ۲۹۵/۲۹۵ تست JVM در ۴۴ کلاس؛ guard حجم (صفر استثنا)، مرز ماژول، backup rules و `git diff --check` همگی پاس شدند. این بررسی مستقل به‌تنهایی `:app:assembleDebug`، تست‌های Compose/Robolectric یا دستگاه را پوشش نمی‌داد.
+  - **CI:** PR #51 run [47864190318](https://github.com/afubb7066-max/testSortView/actions/runs/47864190318) و اجرای دستی شاخه run [47864195380](https://github.com/afubb7066-max/testSortView/actions/runs/47864195380) سبز شدند؛ post-merge روی `main` run [47864693802](https://github.com/afubb7066-max/testSortView/actions/runs/47864693802) و `workflow_dispatch` دستی روی همان `main` run [47872393311](https://github.com/afubb7066-max/testSortView/actions/runs/47872393311) نیز روی `cf7bc3e` سبز شدند. اجراهای `main` پاس شدن guardهای حجم/backup، `assembleDebug`، کل `testDebugUnitTest` (شامل تست‌های app و Compose/Robolectric) و آپلود APK را تأیید می‌کنند.
+  - **گیت باز:** آزمون واقعی `TransferService.onTimeout` روی Android 15 هنوز به کاربر تعلق دارد؛ تا بسته‌شدن گیت S12b، checkbox خود S13 عمداً `[ ]` می‌ماند و آزمون دستگاهی انجام‌شده ادعا نمی‌شود.
+  - **معیارهای پیاده‌سازی‌شده:** در startup وضعیت‌های نیمه‌تمام reconcile می‌شوند؛ partial کپی فقط با مالکیت marker تأییدشده پاک می‌شود و مبدأ حفظ می‌شود؛ حالت‌های `VERIFIED`/`SOURCE_REMOVED` امن نهایی می‌شوند. پیش از Undo، fingerprint مقصد بررسی می‌شود، مقصد حذف‌شده پیام روشن می‌دهد، برخورد نام نام یکتا می‌گیرد و volume نامتاح بدون دست‌کاری فایل حفظ می‌شود؛ Undo فقط پوشه‌های خالی ثبت‌شده در `createdDirs` را پاک می‌کند. تست‌های crash/state، تغییر مقصد و برخورد نام در شمار تست‌های بالا پوشش داده شده‌اند.
 
-- [ ] **S14 — منطق خالص انتخاب بازه‌ای + `FeedUndoStack` گروهی**
+- [x] **S14 — منطق خالص انتخاب بازه‌ای + `FeedUndoStack` گروهی**
   - **پیش‌نیاز:** `S11`.
   - **فایل‌ها:** `ui/feed/FeedRangeSelector.kt`، `FeedRangeSelectorTest.kt`، `data/FeedUndoStack.kt`، `FeedUndoStackTest.kt`.
-  - **کار:**
-    - `FeedRangeSelector`: سه حالت («از اول تا اینجا» `0..current`، «از اینجا تا آخر» `current..last`، «لنگر A→B» `min..max`) با **Snapshot مسیرها** هنگام شروع لنگر (اگر کاربر وسط انتخاب مرتب‌سازی یا فیلتر را عوض کرد، انتخاب بازه لغو و با بنر اطلاع داده شود).
-    - ارتقای `FeedUndoStack` به `ArrayDeque<List<String>>` (تکی = لیست ۱ عضوی؛ بازه = یک ورودی واحد).
+  - **انجام شد:** `FeedRangeSelector` سه بازهٔ inclusive از اول تا صفحهٔ فعلی، از فعلی تا آخر، و anchor A→B را با ترتیب اصلی فید تولید می‌کند. هنگام شروع anchor کل فهرست مسیرها snapshot می‌شود؛ تغییر ترتیب/عضویت فهرست نتیجهٔ صریح `Cancelled(FEED_CHANGED)` می‌دهد تا UI آن را لغو و بنر تغییر فهرست را در اتصال S16 نمایش دهد. `FeedUndoStack` اکنون `ArrayDeque<List<String>>` است؛ ارسال تکی یک لیست یک‌عضوی و batch یک عمل Undo واحد است. `FeedController`/ViewModel/FeedScreen نیز برای pop، بازگردانی و unhide کردن همهٔ مسیرهای همان عمل تطبیق یافتند.
+  - **تست‌ها:** پنج تست `FeedRangeSelectorTest` برای سه حالت، snapshot، تغییر sort/filter و اندیس نامعتبر؛ پنج تست `FeedUndoStackTest` برای LIFO گروهی، dedupe، حذف عمل گروهی، ارسال مجدد و clear.
+  - **اعتبارسنجی:** guard حجم، مرز ماژول، backup rules و `git diff --check` محلی پاس شدند؛ CI مربوط به PR #53، run [47878585467](https://github.com/afubb7066-max/testSortView/actions/runs/47878585467)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را سبز گذراند. Java و Gradle محلی در محیط نبودند؛ بنر و sheet تعاملی در S16 باقی می‌مانند.
 
-- [ ] **S15 — بررسی فضا (وابسته به روش انتقال) + ارسال گروهی با گزارش نتیجه هر فایل**
+- [x] **S15 — بررسی فضا (وابسته به روش انتقال) + ارسال گروهی با گزارش نتیجه هر فایل**
   - **پیش‌نیاز:** `S13`، `S14`.
-  - **فایل‌ها:** `fs/TransferSpaceCheck.kt`، `ui/controller/FeedBatchSender.kt`، `TransferSpaceCheckTest.kt`، `FeedBatchSendTest.kt`.
+  - **فایل‌ها:** `fs/TransferSpaceCheck.kt`، `core/controller/FeedBatchSender.kt` و `FeedBatchModels.kt`، `TransferSpaceCheckTest.kt`، `FeedBatchSendTest.kt`.
   - **کار:**
     - `TransferSpaceCheck`: تشخیص هم‌حافظه (Rename ← بدون نیاز به فضای اضافه) در برابر بین‌حافظه‌ای (Copy ← بررسی فضای آزاد مقصد + حاشیه امن روی `IO` و مدیریت خطای پر شدن دیسک حین انتقال).
     - `sendPathsToCategory(paths, dst)`: یک batch روی `UndoController` + ژورنال؛ ثبت نتیجه مستقل برای هر فایل (مثلاً «۴۸ از ۵۰ فایل منتقل شد، ۲ مورد ناموفق») و Undo یکپارچه برای کل فایل‌های موفق.
+  - **انجام شد:** preflight، فضای مقصدِ موجود/جدید و تشخیص same-folder روی IO انجام می‌شوند؛ فقط انتقال‌های copy فضای آزاد + حاشیهٔ امن را مصرف می‌کنند. sender و ViewModel گزارش per-file/خلاصهٔ محلی‌سازی‌شده را به Feed متصل کرده‌اند و موفق‌های هر batch یک عمل `FeedUndoStack` می‌سازند؛ تست‌های `TransferSpaceCheckTest` و `FeedBatchSendTest` اضافه شده‌اند. نقطهٔ اتصال UI انتخاب بازه در S16 است.
+  - **اعتبارسنجی:** PR [#56](https://github.com/afubb7066-max/testSortView/pull/56)، CI run [48127358480](https://github.com/afubb7066-max/testSortView/actions/runs/48127358480) روی `79c6cb6`، guardهای حجم/backup، `assembleDebug`، تست‌های JVM و آپلود APK را سبز گذراند.
+  - **گیت دستگاهی مستقل:** آزمون Android 15 در S12b/S13 همچنان `[DEVICE]` و باز است؛ CI جایگزین آن نیست.
 
-- [ ] **S16 — رابط انتخاب بازه‌ای در فید**
+- [x] **S16 — رابط انتخاب بازه‌ای در فید**
   - **پیش‌نیاز:** `S10`، `S15`.
-  - **فایل‌ها:** `ui/feed/FeedRangeBanner.kt`، `ui/feed/FeedRangeSheet.kt`، `strings.xml` (`en`/`fa`).
-  - **کار:** بنر زنده بالای فید در حالت لنگر، شیت سه عمل بازه‌ای، دیالوگ تأیید با شمار دقیق + نام/آواتار دسته + حجم تقریبی (و هشدار اضافه بالای ۲۰۰ فایل)، و رفتن تمیز Pager به فایل بعدی پس از انتقال.
+  - **فایل‌ها:** `ui/feed/FeedRangeBanner.kt`، `ui/feed/FeedRangeSheet.kt`، `ui/feed/FeedRangeOverlays.kt`، رشته‌های `en`/`fa`.
+  - **انجام شد:** شیت سه‌گزینه‌ای بازهٔ inclusive از ابتدا تا فعلی، از فعلی تا انتها، یا anchor A→B؛ بنر زندهٔ لنگر با پایان/لغو؛ تغییر عضویت یا ترتیب فید لنگر را لغو و پیام می‌دهد. مقصد از فهرست دسته‌ها با آواتار انتخاب می‌شود و تأیید شمار دقیق، نام/آواتار مقصد، حجم تقریبی روی IO و هشدار بالای ۲۰۰ مورد را نشان می‌دهد. ارسال از `FeedBatchSender` همان Undo گروهی و گزارش S15 را به کار می‌گیرد؛ پخش‌کننده‌های مسیرهای انتخابی پیش از ارسال آزاد می‌شوند و Pager پس از پنهان‌کردن گروه به فایل بعدیِ باقی‌مانده می‌رود. خطا/ردشدن فایل‌ها پس از گزارش batch دوباره در فید دیده می‌شوند.
+  - **تست‌ها:** `FeedRangeSelectorTest` شامل لغو snapshot و هدف Pager؛ `FeedRangeSheetTest` سه مسیر/تأیید/حجم/هشدار ۲۰۱ فایل؛ `ComposeUiRegressionTest` نقطهٔ ورود ابزارها.
+  - **اعتبارسنجی:** PR [#57](https://github.com/afubb7066-max/testSortView/pull/57)، run [48134099363](https://github.com/afubb7066-max/testSortView/actions/runs/48134099363) روی `baa3e57`، guardهای حجم/backup، `assembleDebug`، کل JVM/Compose unit tests و آپلود APK را سبز گذراند.
 
-- [ ] **S17 — انتخاب بازه‌ای در نمای گرید**
+- [x] **S17 — انتخاب بازه‌ای در نمای گرید**
   - **پیش‌نیاز:** `S06`، `S15`.
-  - **فایل‌ها:** `ui/grid/GridSelectionController.kt`، `ui/grid/SortGridContent.kt`، تست JVM.
-  - **کار:** افزودن «انتخاب تا اینجا» بین آخرین فایل تیک‌خورده و آیتم جدید مستقیماً داخل ماژول استخراج‌شده `ui/grid/` + اتصال به همان ارسال گروهی.
+  - **فایل‌ها:** `ui/grid/GridSelectionController.kt`، `ui/grid/SortGridContent.kt`، `GridSelectionControllerTest` و تست Compose.
+  - **انجام شد:** دکمهٔ «انتخاب تا اینجا» در ماژول استخراج‌شدهٔ `ui/grid/` یک حالت یک‌بارمصرف را فعال می‌کند؛ ضربهٔ بعدی، بازهٔ inclusive بین آخرین فایل تیک‌خورده و مقصد جدید را به ترتیب گرید اضافه می‌کند. لمس دسته یا میان‌بر رقمی همان `FeedBatchSender` فضای‌آگاه و Undo یکپارچه را صدا می‌زند؛ شمارندهٔ اختصاصی فید از ارسال گرید افزایش نمی‌یابد.
+  - **تست‌ها:** `GridSelectionControllerTest` برای anchor، جهت معکوس و لغو حالت؛ `SortGridContentTest` برای مسیریابی ضربه؛ `FeedControllerBatchCountTest` برای ارسال مشترک بدون شمارش فید.
+  - **اعتبارسنجی:** PR [#57](https://github.com/afubb7066-max/testSortView/pull/57)، run [48134099363](https://github.com/afubb7066-max/testSortView/actions/runs/48134099363) روی `baa3e57`، guardهای حجم/backup، `assembleDebug`، کل JVM/Compose unit tests و آپلود APK را سبز گذراند.
 
-- [ ] **S17b — مخزن دو پخش‌کننده ویدیو برای تجربه فوری Reels (`FeedPlayerPool`)**
+- [x] **S17b — مخزن دو پخش‌کننده ویدیو برای تجربه فوری Reels (`FeedPlayerPool`)**
   - **پیش‌نیاز:** `S05` (و بدون افزایش baseline `FeedScreen.kt`).
-  - **فایل‌ها:** `ui/feed/FeedPlayerPool.kt` (جدید)، اتصال در `ui/FeedScreen.kt`، تست JVM برای چرخه عمر و آزادسازی.
-  - **کار:** مدیریت حداکثر **۲ نمونه `ExoPlayer`** (پخش‌کننده فعال صفحه فعلی + پیش‌بارگذاری آماده صفحه بعدی برای شروع فوری ویدیو در سوایپ)، پاکسازی کامل در `ON_STOP`/`onDispose`، و رعایت دقیق **قانون ۲۰۰ms آزادسازی فایل (`releasePath`) پیش از ارسال/انتقال** تا هیچ فایل ویدیویی حین جابه‌جایی قفل نباشد.
+  - **فایل‌ها:** `ui/feed/FeedPlayerPool.kt`، اتصال در `ui/FeedScreen.kt` و اجزای player/feed، `FeedPlayerPoolTest.kt`.
+  - **انجام شد:** pool تست‌پذیر JVM حداکثر دو slot دارد؛ slot صفحهٔ بعد را بدون `prepare` دوباره هنگام settle به active ارتقا می‌دهد و prefetch کهنه را پاک می‌کند. `rememberFeedPlayerState` رسانهٔ فعلی و رسانهٔ بلافاصله بعدی را مدیریت می‌کند؛ هر دو ExoPlayer در `ON_STOP` و `onDispose` آزاد و هنگام resume بازسازی می‌شوند. `sendCurrent` پیش از `sendPathToCategory`، `releasePath` را فراخوانی می‌کند و settle موجود ۲۰۰ میلی‌ثانیه‌ای controller پیش از enqueue شدن انتقال اجرا می‌شود.
+  - **تست‌ها:** پنج تست JVM برای ارتقای prefetch، پاک‌سازی مسیر قدیمی، `releasePath`، آزادسازی چرخهٔ عمر و بازسازی پس از resume.
+  - **اعتبارسنجی:** `FeedScreen.kt` اکنون ۳۹۲ خط است (زیر baseline ۳۹۸)؛ guard حجم، مرز ماژول، backup rules و `git diff --check` پاس شدند. CI PR #54، run [47881837318](https://github.com/afubb7066-max/testSortView/actions/runs/47881837318)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را سبز گذراند. Java و Gradle محلی در محیط نبودند؛ آزمون دستگاهی همچنان فقط با کاربر است.
 
-- [ ] **S18 — انتشار نسخه `v1.7.0`**
-  - **پیش‌نیاز:** `S03`–`S17b`.
-  - **کار:** افزایش `versionCode` / `versionName = "1.7.0"`، تکمیل `CHANGELOG.md`، سبز بودن `Build APK` + `Release APK` (با چک تطابق تگ و `versionName`).
-  - **`[DEVICE]`:** اجرای پیوست الف‑۱ توسط کاربر روی گوشی واقعی.
+- [x] **S18 — انتشار نسخهٔ `v1.7.2`**
+  - **وضعیت:** `versionCode = 26` / `versionName = "1.7.2"`، CI سبز، APK امضاشده و Release با tag مطابق metadata در run `48187649790` تکمیل شدند.
+  - **tagهای قبلی:** `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با metadata `1.6.5/24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از build در گارد تطبیق شکست خوردند و Releaseها asset ندارند. هیچ‌کدام جابه‌جا یا دوباره استفاده نمی‌شوند.
+  - **پیگیری:** گیت `[DEVICE]` روی گوشی واقعی باز است. فیکس تکمیلی مقصد دسته در `1.7.3/27` ادامه دارد؛ آن را با tag `v1.7.2` بازنویسی نکنید.
 
 ---
 
@@ -309,11 +334,13 @@
   - **کار:**
     - مکث/ادامه خودکار روی باتری `< ۱۵٪` (بدون شارژ) و گرمای دستگاه (`ThermalStatus >= MODERATE`).
     - **Quick Scan خودکار پس‌زمینه:** کلید روشن/خاموش در تنظیمات با **پیش‌فرض خاموش (`false`) تا پایان بنچمارک `S47`**. وقتی کاربر روشن کند، پس از پایان اسکن معمولی پوشه یک Quick Scan سبک مستقل در پس‌زمینه آغاز می‌شود (فید منتظرش نمی‌ماند)، از `ProbeCache` استفاده می‌کند و نتایج تدریجی منتشر می‌شوند (Deep همیشه فقط دستی است).
+  - **وضعیت این شاخه:** پیاده‌سازی S28 و آزمون‌های JVM اضافه شده‌اند؛ علامت انجام تا اجرای موفق آزمون‌ها/CI باز می‌ماند. Java و Gradle در محیط محلی نصب نیستند.
 
 - [ ] **S30 — تکمیل نقاط ورود، اتصال به ژورنال Undo و کارت خطای فید**
   - **پیش‌نیاز:** `S10`، `S15`، `S28`، `S29b`.
-  - **انجام‌شده قبلی:** `CorruptMoveSheet.kt` + اتصال به `UndoController.doEnqueue` + دکمه ورود در `HomeSetupScreen.kt`.
-  - **کار باقی‌مانده:** ارتقای انتقال گروهی فایل‌های خراب به `FeedBatchSender` + `UndoJournal` (`S15`)، افزودن نقطه ورود در `FeedToolsSheet` (`S10`) و نمای گرید، کارت خطای سریع در `FeedScreen` («ارسال به دسته» / «نادیده بگیر») و نشانگر نتایج Quick Scan خودکار (`S28`).
+  - **انجام‌شده قبلی:** `CorruptMoveSheet.kt` و دکمهٔ ورود در `HomeSetupScreen.kt`؛ این مسیر در این شاخه اکنون به `FeedBatchSender` متصل شده است.
+  - **پیاده‌سازی این شاخه (هنوز اعتبارسنجی نشده):** انتقال گروهی نتایج از `CorruptFilesScreen` و ارسال موردی از کارت Feed از `FeedBatchSender` عبور می‌کنند؛ نتایج موفق یک عمل Undo گروهی در `FeedUndoStack`/`UndoJournal` می‌سازند. منوی ابزارهای گرید به اسکن فایل خراب راه دارد. Feed اکنون وضعیت/تعداد نتیجه‌های Auto Quick Scan را نشان می‌دهد و برای مورد خراب/مشکوک جاری کارت «ارسال به دسته»/«نادیده‌گرفتن» دارد؛ Ignore با امضای path/size/mtime پایدار می‌شود و مورد در اسکن جریانی دوباره ظاهر نمی‌شود.
+  - **گیت باز:** checkbox عمداً باز است تا JVM/Compose و build/CI اجرا شوند؛ Java و Gradle Wrapper در محیط محلی موجود نیستند. آزمون گوشی و انتشار `v1.8.0` نیز انجام نشده‌اند. نقطهٔ ورود ابزارهای فید در کاندید `1.7.4` به `CorruptFilesScreen` موجود متصل شده است.
 
 - [ ] **S31b — انتشار نسخه `v1.8.0`**
   - **پیش‌نیاز:** `S28`، `S30`.
@@ -375,11 +402,13 @@
 
 - [ ] **S41 — ماژولارسازی `StoragePickerScreen.kt` (گام ۱): داشبورد حافظه‌ها + SAF در اخیرها**
   - **پیش‌نیاز:** `S01`.
-  - **کار:** استخراج داشبورد حافظه‌ها به `ui/picker/StorageDashboard.kt` + ثبت مسیر انتخاب‌شده از فایل‌منیجر سیستم (SAF) در `recentPickerPaths` + کاهش baseline.
+  - **انجام‌شده در سورس:** داشبورد به `ui/picker/PickerStoragesPage.kt` استخراج شده و مسیرهای انتخاب‌شده از picker داخلی در `recentPickerPaths` ثبت می‌شوند؛ نام فایل واقعی با طرح اولیه (`StorageDashboard.kt`) تفاوت دارد.
+  - **کار باقی‌مانده:** مسیر بازگشتی `OpenDocumentTree`/SAF را به ثبت recent وصل کنید، URI/مجوز نامعتبر یا غیرقابل‌تبدیل را امن مدیریت کنید و تست بنویسید. در وضعیت فعلی بعضی callbackهای SAF مستقیماً `applySourceTreeUri` را صدا می‌زنند و وارد `PickerSupport.rememberPickerPath` نمی‌شوند.
 
 - [ ] **S42 — ماژولارسازی `StoragePickerScreen.kt` (گام ۲): مرورگر، Breadcrumb و دیالوگ‌ها**
   - **پیش‌نیاز:** `S41`.
-  - **کار:** استخراج به `ui/picker/FolderBrowserView.kt` و `ui/picker/PickerDialogs.kt` + نمایش حجم فایل‌های بدون پسوند شناخته‌شده + کاهش baseline.
+  - **انجام‌شده در سورس:** مرورگر و breadcrumb در `ui/picker/PickerBrowsePage.kt`، chrome در `PickerChrome.kt` و دیالوگ‌ها در `PickerDialogs.kt` هستند؛ نام صفحه با طرح اولیه (`FolderBrowserView.kt`) تفاوت دارد.
+  - **کار باقی‌مانده:** `PickerListing` اندازهٔ فایل‌های بدون پسوند شناخته‌شده را فقط در sort از نوع `LARGEST` می‌خواند؛ در sort پیش‌فرض `NAME` اندازه نمایش داده نمی‌شود. خواندن اندازه را روی IO و با تست sortهای مختلف کامل کنید. `StoragePickerScreen.kt` اکنون ۳۲۷ خط است.
 
 - [ ] **S43 — تکمیل ماژولارسازی `SortScreen.kt`: استخراج `CategoryBar`**
   - **پیش‌نیاز:** `S06`.
@@ -416,7 +445,7 @@
 ## پیوست الف — چک‌لیست تست روی گوشی واقعی (`[DEVICE]`)
 
 - **الف‑۰ (نسخهٔ بعدیِ تعیین‌شده در `S31a`):** اجرای `SortView_integrity_samples.zip` و نمونهٔ واقعی ویدیوی کوچک/غیرقابل‌پخشِ گزارش‌شده در Quick و Deep؛ بررسی هر دو تب، تمایز definite/suspect و اینکه ویدیوی تاریک/بی‌صدا به‌تنهایی قطعی یا خودکار انتخاب نشود. همچنین MP4 با تریلر، WAV pipe، SVG، PDF پیشونددار، ZIP رمزدار/bzip2/LZMA، مکث `ON_STOP` و ادامهٔ `ON_START`، انتقال و Undo.
-- **الف‑۱ (`v1.7.0` — پس از `S18`):** بستن کامل و باز کردن ← ادامه روی همان فایل؛ «مرور شد» + تغییر فایل (ابطال اثرانگشت) + Undo؛ «از اول تا اینجا» روی ۴۰ فایل + یک Undo؛ لنگر معکوس؛ انتقال به SD با فضای ناکافی ← خطای شفاف؛ قطع ناگهانی برنامه حین انتقال و پس از انتقال ← بازیابی و کارکرد Undo ماندگار؛ سوایپ فوری ویدیو با `FeedPlayerPool` و انتقال ویدیوی در حال پخش بدون قفل فایل؛ عملکرد `TransferService.onTimeout` روی اندروید ۱۵.
+- **الف‑۱ (گیت پذیرش دستگاهی پس از `v1.7.2` و فیکس مقصد `v1.7.3`):** با All files access فعال، افزودن دسته با مسیر `/storage/emulated/0/Pictures/a`؛ بستن کامل و باز کردن ← ادامه روی همان فایل؛ «مرور شد» + تغییر فایل (ابطال اثرانگشت) + Undo؛ «از اول تا اینجا» روی ۴۰ فایل + یک Undo؛ لنگر معکوس؛ انتقال به SD با فضای ناکافی ← خطای شفاف؛ قطع ناگهانی برنامه حین انتقال و پس از انتقال ← بازیابی و کارکرد Undo ماندگار؛ سوایپ فوری ویدیو با `FeedPlayerPool` و انتقال ویدیوی در حال پخش بدون قفل فایل؛ عملکرد `TransferService.onTimeout` روی اندروید ۱۵.
 - **الف‑۲ (`v1.8.0` — پس از `S31b`) — تکمیل مجموعه نمونه و پس‌زمینه:** مجموعه نمونه اجباری (Motion Photo، PNG با `.jpg`، HTML با `.jpg`، MP4 بریده در ۷۰٪، MP4 با `moov` انتها و Fragmented، ۰ بایت رسانه‌ای + `.nomedia`، PDF رمزدار، HEIC، ZIP/DOCX سالم و بریده، فایل در حال دانلود) + فعال کردن Quick Scan خودکار (بدون کند کردن فید) + کارت خطای فید + مکث خودکار روی باتری کم/گرما.
 - **الف‑۳ (`v1.9.0` — پس از `S39`):** هر ۷ مرتب‌سازی؛ ثبات `RANDOM` بعد از بستن/باز کردن؛ مرتب‌سازی حجم بدون فریز؛ زیرپوشه تاریخ + ویرایش/حذف دسته (بدون کلید یتیم) + Undo با پوشه از‌قبل‌موجود خالی (بماند) و ساخته‌شده (پاک شود)؛ فیلترهای حجم/رزولوشن/مدت/تاریخ.
 - **الف‑۴ (دودآزمون APK ریلیز R8 — پس از `S47`):** پخش ویدیو/صوت، GIF متحرک، تامبنیل ZIP/7z/PDF، تغییر زبان و ۶ تم، آواتارها، سرویس انتقال با اعلان، فونت ۱٫۳× و TalkBack، گزارش «درباره».

@@ -3,15 +3,29 @@ package com.mohammadjafari.sortview.fs
 /** Events the engine emits; order mirrors the desktop signals (main.py L1469). */
 sealed class TransferEvent {
     data class Started(val src: String, val dstDir: String) : TransferEvent()
-    data class Finished(val src: String, val newPath: String) : TransferEvent()
+    data class Finished(
+        val src: String,
+        val newPath: String,
+        val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
+    ) : TransferEvent()
     data class Error(
         val src: String,
         val message: String,
         val kind: TransferFailureKind = TransferFailureKind.GENERAL,
+        val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
     ) : TransferEvent()
 }
 
-enum class TransferFailureKind { GENERAL, INVALID_DESTINATION }
+enum class TransferFailureKind { GENERAL, INVALID_DESTINATION, JOURNAL_WRITE }
+
+/** A journal failure is surfaced clearly; before deletion the source remains untouched. */
+class UndoJournalWriteFailure(
+    val userMessage: String,
+    cause: Throwable,
+) : Exception(userMessage, cause)
+
+internal fun Exception.asUndoJournalWriteFailure(message: String): UndoJournalWriteFailure =
+    this as? UndoJournalWriteFailure ?: UndoJournalWriteFailure(message, this)
 
 /** Transfer aborted because a failure leaves the source file untouched. */
 open class TransferException(message: String) : Exception(message)
@@ -22,16 +36,23 @@ class InvalidDestinationException(message: String) : TransferException(message)
 /** The user asked to cancel; destination leftovers are cleaned up. */
 class TransferCancelled(message: String) : TransferException(message)
 
-internal fun Throwable?.asTransferError(src: String): TransferEvent.Error {
+internal fun Throwable?.asTransferError(
+    src: String,
+    journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
+): TransferEvent.Error {
     val failure = this
     return TransferEvent.Error(
         src = src,
-        message = failure?.message ?: failure?.javaClass?.simpleName ?: "Error",
-        kind = if (failure is InvalidDestinationException) {
-            TransferFailureKind.INVALID_DESTINATION
-        } else {
-            TransferFailureKind.GENERAL
+        message = when (failure) {
+            is UndoJournalWriteFailure -> failure.userMessage
+            else -> failure?.message ?: failure?.javaClass?.simpleName ?: "Error"
         },
+        kind = when (failure) {
+            is InvalidDestinationException -> TransferFailureKind.INVALID_DESTINATION
+            is UndoJournalWriteFailure -> TransferFailureKind.JOURNAL_WRITE
+            else -> TransferFailureKind.GENERAL
+        },
+        journalTicket = journalTicket,
     )
 }
 

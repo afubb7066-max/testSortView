@@ -123,7 +123,7 @@ class FeedControllerTest {
         }
     }
 
-    // ---------------- quick dock ----------------
+    // ---------------- quick dock / operational shortcuts ----------------
 
     @Test
     fun toggleQuickCategory_pinsUnpinsAndCapsAtSix() {
@@ -155,9 +155,10 @@ class FeedControllerTest {
         feed.setFeedLoop(false)
         feed.setFeedTypeFilter(listOf("VIDEO"))
         feed.setShowQuickDock(false)
+        feed.setAutoQuickScanEnabled(true)
         feed.setSwipeGuideSeen()
         // The flow publishes synchronously; the "file" save rides IO.
-        await { prefs.saveCount == 8 }
+        await { prefs.saveCount == 9 }
         val p = feed.feedPrefs.value
         assertEquals("/x/movies", p.swipeLeftPath)
         assertNull(p.swipeRightPath)
@@ -166,6 +167,7 @@ class FeedControllerTest {
         assertFalse(p.loop)
         assertEquals(listOf("VIDEO"), p.typeFilter)
         assertFalse(p.showQuickDock)
+        assertTrue(p.autoQuickScanEnabled)
         assertTrue(p.swipeGuideSeen)
     }
 

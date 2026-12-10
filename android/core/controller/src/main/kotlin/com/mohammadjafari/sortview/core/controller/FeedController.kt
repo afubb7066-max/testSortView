@@ -1,12 +1,12 @@
 package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
-import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
-import com.mohammadjafari.sortview.core.model.normalizeCategories
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
@@ -25,19 +25,11 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * v1.5.3 refactor part 5: the feed domain + the android_prefs.json owner
- * extracted from SortViewModel (structure-only move —
- * docs/REFACTOR_PLAN.md).
+ * Feed-domain controller and sole owner of [FeedPrefs] in `android_prefs.json`.
  *
- * Owns [FeedPrefs] exclusively (quick dock pins, swipe targets, sound /
- * autoplay / loop, type filter, language override, avatars mapping) and
- * the feed send surface: the 200 ms settle send ([sendPathToCategory]),
- * its Gmail-style cancel, the Snackbar/rail undo pair
- * ([undoFeedSend] / [undoFeedLast]) and the send-sheet quick category
- * creation. Enqueue and the undo rounds arrive through [UndoController];
- * config writes through [ConfigPort]. Category preference cleanup is
- * delegated to [FeedCategoryBookkeeping]; android_prefs.json remains
- * single-owner (contract #1).
+ * Handles destination/action pins, playback and filter preferences, language/avatar metadata,
+ * feed sends/cancellation/undo, and quick category creation. [UndoController] owns enqueue and
+ * undo rounds; [FeedCategoryBookkeeping] handles category cleanup; [ConfigPort] handles config writes.
  */
 class FeedController(
     private val scope: CoroutineScope,
@@ -50,7 +42,14 @@ class FeedController(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
 
-    private val _feedPrefs = MutableStateFlow(loadPrefs())
+    private val _feedPrefs = MutableStateFlow(
+        loadPrefs().let { prefs ->
+            prefs.copy(
+                pinnedFeedActions = FeedShortcutPreferences.normalize(prefs.pinnedFeedActions),
+                feedRailPosition = FeedRailPosition.normalize(prefs.feedRailPosition),
+            )
+        },
+    )
     val feedPrefs: StateFlow<FeedPrefs> = _feedPrefs
 
     // v1.2.0: feed sends that are still inside their 200 ms settle delay.
@@ -66,7 +65,19 @@ class FeedController(
     // pager auto-advance is never the sent one: the v1.2.0 "Undo never
     // works" device bug).
     private val feedUndoStack = FeedUndoStack()
+    private val feedBatchSender = FeedBatchSender(
+        scope = scope,
+        state = state,
+        undo = undo,
+        feedUndoStack = feedUndoStack,
+        onQueued = { destination, count, countAsFeed ->
+            bumpCategoryUsage(destination, count)
+            if (countAsFeed) state.update { it.copy(feedSentTotal = it.feedSentTotal + count) }
+        },
+    )
+    val feedBatchReports: StateFlow<List<FeedBatchSendReport>> get() = feedBatchSender.reports
     private val categoryBookkeeping = FeedCategoryBookkeeping(scope, { _feedPrefs.value }, ::saveFeedPrefs)
+    private val quickCategoryCreator = FeedQuickCategoryCreator(state, config, destinationValidator)
 
     // ---------------- feed preferences (android_prefs.json) ----------------
 
@@ -92,6 +103,14 @@ class FeedController(
         }
         saveFeedPrefs(_feedPrefs.value.copy(quickCategories = current))
     }
+
+    /** Replace the ordered action pins on the feed rail (max five, unknown IDs removed). */
+    fun setPinnedFeedActions(ids: List<String>) =
+        saveFeedPrefs(_feedPrefs.value.copy(pinnedFeedActions = FeedShortcutPreferences.normalize(ids)))
+
+    /** Keep the shortcut rail on a chosen physical edge (default right, independent of locale). */
+    fun setFeedRailPosition(position: String) =
+        saveFeedPrefs(_feedPrefs.value.copy(feedRailPosition = FeedRailPosition.normalize(position)))
 
     private fun saveFeedPrefs(p: FeedPrefs) {
         _feedPrefs.value = p
@@ -128,9 +147,13 @@ class FeedController(
     fun setFeedTypeFilter(groups: List<String>) =
         saveFeedPrefs(_feedPrefs.value.copy(typeFilter = groups))
 
-    /** v1.3.0: show / hide the bottom quick-shortcut bar. */
+    /** v1.3.0: show / hide the bottom destination-category dock. */
     fun setShowQuickDock(on: Boolean) =
         saveFeedPrefs(_feedPrefs.value.copy(showQuickDock = on))
+
+    /** S28: opt in to lightweight background Quick Scans after folder listings complete. */
+    fun setAutoQuickScanEnabled(on: Boolean) =
+        saveFeedPrefs(_feedPrefs.value.copy(autoQuickScanEnabled = on))
 
     /** v1.3.0: the one-time swipe guide has been acknowledged. */
     fun setSwipeGuideSeen() = saveFeedPrefs(_feedPrefs.value.copy(swipeGuideSeen = true))
@@ -171,15 +194,25 @@ class FeedController(
      * so a re-picked folder with a different spelling still accumulates
      * on the same entry.
      */
-    private fun bumpCategoryUsage(categoryPath: String) {
-        val p = _feedPrefs.value
-        val key = p.categoryUsage.keys.firstOrNull {
-            Paths.samePath(File(it), File(categoryPath))
-        } ?: categoryPath
-        saveFeedPrefs(p.copy(categoryUsage = p.categoryUsage + (key to ((p.categoryUsage[key] ?: 0) + 1))))
+    private suspend fun bumpCategoryUsage(categoryPath: String, amount: Int = 1) {
+        if (amount <= 0) return
+        val snapshot = _feedPrefs.value
+        val key = withContext(Dispatchers.IO) {
+            snapshot.categoryUsage.keys.firstOrNull { Paths.samePath(File(it), File(categoryPath)) }
+                ?: categoryPath
+        }
+        withContext(mainDispatcher) {
+            val prefs = _feedPrefs.value
+            val updated = ((prefs.categoryUsage[key] ?: 0).toLong() + amount)
+                .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            saveFeedPrefs(prefs.copy(categoryUsage = prefs.categoryUsage + (key to updated)))
+        }
     }
 
     // ---------------- feed sends (v1.1.0) ----------------
+
+    suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String, countAsFeed: Boolean = true): FeedBatchSendReport =
+        feedBatchSender.sendPathsToCategory(paths, categoryPath, countAsFeed)
 
     /**
      * Feed-mode single-file send (v1.1.0). The FeedScreen releases the
@@ -209,7 +242,7 @@ class FeedController(
                 state.update { it.copy(errorPaths = it.errorPaths + path) }
                 return@launch
             }
-            // v1.3.0: record the send for the rail Undo (the stack behind
+            // v1.3.0: record the send for the fixed rail Undo action (the stack behind
             // [undoFeedLast]) and for the session counter + the send-sheet
             // "most used" sort. Push AFTER doEnqueue so a cancelled settle
             // never pollutes the stack.
@@ -250,8 +283,8 @@ class FeedController(
      *    just-started send has reported back and sealed its round.
      *
      * v1.3.0: ALSO removes [path] from the feed sent-files stack — the
-     * Snackbar Undo and the rail Undo share it, so restoring a file one
-     * way must make the other way forget it (no double restore).
+     * Snackbar Undo and the fixed rail Undo action share it, so restoring a file
+     * one way must make the other way forget it (no double restore).
      */
     fun undoFeedSend(path: String) {
         // v1.4.0: StateFlow conflation on sub-millisecond transfers can
@@ -307,62 +340,31 @@ class FeedController(
     }
 
     /**
-     * v1.3.0: the rail Undo — restores the MOST RECENTLY SENT file from
+     * v1.3.0: the fixed rail Undo action — restores the MOST RECENTLY SENT file from
      * the feed, whatever is on screen right now (the v1.2.0 button keyed
      * on the visible file, which after the auto-advance is never the sent
      * one, so it could never find its undo round).
      *
-     * Returns the restored path — or null when nothing was sent — so the
-     * FeedScreen can scroll the pager back to the file once the rescan
-     * re-adds it to the feed list.
+     * Returns the restored action paths — or null when nothing was sent —
+     * so FeedScreen can unhide the whole group and resume at its first path
+     * once the rescan re-adds the files to the feed list.
      */
-    fun undoFeedLast(): String? {
-        val path = feedUndoStack.pop()
-        if (path == null) {
+    fun undoFeedLast(): List<String>? {
+        val paths = feedUndoStack.pop()
+        if (paths.isNullOrEmpty()) {
             state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
             return null
         }
         state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
-        undoFeedSend(path)
-        return path
+        // All paths in one stack action were enqueued as one undo batch;
+        // any member identifies that whole batch in UndoController.
+        undoFeedSend(paths.first())
+        return paths
     }
 
-    /**
-     * Create a category from a quick-create surface using the exact
-     * destination path entered or picked by the user. No parent is derived
-     * from the source folder: app-layer volume validation rejects paths
-     * outside mounted storage and the volume root itself.
-     */
-    fun quickAddCategory(name: String, destinationPath: String): QuickCategoryAddResult {
-        val trimmedName = name.trim()
-        if (trimmedName.isEmpty()) return QuickCategoryAddResult.EMPTY_NAME
-        val categoryName = Paths.safeFilenameStem(trimmedName)
-        val rawPath = destinationPath.trim()
-        if (rawPath.isEmpty()) return QuickCategoryAddResult.EMPTY_DESTINATION
-
-        val target = File(rawPath)
-        if (!destinationValidator.isValidDestination(target)) return QuickCategoryAddResult.INVALID_DESTINATION
-        val targetPath = try {
-            target.canonicalPath
-        } catch (_: Exception) {
-            target.absolutePath
-        }
-        val targetFile = File(targetPath)
-        val st = state.value
-        val exists = st.categories.any {
-            Paths.samePath(File(it.path), targetFile) || it.name.equals(categoryName, ignoreCase = true)
-        }
-        if (exists) return QuickCategoryAddResult.DUPLICATE
-        state.update {
-            it.copy(
-                categories = normalizeCategories(it.categories + Category(categoryName, targetPath)),
-                invalidCategoryPaths = it.invalidCategoryPaths - targetPath,
-                status = statusOf(MsgKey.MSG_CATEGORY_ADDED),
-            )
-        }
-        config.saveConfig()
-        return QuickCategoryAddResult.ADDED
-    }
+    /** Create a category at the exact destination entered or picked by the user. */
+    fun quickAddCategory(name: String, destinationPath: String): QuickCategoryAddResult =
+        quickCategoryCreator.add(name, destinationPath)
 
     // ---------------- category preference bookkeeping ----------------
 

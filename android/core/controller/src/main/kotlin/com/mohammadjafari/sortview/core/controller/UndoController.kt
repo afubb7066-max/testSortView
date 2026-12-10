@@ -2,9 +2,13 @@ package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.model.plus
 import com.mohammadjafari.sortview.core.model.statusOf
+import com.mohammadjafari.sortview.data.UndoBatch
 import com.mohammadjafari.sortview.data.UndoCoordinator
+import com.mohammadjafari.sortview.data.undo.UndoJournalCoordinator
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
@@ -16,25 +20,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * v1.5.3 refactor part 3: the transfer pipeline + undo rounds extracted
- * from SortViewModel (structure-only move — docs/REFACTOR_PLAN.md).
- *
- * Everything bound to the [UndoCoordinator] batch lifecycle lives here:
- * the three engine collectors ([attach]), the orphan-drain reconciliation,
- * the safe enqueue ([doEnqueue]) shared by the grid sends and the feed
- * sends, the finished/error bookkeeping, [cancelTransfers] and the whole
- * undo entry point ([undoLastMove] / [runUndoBatch]); filesystem restoration
- * and list reconciliation are isolated in [UndoRestorer]. The engine arrives through
- * [TransferPort] and both Android touch points (MediaStore refresh, the
- * foreground-service start) through lambdas, so the JVM tests can drive
- * the whole pipeline against real temp directories.
- */
+/** Transfer queue lifecycle, journal reporting and undo restoration for grid/feed operations. */
 class UndoController(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<SortUiState>,
@@ -46,9 +39,33 @@ class UndoController(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val hub: TransferHubPort = NoOpTransferHubPort,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    private val undoJournalCoordinator: UndoJournalCoordinator? = null,
 ) {
     private val undo = undoCoordinator
-    private val restorer = UndoRestorer(scope, state, scan, undo, scanMediaPaths, mainDispatcher)
+    val transferEvents: Flow<TransferEvent> get() = transfer.events
+    private val restorer = UndoRestorer(
+        scope, state, scan, undo, scanMediaPaths, mainDispatcher, undoJournalCoordinator, destinationValidator,
+    )
+    private var activeJournalRoundId: String? = null
+
+    /** Run before the initial folder scan so repaired paths cannot race cached listings. */
+    suspend fun recoverJournalAtStartup(): Boolean {
+        val journal = undoJournalCoordinator ?: return false
+        if (!transfer.isIdle()) return false
+        val report = try {
+            withContext(Dispatchers.IO) { journal.recoverAfterCrash(destinationValidator::isValidDestination) }
+        } catch (_: Exception) {
+            return true
+        }
+        undo.restorePersistedRounds(report.undoBatches)
+        refreshUndoState()
+        return report.unresolvedEntries > 0
+    }
+    private fun sealUndoBatchIfIdle(): Boolean {
+        val sealed = undo.sealIfQueueIdle()
+        if (sealed) activeJournalRoundId = null
+        return sealed
+    }
 
     fun attach() {
         scope.launch {
@@ -66,7 +83,7 @@ class UndoController(
                 }
                 if (p.idle) {
                     reconcileOrphanedTransfers()
-                    if (undo.sealIfQueueIdle()) refreshUndoState()
+                    if (sealUndoBatchIfIdle()) refreshUndoState()
                 }
             }
         }
@@ -76,7 +93,7 @@ class UndoController(
                 if (dropped > 0) {
                     undo.openBatchIfClosed()
                     undo.adjustDropped(dropped)
-                    if (transfer.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
+                    if (transfer.isIdle() && sealUndoBatchIfIdle()) refreshUndoState()
                 }
             }
         }
@@ -98,7 +115,7 @@ class UndoController(
 
     /** Seal the open batch when the queue is idle; refresh canUndo. */
     fun sealIfIdleAndRefresh() {
-        if (transfer.isIdle() && undo.sealIfQueueIdle()) refreshUndoState()
+        if (transfer.isIdle() && sealUndoBatchIfIdle()) refreshUndoState()
     }
 
     /**
@@ -109,7 +126,7 @@ class UndoController(
     fun reconcileAndSealIfIdle() {
         if (transfer.isIdle()) {
             reconcileOrphanedTransfers()
-            if (undo.sealIfQueueIdle()) refreshUndoState()
+            if (sealUndoBatchIfIdle()) refreshUndoState()
         }
     }
 
@@ -120,98 +137,111 @@ class UndoController(
     }
 
     /** v1.3.0: pop the newest sealed round that actually contains [src]. */
-    fun popRoundContaining(src: String): List<Pair<String, String>>? = undo.popRoundContaining(src)
+    fun popRoundContaining(src: String): UndoBatch? = undo.popBatchContaining(src)
 
     /** True only when the destination is a valid, absolute mounted-storage child. */
     fun isValidDestination(dst: String): Boolean =
         dst.isNotBlank() && destinationValidator.isValidDestination(File(dst))
 
     /** The shared enqueue tail — grid sends and feed sends both land here. */
-    fun doEnqueue(srcList: List<String>, dst: String): Boolean {
-        if (!isValidDestination(dst)) {
+    fun doEnqueue(
+        srcList: List<String>,
+        dst: String,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit = { _, _, _ -> },
+    ): Boolean = doEnqueueValidated(srcList, dst, onEnqueueResult, isValidDestination(dst), true)
+
+    /** Feed preflight has already inspected the batch; repeat path checks on IO, not Main. */
+    suspend fun doEnqueuePrepared(
+        srcList: List<String>,
+        dst: String,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit,
+    ): Boolean {
+        val (destinationValid, sameFolderPaths) = withContext(Dispatchers.IO) {
+            val valid = try {
+                isValidDestination(dst)
+            } catch (_: Exception) {
+                false
+            }
+            val sameFolder = if (valid) {
+                val destination = File(dst)
+                srcList.filter { Paths.samePath(File(it).parentFile, destination) }.toSet()
+            } else {
+                emptySet()
+            }
+            valid to sameFolder
+        }
+        return withContext(mainDispatcher) {
+            if (!destinationValid) return@withContext doEnqueueValidated(
+                srcList, dst, onEnqueueResult, false, false,
+            )
+            sameFolderPaths.forEach { onEnqueueResult(it, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null) }
+            val queuePaths = srcList.filterNot { it in sameFolderPaths }
+            if (queuePaths.isEmpty()) false
+            else doEnqueueValidated(queuePaths, dst, onEnqueueResult, true, false)
+        }
+    }
+
+    private fun doEnqueueValidated(
+        srcList: List<String>,
+        dst: String,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit,
+        destinationValid: Boolean,
+        checkSameFolder: Boolean,
+    ): Boolean {
+        if (!destinationValid) {
+            srcList.forEach { onEnqueueResult(it, FeedEnqueueDisposition.INVALID_DESTINATION, null) }
             state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
             return false
         }
-        // Start (or re-attach) the transfer foreground service BEFORE the
-        // queue fills: it must be started while the app is foregrounded
-        // (Android background-start restriction) and it shows the live
-        // progress notification with the Stop action while the queue runs.
-        // A quick backgrounding between the tap and this enqueue throws
-        // ForegroundServiceStartNotAllowedException — catch it: the queue
-        // still runs in-process, only the progress notification is lost
-        // (v1.0.1 hardening).
         if (srcList.isNotEmpty()) {
             try {
                 startTransferService()
             } catch (_: Exception) {
             }
         }
-        // v1.0.3: open the undo batch BEFORE the first enqueue. A very fast
-        // worker could otherwise report Finished while the batch was still
-        // closed — record() would drop the pair (no batch open) and the
-        // expect(queued) afterwards would then over-count: done could never
-        // reach expected and Undo locked. Opening first makes a hyper-fast
-        // finish book itself through record(), and expect(queued) after the
-        // loop lands on the exact number actually enqueued.
         undo.openBatchIfClosed()
-        var queued = 0
+        val journalRoundId = undoJournalCoordinator?.let { coordinator ->
+            activeJournalRoundId ?: coordinator.newRoundId().also { activeJournalRoundId = it }
+        }
         var skipped = 0
-        val dstF = File(dst)
-        for (src in srcList) {
-            val srcF = File(src)
-            if (Paths.samePath(srcF.parentFile, dstF)) {
+        val destination = File(dst)
+        val requests = srcList.mapNotNull { src ->
+            if (checkSameFolder && Paths.samePath(File(src).parentFile, destination)) {
                 skipped++
-                continue
-            }
-            if (transfer.enqueue(src, dst)) {
-                queued++
+                onEnqueueResult(src, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null)
+                null
             } else {
-                skipped++
+                val ticket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
+                onEnqueueResult(src, FeedEnqueueDisposition.PENDING, ticket)
+                TransferEnqueueRequest(src, dst, ticket)
             }
         }
+        val results = transfer.enqueueBatch(requests)
+        results.forEachIndexed { index, accepted ->
+            val request = requests[index]
+            onEnqueueResult(
+                request.src,
+                if (accepted) FeedEnqueueDisposition.QUEUED else FeedEnqueueDisposition.ALREADY_QUEUED,
+                request.journalTicket,
+            )
+        }
+        val queued = results.count { it }
+        skipped += results.count { !it }
         if (queued > 0) {
             undo.expect(queued)
-            var msg = statusOf(MsgKey.MSG_QUEUED_N, "n" to queued)
-            if (skipped > 0) msg = msg + statusOf(MsgKey.MSG_SKIPPED_N, "n" to skipped)
-            state.update { it.copy(status = msg) }
+            var message = statusOf(MsgKey.MSG_QUEUED_N, "n" to queued)
+            if (skipped > 0) message += statusOf(MsgKey.MSG_SKIPPED_N, "n" to skipped)
+            state.update { it.copy(status = message) }
         } else {
-            // v1.2.0: nothing was enqueued — if THIS call opened a fresh
-            // undo batch, close it again (sealIfQueueIdle is a no-op when
-            // an older in-flight round still owns the open batch, done <
-            // expected there). The v1.1.0 bug: a same-folder send left an
-            // empty batch open forever, and the NEXT real send merged into
-            // it — the "Sent to X" snackbar then undid the WRONG round.
-            if (undo.sealIfQueueIdle()) refreshUndoState()
+            if (sealUndoBatchIfIdle()) refreshUndoState()
             state.update {
-                it.copy(
-                    status = if (skipped > 0) {
-                        statusOf(MsgKey.MSG_NO_NEW_FILES_QUEUED)
-                    } else {
-                        statusOf(MsgKey.MSG_NO_FILES_QUEUED)
-                    },
-                )
+                it.copy(status = statusOf(if (skipped > 0) MsgKey.MSG_NO_NEW_FILES_QUEUED else MsgKey.MSG_NO_FILES_QUEUED))
             }
         }
         return queued > 0
     }
 
-    /**
-     * Finished (src, dst) pairs the hub buffered while no ViewModel was
-     * subscribed, plus drops counted by the notification Stop action.
-     * The pairs become one sealed undo round so the moves stay undoable
-     * (TransferHub KDoc); drops reduce the expected count like the
-     * desktop cancel path (main.py L3753).
-     *
-     * v1.0.3 race fix: the idle tick of TransferHub.progress can beat the
-     * last Finished event of engine.events. The drained pair was already
-     * counted by doEnqueue's expect() whenever this session's batch was
-     * open — expecting it again made expected permanently exceed done, the
-     * batch never sealed and the Undo button locked forever (the v1.0.2
-     * regression). Only a still-CLOSED batch (fresh attach, the previous
-     * session's leftovers) books new expectations here; an open batch gets
-     * the drained pairs recorded WITHOUT touching the counters, because
-     * record() dedups against the pairs the live event already booked.
-     */
+    /** Seal hub-buffered completions and account for notification-side drops. */
     fun reconcileOrphanedTransfers() {
         val orphans = hub.drainCompleted()
         val dropped = hub.takeDropped()
@@ -221,11 +251,11 @@ class UndoController(
         // Pairs the live event collector already recorded (drain-vs-event
         // race) must not re-enter the bookkeeping — expect() counts only
         // the fresh ones or the batch could never seal (v1.0.2 dedup).
-        val fresh = orphans.filterNot { undo.alreadyRecorded(it.first, it.second) }
+        val fresh = orphans.filterNot { undo.alreadyRecorded(it.src, it.newPath) }
         if (!batchWasOpen) undo.expect(fresh.size)
-        for ((src, dst) in fresh) onTransferFinished(src, dst)
+        for (event in fresh) onTransferFinished(event.src, event.newPath, event.journalTicket)
         if (dropped > 0) undo.adjustDropped(dropped)
-        if (undo.sealIfQueueIdle()) refreshUndoState()
+        if (sealUndoBatchIfIdle()) refreshUndoState()
     }
 
     private fun onEngineEvent(e: TransferEvent) {
@@ -236,15 +266,19 @@ class UndoController(
                     status = statusOf(MsgKey.MSG_MOVING_NAME, "name" to File(e.src).name),
                 )
             }
-            is TransferEvent.Finished -> onTransferFinished(e.src, e.newPath)
+            is TransferEvent.Finished -> onTransferFinished(e.src, e.newPath, e.journalTicket)
             is TransferEvent.Error -> onTransferError(e.src, e.message, e.kind)
         }
     }
 
-    private fun onTransferFinished(src: String, newPath: String) {
+    private fun onTransferFinished(
+        src: String,
+        newPath: String,
+        ticket: TransferJournalTicket? = null,
+    ) {
         // record() returns false for a duplicate pair (backlog drain vs
         // live event, v1.0.2) or when no batch is open at all.
-        if (!undo.record(src, newPath)) {
+        if (!undo.record(src, newPath, ticket)) {
             if (!undo.hasOpenBatch) {
                 // v1.0.3: a Finished for a move THIS session never expected —
                 // an in-flight round left over from the previous ViewModel
@@ -252,7 +286,7 @@ class UndoController(
                 // single-file round so the move stays undoable.
                 undo.openBatchIfClosed()
                 undo.expect(1)
-                if (!undo.record(src, newPath)) return
+                if (!undo.record(src, newPath, ticket)) return
             } else {
                 // Duplicate (already booked) — skip the counters so a file
                 // is accounted exactly once.
@@ -288,7 +322,7 @@ class UndoController(
         // v1.4.0: a sub-millisecond send (a pure rename) can drain the
         // whole queue between two progress ticks — the batch must seal at
         // the LAST report-back instead of waiting for an idle progress
-        // tick that already fired (the rail Undo otherwise sat behind the
+        // tick that already fired (the rail Undo action otherwise sat behind the
         // 15 s deadline for a round that was ready all along).
         sealIfIdleAndRefresh()
     }
@@ -300,10 +334,13 @@ class UndoController(
                 failed = it.failed + 1,
                 movingPaths = it.movingPaths - src,
                 errorPaths = it.errorPaths + src,
-                status = if (kind == TransferFailureKind.INVALID_DESTINATION) {
-                    statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
-                } else {
-                    statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
+                status = when (kind) {
+                    TransferFailureKind.INVALID_DESTINATION ->
+                        statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
+                    TransferFailureKind.JOURNAL_WRITE ->
+                        statusOf(MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED)
+                    TransferFailureKind.GENERAL ->
+                        statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
                 },
             )
         }
@@ -339,7 +376,7 @@ class UndoController(
 
     fun undoLastMove() {
         if (undo.isActive) return
-        val batch = undo.popRound()
+        val batch = undo.popBatch()
         if (batch == null) {
             state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
             refreshUndoState()
@@ -349,8 +386,12 @@ class UndoController(
     }
 
     /** Runs the shared filesystem restore and state reconciliation workflow. */
-    fun runUndoBatch(batch: List<Pair<String, String>>) = restorer.run(batch)
+    fun runUndoBatch(batch: UndoBatch) = restorer.run(batch)
 
+    /** Compatibility entry point for non-journal controller tests and older callers. */
+    fun runUndoBatch(batch: List<Pair<String, String>>) = restorer.run(
+        UndoBatch(batch.map { (src, dst) -> com.mohammadjafari.sortview.data.UndoMove(src, dst) }),
+    )
     companion object {
         /** How long the feed undo waits for an in-flight send to seal (ms). */
         const val UNDO_WAIT_MS = 15_000L

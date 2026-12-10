@@ -5,7 +5,6 @@ import android.view.LayoutInflater
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
@@ -34,7 +33,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +82,7 @@ internal fun FeedPagerViewport(
     onZoomChange: (Boolean) -> Unit,
     onSeekHint: (String) -> Unit,
     onSpeed2xChange: (Boolean) -> Unit,
+    onPeekChange: (Boolean) -> Unit,
     getSwipeX: () -> Float,
     onSwipeXChange: (Float) -> Unit,
     onSwipingChange: (Boolean) -> Unit,
@@ -111,6 +110,13 @@ internal fun FeedPagerViewport(
                     onSeek = { playerState.seekBy(it) },
                     onSeekHint = onSeekHint,
                     onSpeed2xChange = onSpeed2xChange,
+                    onPeekChange = onPeekChange,
+                )
+                .feedPeekOnlyGesture(
+                    enabled = !currentIsMedia &&
+                        feedFiles.getOrNull(pagerState.currentPage)?.group != MediaGroup.IMAGE,
+                    zoomed = zoomed,
+                    onPeekChange = onPeekChange,
                 )
                 .feedHorizontalSendSwipe(
                     leftCat = leftCat,
@@ -127,12 +133,16 @@ internal fun FeedPagerViewport(
         ) { idx ->
             val f = feedFiles.getOrNull(idx)
             if (f != null) {
-                val active = pagerState.settledPage == idx &&
+                val active = playerState.player != null && pagerState.settledPage == idx &&
                     playerState.playingPath == f.path && !playerState.playerFailed
                 val internalPreview = f.group == MediaGroup.DOC || f.group == MediaGroup.SUB ||
                     f.group == MediaGroup.CODE || f.ext.lowercase() in TEXT_PREVIEW_EXTS
                 when {
-                    f.group == MediaGroup.IMAGE -> FeedImagePage(f, onZoomChange = onZoomChange)
+                    f.group == MediaGroup.IMAGE -> FeedImagePage(
+                        f,
+                        onZoomChange = onZoomChange,
+                        onPeekChange = onPeekChange,
+                    )
                     f.group == MediaGroup.VIDEO && playsAsMediaVideo(f) ->
                         FeedVideoSurface(playerState.player, active, f, vm, thumbGeneration)
                     f.group == MediaGroup.AUDIO -> FeedAudioCard(f)
@@ -158,19 +168,20 @@ internal fun FeedPagerViewport(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun FeedVideoSurface(
-    player: Player,
+    player: Player?,
     active: Boolean,
     file: SortFile,
     vm: SortViewModel,
     thumbGeneration: Int,
 ) {
-    if (active) {
+    val activePlayer = player
+    if (active && activePlayer != null) {
         AndroidView(
             factory = { ctx ->
                 LayoutInflater.from(ctx)
                     .inflate(R.layout.feed_player_view, null, false) as PlayerView
             },
-            update = { view -> view.player = player },
+            update = { view -> view.player = activePlayer },
             onRelease = { view -> view.player = null },
             modifier = Modifier.fillMaxSize(),
         )
@@ -268,7 +279,11 @@ internal fun FeedAudioCard(file: SortFile) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun FeedImagePage(file: SortFile, onZoomChange: (Boolean) -> Unit) {
+internal fun FeedImagePage(
+    file: SortFile,
+    onZoomChange: (Boolean) -> Unit,
+    onPeekChange: (Boolean) -> Unit,
+) {
     var scale by remember(file.path) { mutableFloatStateOf(1f) }
     var offset by remember(file.path) { mutableStateOf(Offset.Zero) }
     val transformable = rememberTransformableState { zoomChange, pan, _ ->
@@ -290,22 +305,22 @@ internal fun FeedImagePage(file: SortFile, onZoomChange: (Boolean) -> Unit) {
                 translationX = offset.x
                 translationY = offset.y
             }
-            .pointerInput(file.path) {
-                detectTapGestures(
-                    onDoubleTap = { pos ->
-                        if (scale > 1.01f) {
-                            scale = 1f
-                            offset = Offset.Zero
-                        } else {
-                            scale = 2.5f
-                            offset = Offset(
-                                (size.width / 2f - pos.x) * 0.6f,
-                                (size.height / 2f - pos.y) * 0.6f,
-                            )
-                        }
-                    },
-                )
-            }
+            .feedImageGestures(
+                allowPeek = scale <= 1.01f,
+                onPeekChange = onPeekChange,
+                onDoubleTap = { pos, imageSize ->
+                    if (scale > 1.01f) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    } else {
+                        scale = 2.5f
+                        offset = Offset(
+                            (imageSize.width / 2f - pos.x) * 0.6f,
+                            (imageSize.height / 2f - pos.y) * 0.6f,
+                        )
+                    }
+                },
+            )
             .transformable(
                 state = transformable,
                 canPan = { scale > 1.01f },

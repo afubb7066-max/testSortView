@@ -1,25 +1,35 @@
 package com.mohammadjafari.sortview.data
 
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
+
+/** One completed file move, optionally linked to its durable journal entry. */
+data class UndoMove(
+    val sourcePath: String,
+    val destinationPath: String,
+    val journalTicket: TransferJournalTicket? = null,
+) {
+    val pair: Pair<String, String> get() = sourcePath to destinationPath
+}
+
+/** A grouped undo batch; one UI undo restores all of its successful file moves. */
+data class UndoBatch(val moves: List<UndoMove>) {
+    val pairs: List<Pair<String, String>> get() = moves.map(UndoMove::pair)
+
+    init {
+        require(moves.map(UndoMove::pair).distinct().size == moves.size) { "undo moves must be unique" }
+    }
+}
+
 /**
- * In-memory undo bookkeeping — port of the desktop undo state machine
- * (main.py L2004-2017 + L3674-3763 + L3773-3784):
- *
- *  - every transfer round opens a batch; completed moves are recorded as
- *    (original source, final destination) pairs so undo can also restore
- *    the original name after an auto-rename ("name (1).ext");
- *  - the batch may only be sealed when the queue drained AND every expected
- *    file reported back (finished or error) — otherwise a queue tick between
- *    the worker finishing and the UI hearing about it would lock the last
- *    file out of its round;
- *  - files dropped by cancel_all never started, so they can never report —
- *    the expected count is reduced by the dropped number instead;
- *  - the stack holds at most 50 rounds (compatibility contract #5) and is
- *    lost when the app closes, exactly like the desktop.
+ * Undo bookkeeping for the active process, backed by the durable transfer journal on startup.
+ * The batch waits until the queue drained AND every expected file reported back; dropped files
+ * never report. Completed batches retain their per-entry journal tickets so crash recovery and
+ * pre-Undo validation can address the exact persisted operation.
  */
 class UndoCoordinator {
 
-    private val stack = ArrayDeque<List<Pair<String, String>>>()
-    private var pending: MutableList<Pair<String, String>> = mutableListOf()
+    private val stack = ArrayDeque<UndoBatch>()
+    private var pending: MutableList<UndoMove> = mutableListOf()
     private var batchOpen = false
     private var expected = 0
     private var done = 0
@@ -27,22 +37,8 @@ class UndoCoordinator {
 
     val hasRounds: Boolean get() = stack.isNotEmpty()
     val isActive: Boolean get() = busy
-
-    /**
-     * True while a batch is open (v1.0.3). The orphaned-transfer reconcile
-     * must only call [expect] for drained pairs when this is FALSE — pairs
-     * belonging to the session's already-open batch were counted by the
-     * enqueue path, and re-expecting them makes done permanently fall short
-     * of expected, so the batch could never seal and Undo locked forever
-     * (the v1.0.2 regression the idle-tick-vs-Finished race exposed).
-     */
     val hasOpenBatch: Boolean get() = batchOpen
 
-    /**
-     * Open a new undo batch for a transfer round. If a round is still in
-     * flight its batch stays open and the rounds merge into one undo entry
-     * (all files return, which is always safe — desktop comment L3674).
-     */
     fun openBatchIfClosed() {
         if (!batchOpen) {
             batchOpen = true
@@ -52,84 +48,74 @@ class UndoCoordinator {
         }
     }
 
-    /** Every successful enqueue while the batch is open must report back. */
     fun expect(n: Int) {
         expected += n
     }
 
-    /**
-     * A finished move: record the (src, dst) pair it produced.
-     * Returns false when the pair is a duplicate (the backlog drain and
-     * the live event collector can both deliver the same pair — v1.0.2)
-     * or when no batch is open; the caller must then skip its own
-     * counters/UI updates so a file is accounted exactly once.
-     */
-    fun record(src: String, dst: String): Boolean {
+    /** Returns false for a duplicate pair or when no batch is open. */
+    fun record(src: String, dst: String, ticket: TransferJournalTicket? = null): Boolean {
         if (!batchOpen) return false
-        if (pending.any { it.first == src && it.second == dst }) return false
-        pending.add(src to dst)
+        if (pending.any { it.sourcePath == src && it.destinationPath == dst }) return false
+        pending.add(UndoMove(src, dst, ticket))
         done++
         return true
     }
 
-    /** True when this exact pair is already booked in the open batch. */
     fun alreadyRecorded(src: String, dst: String): Boolean =
-        batchOpen && pending.any { it.first == src && it.second == dst }
+        batchOpen && pending.any { it.sourcePath == src && it.destinationPath == dst }
 
-    /** A failed/cancelled file has nothing to undo, but it has reported back. */
     fun reportBackWithoutPair() {
-        if (!batchOpen) return
-        done++
+        if (batchOpen) done++
     }
 
-    /**
-     * Files dropped from the queue were never started, so they will never
-     * report back — remove them from the expected count (main.py L3753).
-     */
     fun adjustDropped(dropped: Int) {
         expected = maxOf(0, expected - dropped)
     }
 
-    /**
-     * Seal the open batch once the queue has drained (main.py L3744 + L3773).
-     * Returns true when the batch was sealed.
-     */
     fun sealIfQueueIdle(): Boolean {
-        if (!batchOpen) return false
-        if (done >= expected) {
-            close()
-            return true
-        }
-        return false
+        if (!batchOpen || done < expected) return false
+        close()
+        return true
     }
 
     private fun close() {
         batchOpen = false
         if (pending.isNotEmpty()) {
-            stack.addLast(pending)
+            stack.addLast(UndoBatch(pending.toList()))
             if (stack.size > MAX_ROUNDS) stack.removeFirst()
-            pending = mutableListOf()
         }
+        pending = mutableListOf()
     }
 
     fun setBusy(b: Boolean) {
         busy = b
     }
 
-    /** Pop the newest round for undo, or null when the stack is empty. */
-    fun popRound(): List<Pair<String, String>>? = stack.removeLastOrNull()
+    /** Add recovered durable rounds oldest-first, without duplicating a round on re-attach. */
+    fun restorePersistedRounds(rounds: List<UndoBatch>) {
+        val knownTickets = stack.flatMap { it.moves }.mapNotNull { it.journalTicket }.toMutableSet()
+        rounds.forEach { round ->
+            val untracked = round.moves.filter { move ->
+                val ticket = move.journalTicket
+                ticket != null && ticket !in knownTickets
+            }
+            if (untracked.isNotEmpty()) {
+                stack.addLast(UndoBatch(untracked))
+                untracked.mapNotNullTo(knownTickets) { it.journalTicket }
+                if (stack.size > MAX_ROUNDS) stack.removeFirst()
+            }
+        }
+    }
 
-    /**
-     * Pop the newest round that moved [src] — the v1.2.0 feed undo (one
-     * file at a time): the Snackbar Undo button must restore exactly the
-     * file it advertises, never an older round that happened to be on top
-     * of the stack while the advertised send was still in flight.
-     * Returns null (and pops nothing) when no round contains the path.
-     */
-    fun popRoundContaining(src: String): List<Pair<String, String>>? {
+    fun popBatch(): UndoBatch? = stack.removeLastOrNull()
+
+    /** Pop the newest batch, or null when the stack is empty. */
+    fun popRound(): List<Pair<String, String>>? = popBatch()?.pairs
+
+    fun popBatchContaining(src: String): UndoBatch? {
         for (i in stack.indices.reversed()) {
             val round = stack[i]
-            if (round.any { it.first == src }) {
+            if (round.moves.any { it.sourcePath == src }) {
                 stack.removeAt(i)
                 return round
             }
@@ -137,19 +123,25 @@ class UndoCoordinator {
         return null
     }
 
-    /**
-     * Failed undo pairs whose file is still in the category folder get
-     * re-queued as a new (newest) round so older rounds never jam
-     * (main.py L3855-3863).
-     */
-    fun requeueRetry(retry: List<Pair<String, String>>) {
-        if (retry.isEmpty()) return
+    /** Pop the newest round that moved [src], preserving the feed's exact-send contract. */
+    fun popRoundContaining(src: String): List<Pair<String, String>>? = popBatchContaining(src)?.pairs
+
+    /** Requeue only moves whose destination still exists, preserving journal identity. */
+    fun requeueRetry(retry: UndoBatch) {
+        if (retry.moves.isEmpty()) return
         stack.addLast(retry)
         if (stack.size > MAX_ROUNDS) stack.removeFirst()
     }
 
+    /** Backward-compatible helper for non-journal callers and existing tests. */
+    fun requeueRetry(retry: List<Pair<String, String>>) {
+        if (retry.isEmpty()) return
+        stack.addLast(UndoBatch(retry.map { (src, dst) -> UndoMove(src, dst) }))
+        if (stack.size > MAX_ROUNDS) stack.removeFirst()
+    }
+
     companion object {
-        /** Compatibility contract #5: the last 50 rounds, in memory only. */
+        /** Last in-memory rounds; journal retention is independently bounded to 20 rounds. */
         const val MAX_ROUNDS = 50
     }
 }

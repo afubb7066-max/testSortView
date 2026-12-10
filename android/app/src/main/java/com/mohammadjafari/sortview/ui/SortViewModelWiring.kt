@@ -13,6 +13,9 @@ import com.mohammadjafari.sortview.core.controller.AppSettings
 import com.mohammadjafari.sortview.core.controller.CategoryController
 import com.mohammadjafari.sortview.core.controller.CategorySetController
 import com.mohammadjafari.sortview.core.controller.FeedController
+import com.mohammadjafari.sortview.core.controller.FeedReviewedCoordinator
+import com.mohammadjafari.sortview.core.controller.FeedSessionCoordinator
+import com.mohammadjafari.sortview.core.controller.FolderScanLifecycle
 import com.mohammadjafari.sortview.core.controller.ScanController
 import com.mohammadjafari.sortview.core.controller.ThumbnailCacheController
 import com.mohammadjafari.sortview.core.controller.TransferEnginePort
@@ -20,9 +23,11 @@ import com.mohammadjafari.sortview.core.controller.UndoController
 import com.mohammadjafari.sortview.ui.controller.AndroidAvatarImageAdapter
 import com.mohammadjafari.sortview.ui.controller.CategorySetsStore
 import com.mohammadjafari.sortview.ui.controller.ThumbEnginePort
+import kotlinx.coroutines.Job
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
 /** Holds the domain controllers wired to a [SortViewModel] instance. */
@@ -32,6 +37,9 @@ internal class SortControllerBundle(
     val undoCtl: UndoController,
     val settings: AppSettings,
     val feed: FeedController,
+    val feedSession: FeedSessionCoordinator,
+    val feedReviewed: FeedReviewedCoordinator,
+    val autoQuickScan: AutoQuickScanCoordinator,
     val category: CategoryController,
     val categorySets: CategorySetController,
 )
@@ -50,12 +58,22 @@ internal fun createSortControllerBundle(
     lateinit var undoCtl: UndoController
 
     val thumbs = ThumbEnginePort(graph.thumbnailEngine)
+    val autoScanner = graph.createIntegrityScanner(parallelism = 1)
+    val environmentSubscription = graph.observeIntegrityEnvironment(autoScanner)
+    scope.coroutineContext[Job]?.invokeOnCompletion { environmentSubscription.close() }
+    var autoQuickScanCoordinator: AutoQuickScanCoordinator? = null
     val scan = ScanController(
         scope = scope,
         state = state,
         scanCache = graph.scanCache,
         thumbs = thumbs,
         undoActive = { undoCtl.isActive },
+        folderScanLifecycle = object : FolderScanLifecycle {
+            override fun onScanStarted(folderPath: String) =
+                checkNotNull(autoQuickScanCoordinator).onScanStarted(folderPath)
+            override fun onListingReady(folderPath: String) =
+                checkNotNull(autoQuickScanCoordinator).onListingReady(folderPath)
+        },
     )
     val thumbnailCache = ThumbnailCacheController(
         scope = scope,
@@ -76,6 +94,7 @@ internal fun createSortControllerBundle(
         startTransferService = { TransferService.start(app) },
         hub = graph.transferCoordinator,
         destinationValidator = graph.destinationValidator,
+        undoJournalCoordinator = graph.undoJournalCoordinator,
     )
 
     val settings = AppSettings(
@@ -100,8 +119,22 @@ internal fun createSortControllerBundle(
         undo = undoCtl,
         destinationValidator = graph.destinationValidator,
     )
+    autoQuickScanCoordinator = AutoQuickScanCoordinator(scope, state, feed.feedPrefs, autoScanner)
+    val autoQuickScan = checkNotNull(autoQuickScanCoordinator)
+    val feedSession = FeedSessionCoordinator(
+        scope = scope,
+        store = graph.folderSessionStore,
+    )
+    val feedReviewed = FeedReviewedCoordinator(
+        scope = scope,
+        state = state,
+        storeForFolder = { folder, volumeId ->
+            graph.createReviewedStore(folder, volumeId, scope)
+        },
+    )
 
     val categorySets = CategorySetController(
+        scope = scope,
         state = state,
         sets = CategorySetsStore(graph.categorySets),
         config = settings,
@@ -128,6 +161,9 @@ internal fun createSortControllerBundle(
         undoCtl = undoCtl,
         settings = settings,
         feed = feed,
+        feedSession = feedSession,
+        feedReviewed = feedReviewed,
+        autoQuickScan = autoQuickScan,
         category = category,
         categorySets = categorySets,
     )
@@ -138,15 +174,33 @@ internal fun createSortControllerBundle(
  * reconciles moves completed while UI was closed, restores persisted config,
  * and opens the saved folder via disk scan cache when present.
  */
-internal fun SortControllerBundle.bootstrap(state: MutableStateFlow<SortUiState>) {
-    undoCtl.attach()
-    undoCtl.reconcileOrphanedTransfers()
-    val folder = settings.applyInitialRestore()
-    settings.saveConfig()
-    if (folder.isNotEmpty()) {
-        scan.openFolderWithCache(folder)
-    } else {
-        state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
+internal fun SortControllerBundle.bootstrap(
+    state: MutableStateFlow<SortUiState>,
+    scope: CoroutineScope,
+) {
+    scope.launch {
+        // Publish the saved config before crash-journal recovery, which may
+        // take several seconds. The root UI remains on its startup placeholder
+        // until recovery and initial folder setup are finished below.
+        val folder = settings.applyInitialRestore()
+        settings.saveConfig()
+
+        // Journal recovery must still finish before opening the scan cache:
+        // restored transfer paths cannot race the initial listing.
+        val recoveryIncomplete = undoCtl.recoverJournalAtStartup()
+        undoCtl.attach()
+        undoCtl.reconcileOrphanedTransfers()
+        if (folder.isNotEmpty()) {
+            feedSession.openFolder(folder)
+            feedReviewed.openFolder(folder)
+            scan.openFolderWithCache(folder)
+        } else {
+            state.update { it.copy(status = statusOf(R.string.msg_please_select_folder)) }
+        }
+        if (recoveryIncomplete) {
+            state.update { it.copy(status = statusOf(com.mohammadjafari.sortview.core.model.MsgKey.MSG_UNDO_RECOVERY_INCOMPLETE)) }
+        }
+        state.update { it.copy(startupReady = true) }
     }
 }
 

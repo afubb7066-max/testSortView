@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -28,7 +28,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,7 +46,6 @@ import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.swipeProgress
 import com.mohammadjafari.sortview.core.model.swipeStickerText
 import com.mohammadjafari.sortview.fs.Paths
-import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.ui.CategoryAvatar
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -134,7 +132,7 @@ internal fun BoxScope.FeedScrims() {
     )
 }
 
-/** Top header: close button, current folder name + index/sent counter, busy spinner, settings. */
+/** Top header: close, folder/index, first/last navigation, overflow tools, full screen, and settings. */
 @Composable
 internal fun BoxScope.FeedTopBar(
     currentFile: SortFile?,
@@ -143,7 +141,11 @@ internal fun BoxScope.FeedTopBar(
     feedSentTotal: Int,
     busy: Boolean,
     onBack: () -> Unit,
+    onGoToFirst: () -> Unit,
+    onGoToLast: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTools: () -> Unit = {},
+    onToggleImmersive: () -> Unit = {},
 ) {
     val context = LocalContext.current
     Row(
@@ -179,11 +181,39 @@ internal fun BoxScope.FeedTopBar(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
+        IconButton(onClick = onGoToFirst, enabled = totalFiles > 0) {
+            Icon(
+                painter = remember { jumpToFirstPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_go_first_file),
+                tint = Color.White,
+            )
+        }
+        IconButton(onClick = onGoToLast, enabled = totalFiles > 0) {
+            Icon(
+                painter = remember { jumpToLastPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_go_last_file),
+                tint = Color.White,
+            )
+        }
         if (busy) {
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp).padding(end = 6.dp),
                 color = Color.White,
                 strokeWidth = 2.dp,
+            )
+        }
+        IconButton(onClick = onOpenTools) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.feed_more_tools),
+                tint = Color.White,
+            )
+        }
+        IconButton(onClick = onToggleImmersive, enabled = currentFile != null) {
+            Icon(
+                painter = remember { fullscreenPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_fullscreen),
+                tint = Color.White,
             )
         }
         IconButton(onClick = onOpenSettings) {
@@ -232,78 +262,6 @@ internal fun FeedSwipeSticker(
                 text = swipeStickerText(if (swipeX < 0) -1 else 1, cat.name),
                 color = Color.White,
                 style = MaterialTheme.typography.titleLarge,
-            )
-        }
-    }
-}
-
-/** Bottom-right action rail: send, undo, mute toggle, and open-with-system. */
-@Composable
-internal fun BoxScope.FeedRightRail(
-    currentFile: SortFile?,
-    currentIsMedia: Boolean,
-    soundOn: Boolean,
-    feedUndoDepth: Int,
-    onOpenSend: () -> Unit,
-    onUndoLast: () -> Unit,
-    onToggleSound: () -> Unit,
-    onOpenWith: (SortFile) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 6.dp, bottom = 132.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        RailButton(
-            onClick = onOpenSend,
-            icon = {
-                Icon(
-                    Icons.Filled.Send,
-                    contentDescription = stringResource(R.string.feed_send_title),
-                    tint = Color.White,
-                )
-            },
-            label = stringResource(R.string.feed_send_title),
-        )
-        if (feedUndoDepth > 0) {
-            RailButton(
-                onClick = onUndoLast,
-                icon = {
-                    Icon(
-                        painter = remember { undoPainter(Color.White) },
-                        contentDescription = stringResource(R.string.btn_undo_move),
-                    )
-                },
-                label = stringResource(R.string.btn_undo_move),
-                badge = feedUndoDepth.takeIf { it > 1 },
-            )
-        }
-        if (currentIsMedia) {
-            RailButton(
-                onClick = onToggleSound,
-                icon = {
-                    Icon(
-                        painter = remember(soundOn) { mutePainter(!soundOn, Color.White) },
-                        contentDescription = stringResource(
-                            if (soundOn) R.string.feed_mute else R.string.feed_unmute,
-                        ),
-                    )
-                },
-                label = stringResource(if (soundOn) R.string.feed_mute else R.string.feed_unmute),
-            )
-        }
-        if (currentFile != null && currentFile.group != MediaGroup.IMAGE) {
-            RailButton(
-                onClick = { onOpenWith(currentFile) },
-                icon = {
-                    Icon(
-                        painter = remember { openWithPainter(Color.White) },
-                        contentDescription = stringResource(R.string.btn_open_with_system),
-                    )
-                },
-                label = stringResource(R.string.feed_open_with),
             )
         }
     }

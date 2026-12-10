@@ -3,6 +3,8 @@ package com.mohammadjafari.sortview.core.controller
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.StatusMessage
+import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
+import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.fs.TransferEngine
 import com.mohammadjafari.sortview.fs.TransferEvent
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +23,10 @@ interface ScanPort {
 interface TransferPort {
     val events: Flow<TransferEvent>
     fun enqueue(src: String, dst: String): Boolean
+    fun enqueue(src: String, dst: String, journalTicket: TransferJournalTicket?): Boolean = enqueue(src, dst)
+    fun enqueueBatch(requests: List<TransferEnqueueRequest>): List<Boolean> = requests.map { request ->
+        enqueue(request.src, request.dstDir, request.journalTicket)
+    }
     fun cancelAll(): Int
     fun isIdle(): Boolean
 }
@@ -29,6 +35,10 @@ interface TransferPort {
 class TransferEnginePort(private val engine: TransferEngine) : TransferPort {
     override val events: Flow<TransferEvent> = engine.events
     override fun enqueue(src: String, dst: String): Boolean = engine.enqueue(src, dst)
+    override fun enqueue(src: String, dst: String, journalTicket: TransferJournalTicket?): Boolean =
+        engine.enqueue(src, dst, journalTicket)
+    override fun enqueueBatch(requests: List<TransferEnqueueRequest>): List<Boolean> =
+        engine.enqueueBatch(requests)
     override fun cancelAll(): Int = engine.cancelAll()
     override fun isIdle(): Boolean = engine.isIdle()
 }

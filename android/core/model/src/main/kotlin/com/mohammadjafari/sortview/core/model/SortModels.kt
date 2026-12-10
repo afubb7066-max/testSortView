@@ -31,6 +31,10 @@ data class SortUiState(
     // selection
     val selection: Set<String> = emptySet(),
     val selectionMode: Boolean = false,
+    /** Most recently added selected path; used as the start for grid range selection. */
+    val selectionAnchorPath: String? = null,
+    /** One-shot gesture mode: the next grid tap extends selection through that tile. */
+    val selectionRangeArmed: Boolean = false,
     // tile tints
     val movingPaths: Set<String> = emptySet(),
     val errorPaths: Set<String> = emptySet(),
@@ -60,12 +64,21 @@ data class SortUiState(
     val thumbSize: Int = Paths.DEFAULT_THUMB,
     // config-backed theme (desktop THEMES keys, default "dark")
     val theme: String = "dark",
+    /** True once persisted config has been applied to state during cold start. */
+    val initialSettingsLoaded: Boolean = false,
+    /** Root navigation stays gated until config, recovery and initial folder setup finish. */
+    val startupReady: Boolean = false,
     // bumped every time the user confirms a source-folder selection
     val folderSelectionEvent: Int = 0,
-    // depth of the feed sent-files stack — drives the rail Undo button
+    // depth of the feed sent-files stack — drives the fixed rail Undo control
     val feedUndoDepth: Int = 0,
     // cumulative files sent from the feed this session
     val feedSentTotal: Int = 0,
+    // per-folder reviewed-file store state; fingerprints are checked only on the settled page
+    val reviewedStoreReady: Boolean = false,
+    val reviewedCount: Int = 0,
+    val reviewedPaths: Set<String> = emptySet(),
+    val checkedReviewedPaths: Set<String> = emptySet(),
 )
 
 enum class CategoryMenuAction { EDIT, REMOVE, MOVE_UP, MOVE_DOWN }

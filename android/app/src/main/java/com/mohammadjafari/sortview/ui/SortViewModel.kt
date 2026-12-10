@@ -6,13 +6,21 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.appGraph
+import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.data.FeedPrefs
+import com.mohammadjafari.sortview.data.session.FolderSession
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.media.probe.IntegrityFinding
+import com.mohammadjafari.sortview.ui.grid.GridSelectionController
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -38,12 +46,36 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     private val undoCtl get() = controllers.undoCtl
     private val settings get() = controllers.settings
     private val feed get() = controllers.feed
+    private val feedReviewed get() = controllers.feedReviewed
     private val category get() = controllers.category
 
     val feedPrefs: StateFlow<FeedPrefs> get() = feed.feedPrefs
 
+    val feedBatchReports get() = feed.feedBatchReports
+
+    val autoQuickScanState get() = controllers.autoQuickScan.scanState
+
+    fun removeAutoQuickScanFindings(paths: Set<String>) = controllers.autoQuickScan.removePaths(paths)
+
+    fun ignoreAutoQuickScanFinding(finding: IntegrityFinding) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val file = File(finding.path)
+                val canonicalPath = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+                getApplication<Application>().appGraph.integrityIgnoreStore.ignore(
+                    canonicalPath,
+                    finding.sizeBytes,
+                    finding.lastModified,
+                )
+            }
+            controllers.autoQuickScan.removePaths(setOf(finding.path))
+        }
+    }
+
+    val feedSession: StateFlow<FolderSession?> get() = controllers.feedSession.session
+
     init {
-        controllers.bootstrap(_state)
+        controllers.bootstrap(_state, viewModelScope)
     }
 
     // ---------------- scanning & settings ----------------
@@ -100,7 +132,7 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applySourceTreeUri(uri: Uri) {
         val resolved = resolveLocalTreeUri(getApplication(), uri, _state) ?: return
-        settings.applySourceFolderPath(resolved.path)
+        applyConfirmedSourceFolderPath(resolved.path)
     }
 
     fun applyCategoryTreeUri(uri: Uri) {
@@ -117,7 +149,17 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     fun resolveQuickCategoryTreeUri(uri: Uri): String? =
         resolveLocalTreeUri(getApplication(), uri, _state)?.path
 
-    fun applySourcePickedPath(path: String) = settings.applySourceFolderPath(path)
+    fun applySourcePickedPath(path: String) = applyConfirmedSourceFolderPath(path)
+
+    private fun applyConfirmedSourceFolderPath(path: String) {
+        val previousEvent = _state.value.folderSelectionEvent
+        settings.applySourceFolderPath(path)
+        if (_state.value.folderSelectionEvent != previousEvent) {
+            val folder = _state.value.candidateFolder
+            controllers.feedSession.openFolder(folder)
+            controllers.feedReviewed.openFolder(folder)
+        }
+    }
 
     fun applyCategoryPickedPath(path: String) = category.applyCategoryFolderPath(path)
 
@@ -163,14 +205,13 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         if (!f.isFile) return
         val ext = Paths.splitName(f.name).second.drop(1).lowercase()
         val group = groupForExtension(ext)
-        _state.update {
-            it.copy(
+        _state.update { state ->
+            GridSelectionController.selectOnly(state, path).copy(
                 previewPath = path,
-                selection = setOf(path),
                 status = when (group) {
                     MediaGroup.AUDIO -> statusOf(R.string.msg_playing_audio_embedded)
                     MediaGroup.VIDEO -> statusOf(R.string.msg_playing_embedded)
-                    else -> it.status
+                    else -> state.status
                 },
             )
         }
@@ -195,28 +236,42 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- selection ----------------
 
     fun onTileTap(path: String) {
-        _state.update {
-            val sel = if (path in it.selection) it.selection - path else it.selection + path
-            it.copy(selection = sel)
-        }
+        _state.update { GridSelectionController.onTileTap(it, path) }
     }
 
     fun onTileLongPress(path: String) {
-        _state.update { it.copy(selectionMode = true, selection = it.selection + path) }
+        _state.update { GridSelectionController.onTileLongPress(it, path) }
     }
 
-    fun exitSelectionMode() {
-        _state.update { it.copy(selectionMode = false, selection = emptySet()) }
+    fun toggleRangeSelection() {
+        _state.update { GridSelectionController.toggleRangeSelection(it) }
     }
 
-    fun selectAll() {
-        _state.update {
-            it.copy(selectionMode = true, selection = it.files.map { f -> f.path }.toSet())
+    fun selectThroughHere(path: String) {
+        _state.update { current ->
+            GridSelectionController.selectThroughHere(current, current.files.map { it.path }, path)
         }
     }
 
+    fun sendSelectionToCategory(categoryPath: String) {
+        val current = _state.value
+        if (!current.selectionMode || current.selection.isEmpty()) return
+        val paths = current.selection.toList()
+        viewModelScope.launch {
+            feed.sendPathsToCategory(paths, categoryPath, countAsFeed = false)
+        }
+    }
+
+    fun exitSelectionMode() {
+        _state.update { GridSelectionController.exitSelectionMode(it) }
+    }
+
+    fun selectAll() {
+        _state.update { GridSelectionController.selectAll(it) }
+    }
+
     fun clearSelection() {
-        _state.update { it.copy(selection = emptySet()) }
+        _state.update { GridSelectionController.clearSelection(it) }
     }
 
     // ---------------- transfers, undo & digit shortcuts ----------------
@@ -234,15 +289,40 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoLastMove() = undoCtl.undoLastMove()
 
-    fun onDigit(k: Int) = category.onDigit(k)
+    fun onDigit(k: Int) {
+        val current = _state.value
+        if (current.selectionMode && current.selection.isNotEmpty() && k in current.categories.indices) {
+            sendSelectionToCategory(current.categories[k].path)
+        } else {
+            category.onDigit(k)
+        }
+    }
 
     // ---------------- feed mode & category avatars ----------------
+
+    fun recordFeedPosition(session: FolderSession, path: String, index: Int) =
+        controllers.feedSession.recordPosition(session, path, index)
+
+    fun flushFeedSession(): Boolean = controllers.feedSession.flush()
+
+    fun checkReviewedPage(path: String) = feedReviewed.checkPage(path)
+
+    suspend fun toggleReviewed(path: String): Boolean = feedReviewed.toggle(path)
+
+    suspend fun setReviewed(path: String, reviewed: Boolean) =
+        feedReviewed.setReviewed(path, reviewed)
+
+    suspend fun clearReviewed() = feedReviewed.clear()
 
     fun setSwipeLeftCategory(path: String?) = feed.setSwipeLeftCategory(path)
 
     fun setSwipeRightCategory(path: String?) = feed.setSwipeRightCategory(path)
 
     fun toggleQuickCategory(path: String) = feed.toggleQuickCategory(path)
+
+    fun setPinnedFeedActions(ids: List<String>) = feed.setPinnedFeedActions(ids)
+
+    fun setFeedRailPosition(position: String) = feed.setFeedRailPosition(position)
 
     fun setFeedSoundOn(on: Boolean) = feed.setFeedSoundOn(on)
 
@@ -256,16 +336,24 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setShowQuickDock(on: Boolean) = feed.setShowQuickDock(on)
 
+    fun setAutoQuickScanEnabled(on: Boolean) = feed.setAutoQuickScanEnabled(on)
+
     fun setSwipeGuideSeen() = feed.setSwipeGuideSeen()
 
     fun sendPathToCategory(path: String, categoryPath: String): Boolean =
         feed.sendPathToCategory(path, categoryPath)
 
+    suspend fun sendPathsToCategory(
+        paths: List<String>,
+        categoryPath: String,
+        countAsFeed: Boolean = true,
+    ): FeedBatchSendReport = feed.sendPathsToCategory(paths, categoryPath, countAsFeed)
+
     fun cancelPendingSend(path: String): Boolean = feed.cancelPendingSend(path)
 
     fun undoFeedSend(path: String) = feed.undoFeedSend(path)
 
-    fun undoFeedLast(): String? = feed.undoFeedLast()
+    fun undoFeedLast(): List<String>? = feed.undoFeedLast()
 
     fun quickAddCategory(name: String, destinationPath: String) =
         feed.quickAddCategory(name, destinationPath)

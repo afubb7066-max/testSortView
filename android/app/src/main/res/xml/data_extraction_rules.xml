@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Preserve user settings, saved category sets, and category avatars. -->
+        <exclude domain="file" path="sessions/" />
+        <exclude domain="file" path="reviewed/" />
+        <exclude domain="file" path="undo_journal.json" />
+        <exclude domain="file" path="undo_journal.jsonl" />
+        <!-- Legacy cache under filesDir, if present. -->
+        <exclude domain="file" path="cache/" />
+        <!-- Android omits Context.cacheDir from backup by default. -->
+    </cloud-backup>
+    <device-transfer>
+        <!-- Do not restore transient scan/review/undo state on a new device. -->
+        <exclude domain="file" path="sessions/" />
+        <exclude domain="file" path="reviewed/" />
+        <exclude domain="file" path="undo_journal.json" />
+        <exclude domain="file" path="undo_journal.jsonl" />
+        <exclude domain="file" path="cache/" />
+        <!-- Android omits Context.cacheDir from device transfer by default. -->
+    </device-transfer>
+</data-extraction-rules>

@@ -34,9 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,43 +62,54 @@ internal fun RailButton(
     icon: @Composable () -> Unit,
     label: String,
     badge: Int? = null,
+    showLabel: Boolean = true,
+    compact: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(64.dp),
+        modifier = Modifier
+            .width(if (showLabel) 64.dp else 48.dp)
+            .alpha(if (enabled) 1f else 0.45f),
     ) {
         Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.35f))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                .clickable(onClick = onClick),
+            modifier = Modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            icon()
-            if (badge != null && badge > 0) {
-                Text(
-                    text = badge.toString(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 36.dp else 48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = if (compact) 0.22f else 0.35f))
+                    .border(1.dp, Color.White.copy(alpha = if (compact) 0.18f else 0.25f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                icon()
+                if (badge != null && badge > 0) {
+                    Text(
+                        text = badge.toString(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = label,
-            color = Color.White,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+        if (showLabel) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -157,17 +170,18 @@ internal fun QuickDock(
  * shared player every 200 ms; user drag wins until release.
  */
 @Composable
-internal fun FeedSeekbar(player: Player, visible: Boolean) {
+internal fun FeedSeekbar(player: Player?, visible: Boolean) {
+    val activePlayer = player ?: return
     if (!visible) return
     var posMs by remember { mutableFloatStateOf(0f) }
     var durMs by remember { mutableFloatStateOf(0f) }
     var draggingMs by remember { mutableStateOf<Float?>(null) }
-    LaunchedEffect(player) {
+    LaunchedEffect(activePlayer) {
         while (isActive) {
             if (draggingMs == null) {
-                posMs = if (player.duration > 0) player.currentPosition.toFloat() else 0f
+                posMs = if (activePlayer.duration > 0) activePlayer.currentPosition.toFloat() else 0f
             }
-            durMs = if (player.duration > 0) player.duration.toFloat() else 0f
+            durMs = if (activePlayer.duration > 0) activePlayer.duration.toFloat() else 0f
             delay(200)
         }
     }
@@ -177,7 +191,7 @@ internal fun FeedSeekbar(player: Player, visible: Boolean) {
             value = (draggingMs ?: posMs).coerceIn(0f, durMs),
             onValueChange = { draggingMs = it },
             onValueChangeFinished = {
-                draggingMs?.let { player.seekTo(it.toLong()) }
+                draggingMs?.let { activePlayer.seekTo(it.toLong()) }
                 draggingMs = null
             },
             valueRange = 0f..durMs,

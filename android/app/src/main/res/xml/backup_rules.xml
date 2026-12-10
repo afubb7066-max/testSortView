@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Preserve user settings, saved category sets, and category avatars. -->
+    <exclude domain="file" path="sessions/" />
+    <exclude domain="file" path="reviewed/" />
+    <exclude domain="file" path="undo_journal.json" />
+    <exclude domain="file" path="undo_journal.jsonl" />
+    <!-- Legacy cache under filesDir, if present. -->
+    <exclude domain="file" path="cache/" />
+    <!-- Android excludes Context.cacheDir from Auto Backup by default. -->
+</full-backup-content>
