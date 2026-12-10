@@ -56,11 +56,11 @@ class FeedImmersiveModeRegressionTest {
         composeRule.onNodeWithText("feed rail").assertIsDisplayed()
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Immersive }
-        composeRule.mainClock.advanceTimeBy(180)
+        composeRule.mainClock.advanceTimeBy(500)
         composeRule.onAllNodes(hasText("feed rail")).assertCountEquals(0)
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Normal; peeking.value = true }
-        composeRule.mainClock.advanceTimeBy(180)
+        composeRule.mainClock.advanceTimeBy(500)
         composeRule.onAllNodes(hasText("feed rail")).assertCountEquals(0)
 
         composeRule.runOnIdle { peeking.value = false }

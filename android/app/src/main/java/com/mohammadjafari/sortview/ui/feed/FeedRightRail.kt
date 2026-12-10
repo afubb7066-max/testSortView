@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,9 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.FeedRailPosition
@@ -70,11 +69,7 @@ internal fun BoxScope.FeedRightRail(
     val selectedActions = androidx.compose.runtime.remember(pinnedActions) {
         FeedShortcutPreferences.normalize(pinnedActions)
     }
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val onLogicalStart = when (FeedRailPosition.normalize(railPosition)) {
-        FeedRailPosition.RIGHT -> isRtl
-        else -> !isRtl
-    }
+    val isPhysicalLeft = FeedRailPosition.normalize(railPosition) == FeedRailPosition.LEFT
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val railHeight = (maxHeight - bottomStackHeight - RAIL_TOP_GUARD - RAIL_BOTTOM_GAP)
@@ -83,12 +78,14 @@ internal fun BoxScope.FeedRightRail(
         if (railHeight >= 48.dp) {
             Column(
                 modifier = Modifier
-                    .align(if (onLogicalStart) Alignment.BottomStart else Alignment.BottomEnd)
-                    .padding(
-                        start = if (onLogicalStart) 6.dp else 0.dp,
-                        end = if (onLogicalStart) 0.dp else 6.dp,
-                        bottom = bottomStackHeight + RAIL_BOTTOM_GAP,
+                    .align(
+                        if (isPhysicalLeft) Alignment.Absolute.BottomLeft else Alignment.Absolute.BottomRight,
                     )
+                    .absolutePadding(
+                        left = if (isPhysicalLeft) 6.dp else 0.dp,
+                        right = if (isPhysicalLeft) 0.dp else 6.dp,
+                    )
+                    .padding(bottom = bottomStackHeight + RAIL_BOTTOM_GAP)
                     .height(railHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

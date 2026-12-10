@@ -227,6 +227,7 @@ class FeedShortcutUiRegressionTest {
             assertTrue(FeedShortcutPreferences.FIRST_FILE in selected.value)
             assertTrue(FeedShortcutPreferences.LAST_FILE in selected.value)
         }
+        shortcuts.performScrollToNode(hasText("Send to category"))
         composeRule.onNodeWithTag(feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY))
             .assertIsNotEnabled()
         composeRule.onNodeWithTag(FEED_SHORTCUTS_SCROLL_TEST_TAG)
