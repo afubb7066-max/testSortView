@@ -297,6 +297,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleQuickCategory(path: String) = feed.toggleQuickCategory(path)
 
+    fun setPinnedFeedActions(ids: List<String>) = feed.setPinnedFeedActions(ids)
+
     fun setFeedSoundOn(on: Boolean) = feed.setFeedSoundOn(on)
 
     fun setFeedAutoplay(on: Boolean) = feed.setFeedAutoplay(on)

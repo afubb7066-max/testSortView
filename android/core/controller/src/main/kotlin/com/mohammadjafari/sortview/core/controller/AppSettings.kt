@@ -94,6 +94,11 @@ class AppSettings(
             it.copy(
                 candidateFolder = folder,
                 folderUserSelected = userSelected,
+                // Publish one coherent restored state before releasing the
+                // startup UI gate. A configured folder stays in its loading
+                // state until the initial cache/scan result is available.
+                scanning = folder.isNotEmpty(),
+                initialSettingsLoaded = true,
                 lastBrowseDir = cfg.lastBrowseDir,
                 includeSubfolders = cfg.includeSubfolders,
                 categories = categoryMigration.categories,

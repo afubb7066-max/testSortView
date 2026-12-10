@@ -3,6 +3,7 @@
          (desktop/app_i18n.py keys). The {x} placeholders are desktop-style
          and are filled by ui/I18n.kt, NOT by Android's %1$s formatter. -->
     <string name="app_name">SortView</string>
+    <string name="app_loading_settings">Loading saved settings…</string>
 
     <!-- header / left panel -->
     <string name="btn_change_folder">Change folder</string>
@@ -92,7 +93,36 @@
          dock, the send sheet and configurable swipe targets. -->
     <string name="btn_feed">Feed</string>
     <string name="feed_settings_title">Feed settings</string>
-    <string name="feed_quick_dock">Quick shortcuts (up to 6)</string>
+    <string name="feed_quick_dock">Destination categories (up to 6)</string>
+    <string name="feed_shortcuts_title">Feed action shortcuts</string>
+    <string name="feed_shortcuts_hint">Pin up to five actions on the side rail. Undo stays above the dock; tools stay in the header; destination categories are managed separately.</string>
+    <string name="feed_shortcuts_navigation_hint">First/last navigation stays in the header unless you pin either action here.</string>
+    <string name="feed_shortcuts_availability_hint">Actions that do not apply to the current file are temporarily hidden.</string>
+    <string name="feed_shortcuts_pinned_title">Pinned to the rail</string>
+    <string name="feed_shortcuts_available_title">Available actions</string>
+    <string name="feed_shortcuts_none">No actions are pinned yet. Add an action below to place it on the rail.</string>
+    <string name="feed_shortcuts_count">%1$d of %2$d pinned</string>
+    <string name="feed_shortcuts_pin">Pin shortcut</string>
+    <string name="feed_shortcuts_unpin">Remove from rail</string>
+    <string name="feed_shortcuts_move_up">Move up</string>
+    <string name="feed_shortcuts_move_down">Move down</string>
+    <string name="feed_shortcuts_limit_reached">Maximum of five actions. Remove one to pin another.</string>
+    <string name="feed_shortcuts_customize">Customize action shortcuts</string>
+    <string name="feed_shortcuts_customize_label">Customize</string>
+    <string name="feed_shortcuts_done">Done</string>
+    <string name="feed_shortcuts_settings_hint">Choose which actions appear on the feed rail and in what order.</string>
+    <string name="feed_shortcut_first_hint">Jump to the first file in this feed.</string>
+    <string name="feed_shortcut_last_hint">Jump to the last file in this feed.</string>
+    <string name="feed_shortcut_send_hint">Open the category picker for the current file.</string>
+    <string name="feed_shortcut_sound_hint">Toggle video and audio playback sound.</string>
+    <string name="feed_shortcuts_sound_title">Mute / unmute</string>
+    <string name="feed_shortcut_reviewed_hint">Mark or unmark the current file as reviewed.</string>
+    <string name="feed_shortcut_open_with_hint">Open the current file with a system app.</string>
+    <string name="feed_shortcut_first_label">First</string>
+    <string name="feed_shortcut_last_label">Last</string>
+    <string name="feed_shortcut_send_label">Send</string>
+    <string name="feed_shortcut_open_with_label">Open</string>
+    <string name="feed_more_tools">More feed tools</string>
     <string name="feed_swipe_left">Swipe left sends to:</string>
     <string name="feed_swipe_right">Swipe right sends to:</string>
     <string name="feed_swipe_off">Off</string>
@@ -113,6 +143,8 @@
     <string name="feed_reviewed_undo">Undo</string>
     <string name="feed_reviewed_update_failed">Could not update reviewed status</string>
     <string name="feed_tools_title">Tools</string>
+    <string name="feed_go_first_file">Go to first file</string>
+    <string name="feed_go_last_file">Go to last file</string>
     <string name="feed_tools_more">More tools</string>
     <string name="feed_show_reviewed">Show reviewed files</string>
     <string name="feed_show_reviewed_hint">When off, reviewed files are skipped after their fingerprint is checked.</string>
@@ -173,20 +205,20 @@
     <string name="feed_filter_other">Other files</string>
     <string name="feed_new_category_name">New category name</string>
     <string name="feed_create_category">+ New category</string>
-    <!-- v1.3.0: Instagram-style send sheet + rail undo + hold-to-2x -->
+    <!-- v1.3.0: Instagram-style send sheet + bottom undo pill + hold-to-2x -->
     <string name="feed_sent_counter">sent: {n}</string>
     <string name="feed_speed_2x">▶▶ 2×</string>
     <string name="feed_run_confirm_title">Run this file?</string>
     <string name="feed_run_confirm_body">"{name}" looks like a program or script. Open it with a system app?</string>
     <string name="feed_run_confirm_yes">Run</string>
-    <string name="feed_show_quick_dock">Quick shortcut bar</string>
+    <string name="feed_show_quick_dock">Show destination category dock</string>
     <string name="feed_swipe_guide_title">Fast sending with swipes</string>
-    <string name="feed_swipe_guide_body">Bind a category to swipe-left and swipe-right (feed settings), then flick a file sideways to send it. The paper-plane button always opens every category, and long-pressing a shortcut or its tile opens its options.</string>
+    <string name="feed_swipe_guide_body">Bind a category to swipe-left and swipe-right (feed settings), then flick a file sideways to send it. The paper-plane button opens the category picker, and long-pressing a category in the destination dock or send sheet opens its options.</string>
     <string name="feed_swipe_guide_cta">Set swipes</string>
     <string name="feed_action_swipe_right">Use for swipe right →</string>
     <string name="feed_action_swipe_left">← Use for swipe left</string>
-    <string name="feed_action_pin">Pin to the quick bar</string>
-    <string name="feed_action_unpin">Unpin from the quick bar</string>
+    <string name="feed_action_pin">Pin to the destination dock</string>
+    <string name="feed_action_unpin">Unpin from the destination dock</string>
     <string name="feed_action_set_avatar">Set picture…</string>
     <string name="feed_action_remove_avatar">Remove picture</string>
     <string name="msg_avatar_saved">Category picture saved</string>
@@ -203,7 +235,7 @@
     <string name="setup_start_feed">Start sorting (Reels)</string>
     <string name="setup_no_categories">No categories yet — add the first one.</string>
     <string name="setup_invalid_categories_warning">%1$d saved category destination(s) are invalid or unavailable. Edit each affected category and choose a writable folder inside storage before transferring.</string>
-    <string name="setup_feed_hint">Pin up to 6 quick shortcuts, then optionally bind swipe-left / swipe-right targets (swipe is OFF until both are chosen here or in the feed settings).</string>
+    <string name="setup_feed_hint">Pin up to six destination categories in the bottom dock, then optionally bind swipe-left / swipe-right targets (swipe is OFF until chosen here or in feed settings).</string>
     <string name="setup_display">Display &amp; language</string>
     <string name="setup_language">App language</string>
     <string name="setup_open_grid">Grid mode (multi-select)</string>

@@ -1,14 +1,27 @@
 package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.controller.AppSettings
+import com.mohammadjafari.sortview.core.controller.ScanPort
 import com.mohammadjafari.sortview.core.controller.migrateCategoryDestinations
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.SortFile
+import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.StatusMessage
+import com.mohammadjafari.sortview.data.AppConfigStore
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import com.mohammadjafari.sortview.media.MediaGroup
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * JVM tests for the pure restore rules extracted from SortViewModel's
@@ -16,6 +29,9 @@ import org.junit.Test
  * framework involved.
  */
 class AppSettingsTest {
+
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     // ---------------- savedFolderRules (desktop L1963-1978) ----------------
 
@@ -55,6 +71,44 @@ class AppSettingsTest {
         val (saved, selected) = AppSettings.savedFolderRules("/storage/emulated/0/to_sort", true)
         assertEquals("/storage/emulated/0/to_sort", saved)
         assertTrue(selected)
+    }
+
+    @Test
+    fun `initial restore publishes saved settings before releasing the startup gate`() {
+        val filesDir = tmp.newFolder("settings")
+        val source = tmp.newFolder("source")
+        File(filesDir, "config.json").writeText(
+            """{"candidate_folder":"${source.path}","folder_user_selected":true,"last_browse_dir":"${filesDir.path}","include_subfolders":true,"categories":[],"thumb_size":180,"theme":"forest"}""",
+        )
+        val state = MutableStateFlow(SortUiState())
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val scan = object : ScanPort {
+            override fun scanFolder() = Unit
+            override fun openFolderWithCache(path: String) = Unit
+            override fun updateFolderFingerprint() = Unit
+            override fun fileToSortFile(file: File) = SortFile(file.path, file.name, MediaGroup.OTHER)
+            override var statusAfterRescan: StatusMessage? = null
+        }
+        val settings = AppSettings(
+            scope = scope,
+            state = state,
+            store = AppConfigStore(filesDir),
+            deviceLanguage = { "en" },
+            scan = scan,
+        )
+        try {
+            assertFalse(state.value.initialSettingsLoaded)
+            assertFalse(state.value.startupReady)
+            assertEquals(source.path, settings.applyInitialRestore())
+            assertTrue(state.value.initialSettingsLoaded)
+            assertFalse(state.value.startupReady)
+            assertEquals(source.path, state.value.candidateFolder)
+            assertEquals("forest", state.value.theme)
+            assertTrue(state.value.includeSubfolders)
+            assertTrue(state.value.scanning)
+        } finally {
+            scope.cancel()
+        }
     }
 
     // ---------------- legacy category-path recovery ----------------

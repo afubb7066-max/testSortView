@@ -22,6 +22,7 @@ internal class FeedScreenOverlayState {
     var showSendSheet by mutableStateOf(false)
     var quickCategoryDestination by mutableStateOf("")
     var showSettings by mutableStateOf(false)
+    var showShortcutManager by mutableStateOf(false)
     var confirmExecutablePath by mutableStateOf<String?>(null)
     var selectedCategory by mutableStateOf<Category?>(null)
     var showSwipeGuide by mutableStateOf(false)
@@ -111,10 +112,21 @@ internal fun FeedScreenOverlays(
             onSetAutoplay = { vm.setFeedAutoplay(it) },
             onSetLoop = { vm.setFeedLoop(it) },
             onSetShowQuickDock = { vm.setShowQuickDock(it) },
+            onCustomizeShortcuts = {
+                overlay.showSettings = false
+                overlay.showShortcutManager = true
+            },
             onSetTypeFilter = { vm.setFeedTypeFilter(it) },
             onToggleQuickCategory = { vm.toggleQuickCategory(it) },
             onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
             onSetSwipeRight = { vm.setSwipeRightCategory(it) },
+        )
+    }
+    if (overlay.showShortcutManager) {
+        FeedShortcutManagerSheet(
+            pinnedActions = prefs.pinnedFeedActions,
+            onPinnedActionsChange = { vm.setPinnedFeedActions(it) },
+            onDismiss = { overlay.showShortcutManager = false },
         )
     }
     state.previewPath?.let { path ->

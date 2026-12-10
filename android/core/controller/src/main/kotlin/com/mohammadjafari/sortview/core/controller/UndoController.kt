@@ -322,7 +322,7 @@ class UndoController(
         // v1.4.0: a sub-millisecond send (a pure rename) can drain the
         // whole queue between two progress ticks — the batch must seal at
         // the LAST report-back instead of waiting for an idle progress
-        // tick that already fired (the rail Undo otherwise sat behind the
+        // tick that already fired (the bottom Undo pill otherwise sat behind the
         // 15 s deadline for a round that was ready all along).
         sealIfIdleAndRefresh()
     }

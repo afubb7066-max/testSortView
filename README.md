@@ -14,8 +14,8 @@
 
 ### نسخه و وضعیت فعلی
 
-- **آخرین انتشار امضاشده:** [`v1.7.4`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.4)، `versionCode = 28`، با APK امضاشده.
-- **کاندید سورس شاخهٔ جاری:** `versionName = 1.7.5`, `versionCode = 29`؛ تگ هدف پس از تأیید `v1.7.5` است. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
+- **آخرین انتشار امضاشده در مبنای شاخه:** [`v1.7.5`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.5)، `versionCode = 29`، با APK امضاشده.
+- **کاندید سورس شاخهٔ جاری:** `versionName = 1.7.6`, `versionCode = 30`؛ تگ هدف پس از CI و ادغام `v1.7.6` است. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
 - **تگ‌های نامنطبق:** `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با metadata `1.6.5/24` اشاره می‌کنند. runهای `48166927835` و `48176245409` پیش از build رد شدند و هیچ‌کدام APK ندارند. هر دو tag حفظ می‌شوند و جابه‌جا یا دوباره استفاده نمی‌شوند.
 - خط نسخه‌گذاری Android مستقل از دسکتاپ است؛ `v1.10.3` دسکتاپ به معنی انتشار اندروید با `v1.10.4` نیست.
 - **انتشار عمومی آینده:** برنامهٔ کاربر انتشار یک snapshot تمیز به‌عنوان Android `v1.0.0` پس از آماده‌شدن و آزمون روی دستگاه است. مخزن دقیق اندروید برای آن snapshot جداگانه تعیین می‌شود؛ مخزن دسکتاپ فعلی جایگزین یا بازنویسی نخواهد شد.
@@ -23,7 +23,7 @@
 
 ### قابلیت‌ها
 
-گالری تامبنیل پوشه‌های گوشی، دسته‌بندی با یک ضربه، انتقال بدون بازنویسی و با نام یکتا، Undo، فید رسانه با دکمه‌های گرد انتقال بازه‌ای، بازکردن انواع فایل با برنامه‌های سیستم، پیش‌نمایش عکس/ویدیو/صدا/PDF/متن، مجموعه‌های دسته، فیلترها، چند تم، فارسی/انگلیسی، و اسکن سلامت فایل با نتیجه‌های «قطعاً خراب» و «مشکوک». موارد مشکوک به‌طور خودکار انتخاب نمی‌شوند.
+گالری تامبنیل پوشه‌های گوشی، دسته‌بندی با یک ضربه، انتقال بدون بازنویسی و با نام یکتا، Undo، فید رسانه با دکمه‌های گرد انتقال بازه‌ای و میان‌برهای عملیاتی قابل‌سفارشی‌سازی، بازکردن انواع فایل با برنامه‌های سیستم، پیش‌نمایش عکس/ویدیو/صدا/PDF/متن، مجموعه‌های دسته، فیلترها، چند تم، فارسی/انگلیسی، و اسکن سلامت فایل با نتیجه‌های «قطعاً خراب» و «مشکوک». موارد مشکوک به‌طور خودکار انتخاب نمی‌شوند.
 
 ### گرفتن APK برای آزمون
 
@@ -57,8 +57,8 @@ This repository is the development and test home for the SortView Android app, b
 
 ### Current version and status
 
-- **Most recent signed release:** [`v1.7.4`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.4), `versionCode = 28`, with a signed APK.
-- **Current source candidate:** `versionName = 1.7.5`, `versionCode = 29`; target tag after approval is `v1.7.5`. Real-device acceptance remains separate.
+- **Most recent signed release at this branch's base:** [`v1.7.5`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.5), `versionCode = 29`, with a signed APK.
+- **Current source candidate:** `versionName = 1.7.6`, `versionCode = 30`; target tag after CI and merge is `v1.7.6`. Real-device acceptance remains separate.
 - **Mismatched tags:** `v1.7.0` and `v1.7.1` both point to commit `3719ada` with app metadata `1.6.5/24`. Release runs `48166927835` and `48176245409` were rejected before building, and neither Release has an APK. Both tags remain untouched and will not be reused.
 - Android and desktop use independent version lines; desktop `v1.10.3` does not make this an Android `v1.10.4` release.
 - **Future public release:** the user's plan is a clean Android snapshot labelled `v1.0.0`, after the app is ready and tested on a device. The exact Android destination repository is to be selected separately; the existing desktop repository will not be overwritten or rewritten.
@@ -66,7 +66,7 @@ This repository is the development and test home for the SortView Android app, b
 
 ### Features
 
-Folder thumbnail gallery, one-tap categorization, non-overwriting transfers with unique names, undo, a media feed with circular range-transfer controls, system-app opening for file types, photo/video/audio/PDF/text previews, category sets, filters, multiple themes, English/Persian localization, and file-integrity scans that distinguish “definitely corrupt” from “suspect.” Suspect items are never auto-selected.
+Folder thumbnail gallery, one-tap categorization, non-overwriting transfers with unique names, undo, a media feed with circular range-transfer controls and customizable action shortcuts, system-app opening for file types, photo/video/audio/PDF/text previews, category sets, filters, multiple themes, English/Persian localization, and file-integrity scans that distinguish “definitely corrupt” from “suspect.” Suspect items are never auto-selected.
 
 ### Download a test APK
 

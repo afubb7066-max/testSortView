@@ -150,8 +150,8 @@ class ScanControllerTest {
         await { !state.value.scanning && state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         File(root, "late.jpg").writeText("x")
         scan.openFolderWithCache(root.path)
-        // The cached (stale) listing appears immediately, then one silent
-        // rescan replaces it — the new file shows up without a scan flag.
+        // The cached (stale) listing appears immediately with the scan flag
+        // set until one silent rescan replaces it with the current listing.
         await { state.value.files.map { it.name } == listOf("a.txt", "late.jpg") }
         assertFalse(state.value.scanning)
         assertEquals(MsgKey.STATUS_SCAN_READY_STATS, state.value.status?.parts?.first()?.msgKey)

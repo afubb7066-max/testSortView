@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -27,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.swipeProgress
@@ -131,7 +134,7 @@ internal fun BoxScope.FeedScrims() {
     )
 }
 
-/** Top header: close button, current folder name + index/sent counter, busy spinner, settings. */
+/** Top header: close button, folder/index, unpinned first/last navigation, tools, and settings. */
 @Composable
 internal fun BoxScope.FeedTopBar(
     currentFile: SortFile?,
@@ -140,9 +143,14 @@ internal fun BoxScope.FeedTopBar(
     feedSentTotal: Int,
     busy: Boolean,
     onBack: () -> Unit,
+    onGoToFirst: () -> Unit,
+    onGoToLast: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenTools: () -> Unit = {},
+    pinnedActions: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
+    val selectedActions = remember(pinnedActions) { FeedShortcutPreferences.normalize(pinnedActions) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,11 +184,36 @@ internal fun BoxScope.FeedTopBar(
                 style = MaterialTheme.typography.labelSmall,
             )
         }
+        if (totalFiles > 0 && FeedShortcutPreferences.FIRST_FILE !in selectedActions) {
+            IconButton(onClick = onGoToFirst) {
+                Icon(
+                    painter = remember { jumpToFirstPainter(Color.White) },
+                    contentDescription = stringResource(R.string.feed_go_first_file),
+                    tint = Color.White,
+                )
+            }
+        }
+        if (totalFiles > 0 && FeedShortcutPreferences.LAST_FILE !in selectedActions) {
+            IconButton(onClick = onGoToLast) {
+                Icon(
+                    painter = remember { jumpToLastPainter(Color.White) },
+                    contentDescription = stringResource(R.string.feed_go_last_file),
+                    tint = Color.White,
+                )
+            }
+        }
         if (busy) {
             CircularProgressIndicator(
                 modifier = Modifier.size(18.dp).padding(end = 6.dp),
                 color = Color.White,
                 strokeWidth = 2.dp,
+            )
+        }
+        IconButton(onClick = onOpenTools) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.feed_more_tools),
+                tint = Color.White,
             )
         }
         IconButton(onClick = onOpenSettings) {

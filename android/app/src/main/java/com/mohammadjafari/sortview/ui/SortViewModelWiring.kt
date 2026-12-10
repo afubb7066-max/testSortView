@@ -163,11 +163,17 @@ internal fun SortControllerBundle.bootstrap(
     scope: CoroutineScope,
 ) {
     scope.launch {
+        // Publish the saved config before crash-journal recovery, which may
+        // take several seconds. The root UI remains on its startup placeholder
+        // until recovery and initial folder setup are finished below.
+        val folder = settings.applyInitialRestore()
+        settings.saveConfig()
+
+        // Journal recovery must still finish before opening the scan cache:
+        // restored transfer paths cannot race the initial listing.
         val recoveryIncomplete = undoCtl.recoverJournalAtStartup()
         undoCtl.attach()
         undoCtl.reconcileOrphanedTransfers()
-        val folder = settings.applyInitialRestore()
-        settings.saveConfig()
         if (folder.isNotEmpty()) {
             feedSession.openFolder(folder)
             feedReviewed.openFolder(folder)
@@ -178,6 +184,7 @@ internal fun SortControllerBundle.bootstrap(
         if (recoveryIncomplete) {
             state.update { it.copy(status = statusOf(com.mohammadjafari.sortview.core.model.MsgKey.MSG_UNDO_RECOVERY_INCOMPLETE)) }
         }
+        state.update { it.copy(startupReady = true) }
     }
 }
 

@@ -2,7 +2,7 @@ package com.mohammadjafari.sortview.data
 
 /**
  * Ordered feed undo actions. A single-file send is a one-path entry; a range
- * send is one entry containing its paths in feed order, so one rail Undo maps
+ * send is one entry containing its paths in feed order, so one bottom Undo pill maps
  * to one transfer batch.
  *
  * The stack is pure JVM and thread-safe. Re-sending a path moves it to the

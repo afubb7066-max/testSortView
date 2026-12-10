@@ -1,5 +1,23 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.6 — میان‌برهای عملیاتی قابل‌سفارشی‌سازی فید / Customizable feed action shortcuts
+
+### فارسی
+
+- انتخاب، سنجاق و مرتب‌سازی حداکثر پنج اقدام فید: رفتن به ابتدا/انتها، ارسال به دسته، عملیات بازه‌ای، صدا، مرورشدن و بازکردن با. پیش‌فرض سه اقدامِ صدا، مرورشدن و لنگر بازه است.
+- رفتن به اولین/آخرین فایل تا زمان سنجاق‌شدن در سربرگ می‌ماند؛ داک دسته‌های مقصد مستقل است، ابزارها در سربرگ می‌مانند و Undo به‌صورت pill پایین صفحه نمایش داده می‌شود.
+- هنگام شروع، صفحه تا بارگذاری تنظیمات و پایان بازیابی انتقال منتظر می‌ماند؛ فهرست cache کهنه تا پایان اسکن خاموش در حالت بارگذاری می‌ماند و نشست فید با مسیر فایل ذخیره‌شده بازیابی می‌شود، نه index کهنه پس از ناپدیدشدن فایل.
+- برای ذخیره‌سازی و ترتیب میان‌برها، سقف پنج اقدام، نمایش ریل و بازیابی startup/session/scan آزمون رگرسیون اضافه شد.
+- **نسخهٔ ساخت:** `versionName 1.7.6` / `versionCode 30`.
+
+### English
+
+- Pin and reorder up to five feed actions: jump to first/last, send to category, range operations, sound, reviewed state, and Open with. The defaults are sound, reviewed state, and the range anchor.
+- First/last navigation stays in the header until pinned; the destination-category dock remains separate, tools stay in the header, and Undo appears as a bottom pill.
+- Startup waits for saved settings and transfer recovery; a stale cached listing remains in its loading state until the silent rescan completes. Feed position restores by its saved file path, not a stale index when that file has disappeared.
+- Added regression coverage for shortcut persistence/order and the five-action limit, rail rendering, and startup/session/scan restoration.
+- **Build version:** `versionName 1.7.6` / `versionCode 30`.
+
 ## 1.7.5 — دکمه‌های گرد انتقال بازه در ریل فید / Circular range-transfer buttons on the feed rail
 
 ### فارسی
@@ -108,7 +126,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` / `26`، `v1.7.3` / `27` و `v1.7.4` / `28` باقی می‌مانند؛ این کاندید از metadata `1.7.5` / `29` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.5` با APK امضاشده باقی می‌مانند؛ این نسخه از metadata `1.7.6` / `30` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 
