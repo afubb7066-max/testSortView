@@ -7,7 +7,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -50,15 +52,25 @@ class FeedImmersiveModeRegressionTest {
                 }
             }
         }
-        composeRule.mainClock.advanceTimeBy(180)
+        val chromeNodes = composeRule.onAllNodes(hasText("feed rail"))
+        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
+            chromeNodes.fetchSemanticsNodes().size == 1
+        }
         composeRule.onNodeWithText("feed rail").assertIsDisplayed()
 
         composeRule.runOnIdle { mode.value = FeedUiMode.Immersive }
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
+            chromeNodes.fetchSemanticsNodes().isEmpty()
+        }
+        chromeNodes.assertCountEquals(0)
+
         composeRule.runOnIdle { mode.value = FeedUiMode.Normal; peeking.value = true }
-        composeRule.mainClock.advanceTimeBy(500)
+        chromeNodes.assertCountEquals(0)
+
         composeRule.runOnIdle { peeking.value = false }
-        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.mainClock.advanceTimeUntil(timeoutMillis = 1_000) {
+            chromeNodes.fetchSemanticsNodes().size == 1
+        }
         composeRule.onNodeWithText("feed rail").assertIsDisplayed()
     }
 
