@@ -6,6 +6,7 @@ object FeedShortcutPreferences {
 
     const val FIRST_FILE = "first_file"
     const val LAST_FILE = "last_file"
+    /** Legacy persisted ID: Send is a fixed core control and is intentionally excluded from ALL_IDS. */
     const val SEND_TO_CATEGORY = "send_to_category"
     const val TOGGLE_SOUND = "toggle_sound"
     const val TOGGLE_REVIEWED = "toggle_reviewed"
@@ -14,14 +15,13 @@ object FeedShortcutPreferences {
     const val RANGE_ANCHOR = "range_anchor"
     const val OPEN_WITH = "open_with"
 
-    /** Default to three high-value actions; the first/last navigation remains in the header until pinned. */
+    /** Default to three high-value actions; first navigation can stay in the header, while last is rail-only. */
     val DEFAULTS = listOf(TOGGLE_SOUND, TOGGLE_REVIEWED, RANGE_ANCHOR)
 
     /** All actions offered by the shortcut picker, in its canonical display order. */
     val ALL_IDS = listOf(
         FIRST_FILE,
         LAST_FILE,
-        SEND_TO_CATEGORY,
         RANGE_FROM_START,
         RANGE_THROUGH_END,
         RANGE_ANCHOR,

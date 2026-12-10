@@ -8,8 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -106,13 +104,13 @@ class FeedRailLayoutRegressionTest {
     }
 
     @Test
-    fun fivePinnedActionsFitAboveBottomStackAndBelowTheHeaderOnShortScreen() {
+    fun fixedSendAndUndoStayAboveTheBottomDockOnAShortScreen() {
         val pinned = listOf(
             FeedShortcutPreferences.FIRST_FILE,
             FeedShortcutPreferences.LAST_FILE,
-            FeedShortcutPreferences.SEND_TO_CATEGORY,
             FeedShortcutPreferences.RANGE_FROM_START,
             FeedShortcutPreferences.RANGE_THROUGH_END,
+            FeedShortcutPreferences.OPEN_WITH,
         )
         composeRule.setContent {
             MaterialTheme {
@@ -125,12 +123,14 @@ class FeedRailLayoutRegressionTest {
                         currentReviewed = false,
                         pinnedActions = pinned,
                         bottomStackHeight = 160.dp,
+                        feedUndoDepth = 2,
                         onGoToFirst = {},
                         onGoToLast = {},
                         onRangeFromStart = {},
                         onRangeThroughEnd = {},
                         onBeginRange = {},
                         onOpenSend = {},
+                        onUndoLast = {},
                         onToggleSound = {},
                         onToggleReviewed = {},
                         onOpenWith = {},
@@ -140,19 +140,21 @@ class FeedRailLayoutRegressionTest {
             }
         }
 
-        val buttons = composeRule.onAllNodes(hasClickAction())
-        buttons.assertCountEquals(6)
         val root = composeRule.onNodeWithTag("short-root").fetchSemanticsNode().boundsInRoot
+        val send = composeRule.onNodeWithContentDescription("ارسال به دسته")
+            .fetchSemanticsNode().boundsInRoot
+        val undo = composeRule.onNodeWithContentDescription("برگرداندن انتقال")
+            .fetchSemanticsNode().boundsInRoot
         val topGuardPx = with(composeRule.density) { 64.dp.toPx() }
         val bottomStackPx = with(composeRule.density) { 160.dp.toPx() }
         val gapPx = with(composeRule.density) { 8.dp.toPx() }
-        repeat(6) { index ->
-            val bounds = buttons[index].fetchSemanticsNode().boundsInRoot
-            assertTrue("Rail action overlapped the header: $bounds", bounds.top >= root.top + topGuardPx)
-            assertTrue(
-                "Rail action overlapped dock/Undo stack: $bounds",
-                bounds.bottom <= root.bottom - bottomStackPx - gapPx,
-            )
+        val maxBottom = root.bottom - bottomStackPx - gapPx
+
+        assertTrue("Undo should be shown directly below Send: $send vs $undo", undo.center.y > send.center.y)
+        listOf(send, undo).forEach { bounds ->
+            assertTrue("Fixed rail action overlapped the header: $bounds", bounds.top >= root.top + topGuardPx)
+            assertTrue("Fixed rail action overlapped the bottom dock: $bounds", bounds.bottom <= maxBottom)
+            assertTrue("Fixed rail action target is too small: $bounds", bounds.width >= 48f && bounds.height >= 48f)
         }
     }
 

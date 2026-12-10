@@ -51,8 +51,6 @@ class FeedCompactRailRegressionTest {
                             FeedShortcutPreferences.RANGE_FROM_START,
                             FeedShortcutPreferences.RANGE_THROUGH_END,
                             FeedShortcutPreferences.RANGE_ANCHOR,
-                            FeedShortcutPreferences.SEND_TO_CATEGORY,
-                            FeedShortcutPreferences.TOGGLE_SOUND,
                         ),
                         onGoToFirst = {},
                         onGoToLast = {},
@@ -70,7 +68,7 @@ class FeedCompactRailRegressionTest {
         }
 
         val buttons = composeRule.onAllNodes(hasClickAction())
-        buttons.assertCountEquals(6)
+        buttons.assertCountEquals(6) // three optional pins, fixed Send/Undo, and Customize
         val viewportHeightPx = with(composeRule.density) { 600.dp.toPx() }
         val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
         repeat(6) { index ->

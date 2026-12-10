@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Send
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -198,7 +197,6 @@ private fun FeedShortcutOptionIcon(id: String, tint: Color) {
             painter = remember(tint) { jumpToLastPainter(tint) },
             contentDescription = null,
         )
-        FeedShortcutPreferences.SEND_TO_CATEGORY -> Icon(Icons.Filled.Send, contentDescription = null, tint = tint)
         FeedShortcutPreferences.RANGE_FROM_START -> Icon(
             painter = remember(tint) { jumpToFirstPainter(tint) },
             contentDescription = null,

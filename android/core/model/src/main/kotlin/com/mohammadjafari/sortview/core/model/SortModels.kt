@@ -70,7 +70,7 @@ data class SortUiState(
     val startupReady: Boolean = false,
     // bumped every time the user confirms a source-folder selection
     val folderSelectionEvent: Int = 0,
-    // depth of the feed sent-files stack — drives the bottom Undo pill
+    // depth of the feed sent-files stack — drives the fixed rail Undo control
     val feedUndoDepth: Int = 0,
     // cumulative files sent from the feed this session
     val feedSentTotal: Int = 0,

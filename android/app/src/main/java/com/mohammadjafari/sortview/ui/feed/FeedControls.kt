@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -63,13 +64,16 @@ internal fun RailButton(
     badge: Int? = null,
     showLabel: Boolean = true,
     compact: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.width(if (showLabel) 64.dp else 48.dp),
+        modifier = Modifier
+            .width(if (showLabel) 64.dp else 48.dp)
+            .alpha(if (enabled) 1f else 0.45f),
     ) {
         Box(
-            modifier = Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick),
+            modifier = Modifier.size(48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Box(

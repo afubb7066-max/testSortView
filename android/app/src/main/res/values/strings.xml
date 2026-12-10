@@ -95,8 +95,8 @@
     <string name="feed_settings_title">Feed settings</string>
     <string name="feed_quick_dock">Destination categories (up to 6)</string>
     <string name="feed_shortcuts_title">Feed action shortcuts</string>
-    <string name="feed_shortcuts_hint">Pin up to five actions. Categories and Undo stay separate.</string>
-    <string name="feed_shortcuts_info">Navigation can stay in the header or be pinned here. Actions that do not apply to the current file are temporarily hidden. The destination-category dock and Undo control are configured separately.</string>
+    <string name="feed_shortcuts_hint">Pin up to five optional actions. Send and Undo stay fixed.</string>
+    <string name="feed_shortcuts_info">Pin up to five optional actions here. Send and Undo are core controls and cannot be removed; they stay visible and are disabled when unavailable. Go to first stays in the header unless pinned; Go to last is available here when pinned. Optional actions that do not apply to the current file are temporarily hidden. The destination-category dock is separate.</string>
     <string name="feed_shortcuts_info_title">About action shortcuts</string>
     <string name="feed_shortcuts_info_button">Shortcut help</string>
     <string name="feed_shortcuts_reorder">Reorder the %1$s action. Drag to move; accessibility actions move it up or down.</string>
@@ -120,7 +120,6 @@
     <string name="feed_shortcuts_settings_hint">Choose which actions appear on the feed rail and in what order.</string>
     <string name="feed_shortcut_first_hint">Jump to the first file in this feed.</string>
     <string name="feed_shortcut_last_hint">Jump to the last file in this feed.</string>
-    <string name="feed_shortcut_send_hint">Open the category picker for the current file.</string>
     <string name="feed_shortcut_sound_hint">Toggle video and audio playback sound.</string>
     <string name="feed_shortcuts_sound_title">Mute / unmute</string>
     <string name="feed_shortcut_reviewed_hint">Mark or unmark the current file as reviewed.</string>
@@ -128,6 +127,7 @@
     <string name="feed_shortcut_first_label">First</string>
     <string name="feed_shortcut_last_label">Last</string>
     <string name="feed_shortcut_send_label">Send</string>
+    <string name="feed_shortcut_undo_label">Undo</string>
     <string name="feed_shortcut_open_with_label">Open</string>
     <string name="feed_more_tools">More feed tools</string>
     <string name="feed_swipe_left">Swipe left sends to:</string>
