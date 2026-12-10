@@ -5,8 +5,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.test.assertDoesNotExist
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -70,6 +71,6 @@ class FeedRangeRailRtlRegressionTest {
         composeRule.onNodeWithContentDescription("انتخاب از ابتدا تا این فایل").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("انتخاب از این فایل تا انتها").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("شروع انتخاب بازه از این فایل").assertIsDisplayed()
-        composeRule.onNodeWithText("A → B").assertDoesNotExist()
+        composeRule.onAllNodes(hasText("A → B")).assertCountEquals(0)
     }
 }

@@ -9,8 +9,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -93,7 +93,7 @@ class FeedShortcutUiRegressionTest {
 
         val buttons = composeRule.onAllNodes(hasClickAction())
         buttons.assertCountEquals(6) // five selected actions plus the non-pinnable add button
-        composeRule.onNodeWithText("Customize").assertDoesNotExist()
+        composeRule.onAllNodes(hasText("Customize")).assertCountEquals(0)
         val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
         val bounds = (0 until 6).map { buttons[it].fetchSemanticsNode().boundsInRoot }
         val sendCenterY = bounds[3].center.y
@@ -254,9 +254,10 @@ class FeedShortcutUiRegressionTest {
             .fetchSemanticsNode().boundsInRoot.center.y
         assertTrue("Pinned actions should precede available actions", pinnedSectionY < availableSectionY)
         composeRule.onNodeWithText("Pin up to five actions. Categories and Undo stay separate.").assertIsDisplayed()
-        composeRule.onNodeWithText("Choose a start and end (A → B)").assertDoesNotExist()
-        composeRule.onNodeWithText("First/last navigation stays in the header unless you pin either action here.")
-            .assertDoesNotExist()
+        composeRule.onAllNodes(hasText("Choose a start and end (A → B)")).assertCountEquals(0)
+        composeRule.onAllNodes(
+            hasText("First/last navigation stays in the header unless you pin either action here."),
+        ).assertCountEquals(0)
         composeRule.onNodeWithContentDescription("Shortcut help").performClick()
         composeRule.onNodeWithText("About action shortcuts").assertIsDisplayed()
         composeRule.onNodeWithText(
@@ -265,6 +266,7 @@ class FeedShortcutUiRegressionTest {
     }
 
     @Test
+    @OptIn(ExperimentalTestApi::class)
     fun pinnedShortcutCanBeReorderedWithTalkBackActions() {
         val selected = mutableStateOf(
             listOf(
@@ -322,7 +324,7 @@ class FeedShortcutUiRegressionTest {
             "Reorder the Go to first file action. Drag to move; accessibility actions move it up or down.",
         ).performTouchInput {
             down(center)
-            moveBy(Offset(0f, dragDistancePx), durationMillis = 300)
+            moveBy(Offset(0f, dragDistancePx), delayMillis = 300)
             up()
         }
         composeRule.runOnIdle {

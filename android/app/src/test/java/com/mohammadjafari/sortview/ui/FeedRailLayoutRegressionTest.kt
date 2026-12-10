@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
@@ -10,7 +11,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -151,7 +151,7 @@ class FeedRailLayoutRegressionTest {
     }
 
     @androidx.compose.runtime.Composable
-    private fun renderRail(position: String, bottomStackHeight: androidx.compose.ui.unit.Dp) {
+    private fun BoxScope.renderRail(position: String, bottomStackHeight: androidx.compose.ui.unit.Dp) {
         FeedRightRail(
             currentFile = video,
             currentIsMedia = true,
