@@ -1,4 +1,4 @@
-package com.mohammadjafari.sortview.ui
+package com.mohammadjafari.sortview.integrity
 
 import com.mohammadjafari.sortview.core.controller.FolderScanLifecycle
 import com.mohammadjafari.sortview.core.model.SortUiState

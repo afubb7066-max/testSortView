@@ -7,6 +7,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
+import com.mohammadjafari.sortview.integrity.AutoQuickScanCoordinator
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.transfer.TransferService
 import com.mohammadjafari.sortview.core.controller.AppSettings

@@ -1,5 +1,6 @@
 package com.mohammadjafari.sortview.ui
 
+import com.mohammadjafari.sortview.integrity.AutoQuickScanCoordinator
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.data.FeedPrefs
