@@ -1,5 +1,23 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.8 — کنترل‌های اصلی ثابت فید / Fixed core feed controls
+
+### فارسی
+
+- دکمه‌های اصلی «ارسال» و «برگرداندن انتقال» همیشه در ریل به‌صورت دایره‌ای و خارج از فهرست میان‌برهای قابل‌ویرایش دیده می‌شوند؛ واگرد مستقیماً زیر ارسال است و تا زمان وجود سابقه غیرفعال می‌ماند.
+- ارسال از گزینه‌های سنجاق‌شدنی حذف شد و شناسهٔ قدیمی آن هنگام نرمال‌سازی ترجیحات کنار گذاشته می‌شود.
+- دکمهٔ «رفتن به آخرین فایل» از نوار بالایی برداشته شد تا فقط یک‌بار و در ریلِ سنجاق‌شده نمایش داده شود.
+- آزمون‌های رگرسیون برای ثابت‌ماندن ارسال/واگرد، ترتیب دکمه‌ها، صفحهٔ تنظیم میان‌برها و سربرگ به‌روزرسانی شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.8` / `versionCode 32`.
+
+### English
+
+- Fixed circular Send and Undo controls are always visible outside the editable shortcut list; Undo sits directly below Send and is disabled until history exists.
+- Send was removed from pinnable options, and its legacy saved pin is discarded during preference normalization.
+- Removed Go to last file from the top bar so it appears only once, on the rail when pinned.
+- Updated regressions for fixed Send/Undo controls, their order, shortcut editing, and top-bar navigation.
+- **Build version:** `versionName 1.7.8` / `versionCode 32`.
+
 ## 1.7.7 — بهبود ریل و ژست‌های فید / Feed rail and gesture improvements
 
 ### فارسی
@@ -148,7 +166,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.6` با APK امضاشده باقی می‌مانند؛ این نسخه از metadata `1.7.7` / `31` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.7` با APK امضاشده باقی می‌مانند؛ این نسخه از metadata `1.7.8` / `32` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 

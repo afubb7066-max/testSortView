@@ -238,7 +238,7 @@ class FeedController(
                 state.update { it.copy(errorPaths = it.errorPaths + path) }
                 return@launch
             }
-            // v1.3.0: record the send for the bottom Undo pill (the stack behind
+            // v1.3.0: record the send for the fixed rail Undo action (the stack behind
             // [undoFeedLast]) and for the session counter + the send-sheet
             // "most used" sort. Push AFTER doEnqueue so a cancelled settle
             // never pollutes the stack.
@@ -279,8 +279,8 @@ class FeedController(
      *    just-started send has reported back and sealed its round.
      *
      * v1.3.0: ALSO removes [path] from the feed sent-files stack — the
-     * Snackbar Undo and the bottom Undo pill share it, so restoring a file one
-     * way must make the other way forget it (no double restore).
+     * Snackbar Undo and the fixed rail Undo action share it, so restoring a file
+     * one way must make the other way forget it (no double restore).
      */
     fun undoFeedSend(path: String) {
         // v1.4.0: StateFlow conflation on sub-millisecond transfers can
@@ -336,7 +336,7 @@ class FeedController(
     }
 
     /**
-     * v1.3.0: the bottom Undo pill — restores the MOST RECENTLY SENT file from
+     * v1.3.0: the fixed rail Undo action — restores the MOST RECENTLY SENT file from
      * the feed, whatever is on screen right now (the v1.2.0 button keyed
      * on the visible file, which after the auto-advance is never the sent
      * one, so it could never find its undo round).

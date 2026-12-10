@@ -8,11 +8,12 @@ import org.junit.Test
 class FeedShortcutPreferencesTest {
 
     @Test
-    fun `defaults stay small and keep first and last available as selectable actions`() {
+    fun `defaults stay small and keep navigation selectable but core send fixed`() {
         assertEquals(3, FeedShortcutPreferences.DEFAULTS.size)
         assertTrue(FeedShortcutPreferences.DEFAULTS.size <= FeedShortcutPreferences.MAX_PINNED)
         assertTrue(FeedShortcutPreferences.FIRST_FILE in FeedShortcutPreferences.ALL_IDS)
         assertTrue(FeedShortcutPreferences.LAST_FILE in FeedShortcutPreferences.ALL_IDS)
+        assertTrue(FeedShortcutPreferences.SEND_TO_CATEGORY !in FeedShortcutPreferences.ALL_IDS)
     }
 
     @Test
@@ -34,9 +35,9 @@ class FeedShortcutPreferencesTest {
             listOf(
                 FeedShortcutPreferences.LAST_FILE,
                 FeedShortcutPreferences.FIRST_FILE,
-                FeedShortcutPreferences.SEND_TO_CATEGORY,
                 FeedShortcutPreferences.RANGE_ANCHOR,
                 FeedShortcutPreferences.TOGGLE_SOUND,
+                FeedShortcutPreferences.OPEN_WITH,
             ),
             normalized,
         )
@@ -48,11 +49,11 @@ class FeedShortcutPreferencesTest {
         val pins = listOf(
             FeedShortcutPreferences.FIRST_FILE,
             FeedShortcutPreferences.LAST_FILE,
-            FeedShortcutPreferences.SEND_TO_CATEGORY,
+            FeedShortcutPreferences.OPEN_WITH,
         )
         assertEquals(
             listOf(
-                FeedShortcutPreferences.SEND_TO_CATEGORY,
+                FeedShortcutPreferences.OPEN_WITH,
                 FeedShortcutPreferences.FIRST_FILE,
                 FeedShortcutPreferences.LAST_FILE,
             ),

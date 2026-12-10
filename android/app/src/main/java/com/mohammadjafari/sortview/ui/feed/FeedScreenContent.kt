@@ -148,7 +148,6 @@ internal fun FeedScreenContent(
                         busy = screen.appState.busy,
                         onBack = actions.onBack,
                         onGoToFirst = actions.onGoToFirst,
-                        onGoToLast = actions.onGoToLast,
                         onOpenSettings = actions.onOpenSettings,
                         onOpenTools = actions.onOpenTools,
                         onToggleImmersive = actions.onToggleImmersive,
@@ -187,6 +186,7 @@ internal fun FeedScreenContent(
                         onRangeThroughEnd = actions.onRangeThroughEnd,
                         onBeginRange = actions.onBeginRange,
                         onOpenWith = actions.onOpenWith,
+                        onUndoLast = actions.onUndoLast,
                     )
                     FeedBottomOverlay(
                         snackbar = screen.snackbar,
@@ -196,8 +196,6 @@ internal fun FeedScreenContent(
                         currentFile = screen.currentFile,
                         leftCat = screen.leftCat,
                         rightCat = screen.rightCat,
-                        feedUndoDepth = screen.appState.feedUndoDepth,
-                        onUndoLast = actions.onUndoLast,
                         showQuickDock = screen.prefs.showQuickDock,
                         quickCats = screen.quickCats,
                         categoryAvatars = screen.prefs.categoryAvatars,

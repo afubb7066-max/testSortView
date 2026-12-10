@@ -77,6 +77,7 @@ internal fun BoxScope.FeedRailAndTools(
     onRangeThroughEnd: () -> Unit,
     onBeginRange: () -> Unit,
     onOpenWith: (SortFile) -> Unit,
+    onUndoLast: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -95,6 +96,8 @@ internal fun BoxScope.FeedRailAndTools(
         onRangeThroughEnd = onRangeThroughEnd,
         onBeginRange = onBeginRange,
         onOpenSend = onOpenSend,
+        onUndoLast = onUndoLast,
+        feedUndoDepth = state.feedUndoDepth,
         onToggleSound = onToggleSound,
         onToggleReviewed = { file -> toggleReviewedWithUndo(vm, file.path, scope, snackbar, context) },
         onOpenWith = { file -> onOpenWith(file) },

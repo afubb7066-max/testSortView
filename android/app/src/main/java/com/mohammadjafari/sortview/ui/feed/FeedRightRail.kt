@@ -33,7 +33,7 @@ internal const val FEED_RIGHT_RAIL_LAYOUT_TEST_TAG = "feed-right-rail-layout"
 private val RAIL_TOP_GUARD = 64.dp
 private val RAIL_BOTTOM_GAP = 8.dp
 
-/** Only user-pinned operational actions appear on the rail; categories and Undo remain separate. */
+/** Optional pinned actions scroll above fixed Send and Undo controls on the feed rail. */
 @androidx.compose.runtime.Composable
 internal fun BoxScope.FeedRightRail(
     currentFile: SortFile?,
@@ -54,6 +54,8 @@ internal fun BoxScope.FeedRightRail(
     onToggleReviewed: (SortFile) -> Unit,
     onOpenWith: (SortFile) -> Unit,
     onCustomizeShortcuts: () -> Unit,
+    feedUndoDepth: Int = 0,
+    onUndoLast: () -> Unit = {},
 ) {
     val firstDescription = stringResource(R.string.feed_go_first_file)
     val lastDescription = stringResource(R.string.feed_go_last_file)
@@ -67,6 +69,8 @@ internal fun BoxScope.FeedRightRail(
     val firstLabel = stringResource(R.string.feed_shortcut_first_label)
     val lastLabel = stringResource(R.string.feed_shortcut_last_label)
     val sendLabel = stringResource(R.string.feed_shortcut_send_label)
+    val undoDescription = stringResource(R.string.btn_undo_move)
+    val undoLabel = stringResource(R.string.feed_shortcut_undo_label)
     val openWithLabel = stringResource(R.string.feed_shortcut_open_with_label)
     val selectedActions = androidx.compose.runtime.remember(pinnedActions) {
         FeedShortcutPreferences.normalize(pinnedActions)
@@ -92,6 +96,7 @@ internal fun BoxScope.FeedRightRail(
                     .padding(bottom = bottomStackHeight + RAIL_BOTTOM_GAP)
                     .height(railHeight),
                 horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
             ) {
                 Column(
                     modifier = Modifier
@@ -125,16 +130,6 @@ internal fun BoxScope.FeedRightRail(
                                         )
                                     },
                                     label = lastLabel,
-                                    showLabel = !compact,
-                                )
-                            }
-                            FeedShortcutPreferences.SEND_TO_CATEGORY -> if (currentFile != null) {
-                                RailButton(
-                                    onClick = onOpenSend,
-                                    icon = {
-                                        Icon(Icons.Filled.Send, contentDescription = sendDescription, tint = Color.White)
-                                    },
-                                    label = sendLabel,
                                     showLabel = !compact,
                                 )
                             }
@@ -228,6 +223,28 @@ internal fun BoxScope.FeedRightRail(
                         }
                     }
                 }
+                RailButton(
+                    onClick = onOpenSend,
+                    icon = {
+                        Icon(Icons.Filled.Send, contentDescription = sendDescription, tint = Color.White)
+                    },
+                    label = sendLabel,
+                    showLabel = !compact,
+                    enabled = currentFile != null,
+                )
+                RailButton(
+                    onClick = onUndoLast,
+                    icon = {
+                        Icon(
+                            painter = androidx.compose.runtime.remember { undoPainter(Color.White) },
+                            contentDescription = undoDescription,
+                        )
+                    },
+                    label = undoLabel,
+                    badge = feedUndoDepth.takeIf { it > 1 },
+                    showLabel = !compact,
+                    enabled = feedUndoDepth > 0,
+                )
                 RailButton(
                     onClick = onCustomizeShortcuts,
                     icon = {

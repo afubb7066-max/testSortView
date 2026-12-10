@@ -75,9 +75,9 @@ class FeedShortcutControllerTest {
         val expected = listOf(
             FeedShortcutPreferences.LAST_FILE,
             FeedShortcutPreferences.FIRST_FILE,
-            FeedShortcutPreferences.SEND_TO_CATEGORY,
             FeedShortcutPreferences.RANGE_ANCHOR,
             FeedShortcutPreferences.TOGGLE_SOUND,
+            FeedShortcutPreferences.OPEN_WITH,
         )
 
         try {

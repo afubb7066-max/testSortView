@@ -64,7 +64,7 @@ class FeedShortcutUiRegressionTest {
             FeedShortcutPreferences.RANGE_FROM_START,
             FeedShortcutPreferences.RANGE_THROUGH_END,
             FeedShortcutPreferences.RANGE_ANCHOR,
-            FeedShortcutPreferences.SEND_TO_CATEGORY,
+            FeedShortcutPreferences.OPEN_WITH,
             FeedShortcutPreferences.TOGGLE_SOUND,
         )
         composeRule.setContent {
@@ -87,21 +87,25 @@ class FeedShortcutUiRegressionTest {
                         onToggleReviewed = { actions += "reviewed" },
                         onOpenWith = { actions += "open-with" },
                         onCustomizeShortcuts = { actions += "customize" },
+                        feedUndoDepth = 2,
+                        onUndoLast = { actions += "undo" },
                     )
                 }
             }
         }
 
         val buttons = composeRule.onAllNodes(hasClickAction())
-        buttons.assertCountEquals(6) // five selected actions plus the non-pinnable add button
+        buttons.assertCountEquals(8) // five optional pins, fixed Send/Undo, and the non-pinnable add button
         composeRule.onAllNodes(hasText("Customize")).assertCountEquals(0)
         val minimumTargetPx = with(composeRule.density) { 48.dp.toPx() }
-        val bounds = (0 until 6).map { buttons[it].fetchSemanticsNode().boundsInRoot }
-        val sendCenterY = bounds[3].center.y
+        val bounds = (0 until 8).map { buttons[it].fetchSemanticsNode().boundsInRoot }
+        val sendCenterY = bounds[5].center.y
+        val undoCenterY = bounds[6].center.y
+        assertTrue("Undo should sit directly below fixed Send", undoCenterY > sendCenterY)
         assertTrue("Range-from-start shortcut should be above Send", bounds[0].center.y < sendCenterY)
         assertTrue("Range-through-end shortcut should be above Send", bounds[1].center.y < sendCenterY)
         assertTrue("Range-anchor shortcut should be above Send", bounds[2].center.y < sendCenterY)
-        repeat(6) { index ->
+        repeat(8) { index ->
             val button = buttons[index]
             button.assertIsDisplayed()
             button.assertHasClickAction()
@@ -115,14 +119,23 @@ class FeedShortcutUiRegressionTest {
         }
         composeRule.runOnIdle {
             assertEquals(
-                listOf("from-start", "through-end", "range-anchor", "send", "sound", "customize"),
+                listOf(
+                    "from-start",
+                    "through-end",
+                    "range-anchor",
+                    "open-with",
+                    "sound",
+                    "send",
+                    "undo",
+                    "customize",
+                ),
                 actions,
             )
         }
     }
 
     @Test
-    fun feedTopBarFirstAndLastButtonsAreSeparateNavigationActions() {
+    fun feedTopBarKeepsFirstNavigationButOmitsGoToLast() {
         val actions = mutableListOf<String>()
         val currentFile = SortFile(
             path = "/storage/emulated/0/reels/clip.mp4",
@@ -140,7 +153,6 @@ class FeedShortcutUiRegressionTest {
                         busy = false,
                         onBack = {},
                         onGoToFirst = { actions += "first" },
-                        onGoToLast = { actions += "last" },
                         onOpenSettings = {},
                     )
                 }
@@ -150,14 +162,14 @@ class FeedShortcutUiRegressionTest {
         composeRule.onNodeWithContentDescription("Go to first file")
             .assertIsDisplayed()
             .performClick()
-        composeRule.onNodeWithContentDescription("Go to last file")
-            .assertIsDisplayed()
-            .performClick()
-        composeRule.runOnIdle { assertEquals(listOf("first", "last"), actions) }
+        composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Go to last file")),
+        ).assertCountEquals(0)
+        composeRule.runOnIdle { assertEquals(listOf("first"), actions) }
     }
 
     @Test
-    fun pinningFirstAndLastMovesThemFromHeaderIntoTheActionRail() {
+    fun pinnedFirstMovesIntoRailAndLastAppearsOnlyThere() {
         val actions = mutableListOf<String>()
         val currentFile = SortFile("/media/clip.mp4", "clip.mp4", MediaGroup.VIDEO)
         val pinned = listOf(FeedShortcutPreferences.FIRST_FILE, FeedShortcutPreferences.LAST_FILE)
@@ -172,7 +184,6 @@ class FeedShortcutUiRegressionTest {
                         busy = false,
                         onBack = {},
                         onGoToFirst = { actions += "first" },
-                        onGoToLast = { actions += "last" },
                         onOpenSettings = {},
                         pinnedActions = pinned,
                     )
@@ -199,6 +210,9 @@ class FeedShortcutUiRegressionTest {
         }
 
         composeRule.onNodeWithContentDescription("Go to first file").assertIsDisplayed().performClick()
+        composeRule.onAllNodes(
+            SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Go to last file")),
+        ).assertCountEquals(1)
         composeRule.onNodeWithContentDescription("Go to last file").assertIsDisplayed().performClick()
         composeRule.runOnIdle { assertEquals(listOf("first", "last"), actions) }
     }
@@ -228,11 +242,31 @@ class FeedShortcutUiRegressionTest {
             assertTrue(FeedShortcutPreferences.FIRST_FILE in selected.value)
             assertTrue(FeedShortcutPreferences.LAST_FILE in selected.value)
         }
-        val sendPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY)
-        shortcuts.performScrollToNode(hasTestTag(sendPinTag))
-        composeRule.onNodeWithTag(sendPinTag).assertIsNotEnabled()
+        val openWithPinTag = feedShortcutPinTestTag(FeedShortcutPreferences.OPEN_WITH)
+        shortcuts.performScrollToNode(hasTestTag(openWithPinTag))
+        composeRule.onNodeWithTag(openWithPinTag).assertIsNotEnabled()
         composeRule.onAllNodes(hasText("Maximum of five actions. Remove one to pin another."))
             .assertCountEquals(1)
+    }
+
+    @Test
+    fun sendAndUndoStayOutsideTheEditableShortcutList() {
+        val selected = mutableStateOf(listOf(FeedShortcutPreferences.SEND_TO_CATEGORY))
+        composeRule.setContent {
+            MaterialTheme {
+                FeedShortcutManagerSheet(
+                    pinnedActions = selected.value,
+                    onPinnedActionsChange = { selected.value = it },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(
+            hasTestTag(feedShortcutPinTestTag(FeedShortcutPreferences.SEND_TO_CATEGORY)),
+        ).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Send to category")).assertCountEquals(0)
+        composeRule.onAllNodes(hasText("Undo move")).assertCountEquals(0)
     }
 
     @Test
@@ -254,7 +288,7 @@ class FeedShortcutUiRegressionTest {
         val availableSectionY = composeRule.onNodeWithText("Available actions")
             .fetchSemanticsNode().boundsInRoot.center.y
         assertTrue("Pinned actions should precede available actions", pinnedSectionY < availableSectionY)
-        composeRule.onNodeWithText("Pin up to five actions. Categories and Undo stay separate.").assertIsDisplayed()
+        composeRule.onNodeWithText("Pin up to five optional actions. Send and Undo stay fixed.").assertIsDisplayed()
         composeRule.onAllNodes(hasText("Choose a start and end (A → B)")).assertCountEquals(0)
         composeRule.onAllNodes(
             hasText("First/last navigation stays in the header unless you pin either action here."),
@@ -262,7 +296,7 @@ class FeedShortcutUiRegressionTest {
         composeRule.onNodeWithContentDescription("Shortcut help").performClick()
         composeRule.onNodeWithText("About action shortcuts").assertIsDisplayed()
         composeRule.onNodeWithText(
-            "Navigation can stay in the header or be pinned here. Actions that do not apply to the current file are temporarily hidden. The destination-category dock and Undo control are configured separately.",
+            "Pin up to five optional actions here. Send and Undo are core controls and cannot be removed; they stay visible and are disabled when unavailable. Go to first stays in the header unless pinned; Go to last is available here when pinned. Optional actions that do not apply to the current file are temporarily hidden. The destination-category dock is separate.",
         ).assertIsDisplayed()
     }
 
@@ -273,7 +307,7 @@ class FeedShortcutUiRegressionTest {
             listOf(
                 FeedShortcutPreferences.FIRST_FILE,
                 FeedShortcutPreferences.LAST_FILE,
-                FeedShortcutPreferences.SEND_TO_CATEGORY,
+                FeedShortcutPreferences.OPEN_WITH,
             ),
         )
         composeRule.setContent {
@@ -294,7 +328,7 @@ class FeedShortcutUiRegressionTest {
                 listOf(
                     FeedShortcutPreferences.LAST_FILE,
                     FeedShortcutPreferences.FIRST_FILE,
-                    FeedShortcutPreferences.SEND_TO_CATEGORY,
+                    FeedShortcutPreferences.OPEN_WITH,
                 ),
                 selected.value,
             )
@@ -307,7 +341,7 @@ class FeedShortcutUiRegressionTest {
             listOf(
                 FeedShortcutPreferences.FIRST_FILE,
                 FeedShortcutPreferences.LAST_FILE,
-                FeedShortcutPreferences.SEND_TO_CATEGORY,
+                FeedShortcutPreferences.OPEN_WITH,
             ),
         )
         composeRule.setContent {
@@ -333,7 +367,7 @@ class FeedShortcutUiRegressionTest {
                 listOf(
                     FeedShortcutPreferences.LAST_FILE,
                     FeedShortcutPreferences.FIRST_FILE,
-                    FeedShortcutPreferences.SEND_TO_CATEGORY,
+                    FeedShortcutPreferences.OPEN_WITH,
                 ),
                 selected.value,
             )

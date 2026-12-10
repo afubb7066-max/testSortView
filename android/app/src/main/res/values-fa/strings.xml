@@ -95,8 +95,8 @@
     <string name="feed_settings_title">تنظیمات فید</string>
     <string name="feed_quick_dock">دسته‌های مقصد (حداکثر ۶)</string>
     <string name="feed_shortcuts_title">میان‌برهای عملیاتی فید</string>
-    <string name="feed_shortcuts_hint">حداکثر پنج اقدام را سنجاق کنید؛ دسته‌ها و واگرد جدا هستند.</string>
-    <string name="feed_shortcuts_info">میان‌برهای رفتن به ابتدا و انتها می‌توانند در سربرگ بمانند یا به این ریل سنجاق شوند. اقدامی که برای فایل فعلی کاربرد ندارد موقتاً پنهان می‌شود. داک دسته‌های مقصد و واگرد جداگانه تنظیم می‌شوند.</string>
+    <string name="feed_shortcuts_hint">حداکثر پنج عمل اختیاری را سنجاق کنید؛ ارسال و واگرد ثابت می‌مانند.</string>
+    <string name="feed_shortcuts_info">حداکثر پنج عمل اختیاری را اینجا سنجاق کنید. ارسال و واگرد از کنترل‌های اصلی‌اند، همیشه دیده می‌شوند و هنگام نبود امکان اجرا غیرفعال‌اند. رفتن به اولین فایل تا زمان سنجاق‌شدن در سربرگ می‌ماند؛ رفتن به آخرین فایل پس از سنجاق‌شدن در این ریل نمایش داده می‌شود. عمل‌های اختیاری نامربوط به فایل فعلی موقتاً پنهان می‌شوند. داک دسته‌های مقصد جداست.</string>
     <string name="feed_shortcuts_info_title">دربارهٔ میان‌برها</string>
     <string name="feed_shortcuts_info_button">راهنمای میان‌برها</string>
     <string name="feed_shortcuts_reorder">برای مرتب‌کردن اقدام «%1$s» بکشید؛ با فرمان‌های دسترس‌پذیری آن را بالا یا پایین ببرید.</string>
@@ -120,7 +120,6 @@
     <string name="feed_shortcuts_settings_hint">انتخاب کنید کدام اقدام‌ها و با چه ترتیبی در ریل فید نمایش داده شوند.</string>
     <string name="feed_shortcut_first_hint">رفتن به اولین فایل این فید.</string>
     <string name="feed_shortcut_last_hint">رفتن به آخرین فایل این فید.</string>
-    <string name="feed_shortcut_send_hint">باز کردن انتخاب‌گر دسته برای فایل فعلی.</string>
     <string name="feed_shortcut_sound_hint">قطع یا وصل صدای ویدیو و صوت.</string>
     <string name="feed_shortcuts_sound_title">قطع یا وصل صدا</string>
     <string name="feed_shortcut_reviewed_hint">زدن یا برداشتن نشان مرور برای فایل فعلی.</string>
@@ -128,6 +127,7 @@
     <string name="feed_shortcut_first_label">اول</string>
     <string name="feed_shortcut_last_label">آخر</string>
     <string name="feed_shortcut_send_label">ارسال</string>
+    <string name="feed_shortcut_undo_label">واگرد</string>
     <string name="feed_shortcut_open_with_label">بازکردن</string>
     <string name="feed_more_tools">ابزارهای بیشتر فید</string>
     <string name="feed_swipe_left">کشیدن به چپ بفرستد به:</string>

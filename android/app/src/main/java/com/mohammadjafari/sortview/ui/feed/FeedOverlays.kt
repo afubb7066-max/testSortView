@@ -134,7 +134,7 @@ internal fun BoxScope.FeedScrims() {
     )
 }
 
-/** Top header: close button, folder/index, unpinned first/last navigation, tools, and settings. */
+/** Top header: close button, folder/index, unpinned first-file navigation, tools, and settings. */
 @Composable
 internal fun BoxScope.FeedTopBar(
     currentFile: SortFile?,
@@ -144,7 +144,6 @@ internal fun BoxScope.FeedTopBar(
     busy: Boolean,
     onBack: () -> Unit,
     onGoToFirst: () -> Unit,
-    onGoToLast: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTools: () -> Unit = {},
     onToggleImmersive: () -> Unit = {},
@@ -190,15 +189,6 @@ internal fun BoxScope.FeedTopBar(
                 Icon(
                     painter = remember { jumpToFirstPainter(Color.White) },
                     contentDescription = stringResource(R.string.feed_go_first_file),
-                    tint = Color.White,
-                )
-            }
-        }
-        if (totalFiles > 0 && FeedShortcutPreferences.LAST_FILE !in selectedActions) {
-            IconButton(onClick = onGoToLast) {
-                Icon(
-                    painter = remember { jumpToLastPainter(Color.White) },
-                    contentDescription = stringResource(R.string.feed_go_last_file),
                     tint = Color.White,
                 )
             }
