@@ -62,32 +62,37 @@ internal fun RailButton(
     label: String,
     badge: Int? = null,
     showLabel: Boolean = true,
+    compact: Boolean = false,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.width(if (showLabel) 64.dp else 48.dp),
     ) {
         Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.35f))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                .clickable(role = Role.Button, onClick = onClick),
+            modifier = Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            icon()
-            if (badge != null && badge > 0) {
-                Text(
-                    text = badge.toString(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
-                )
+            Box(
+                modifier = Modifier
+                    .size(if (compact) 36.dp else 48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = if (compact) 0.22f else 0.35f))
+                    .border(1.dp, Color.White.copy(alpha = if (compact) 0.18f else 0.25f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                icon()
+                if (badge != null && badge > 0) {
+                    Text(
+                        text = badge.toString(),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
         }
         if (showLabel) {

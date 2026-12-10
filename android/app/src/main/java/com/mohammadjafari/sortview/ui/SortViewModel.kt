@@ -299,6 +299,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPinnedFeedActions(ids: List<String>) = feed.setPinnedFeedActions(ids)
 
+    fun setFeedRailPosition(position: String) = feed.setFeedRailPosition(position)
+
     fun setFeedSoundOn(on: Boolean) = feed.setFeedSoundOn(on)
 
     fun setFeedAutoplay(on: Boolean) = feed.setFeedAutoplay(on)

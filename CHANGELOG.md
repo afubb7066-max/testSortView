@@ -1,5 +1,27 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.7 — بهبود ریل و ژست‌های فید / Feed rail and gesture improvements
+
+### فارسی
+
+- جایگاه فیزیکی ریل فید را می‌توان چپ یا راست انتخاب کرد (پیش‌فرض راست)؛ اندازه‌گیری ریل با نوار پایین هماهنگ است و در چیدمان RTL نیز آزموده شد.
+- متن انتخاب بازه روشن‌تر شد: «از اینجا» برای شروع و «تا اینجا» برای پایان؛ راهنمای مبدأ و مقصد نیز بومی‌سازی شده است.
+- مرتب‌سازی میان‌برهای سنجاق‌شده با کشیدن و با اقدام‌های دسترس‌پذیری انجام می‌شود؛ برچسب reorder برای TalkBack نام محلی اقدام را اعلام می‌کند.
+- حالت Immersive و Peek، پنهان‌کردن chrome فید، کنترل خروج و Back، بازگردانی وضعیت قبلی نوارهای سیستم و خط پیشرفت ویدیو را پوشش می‌دهند.
+- دوبارضربهٔ seek دیگر پخش را ناخواسته دو بار تغییر نمی‌دهد؛ حالت‌های موقت Peek و سرعت ۲× هنگام لغو ژست پاک‌سازی می‌شوند.
+- آزمون‌های رگرسیون برای انتخاب چپ/راست در RTL، چیدمان فشرده، بازه، مرتب‌سازی دسترس‌پذیر، Peek و Immersive اضافه شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.7` / `versionCode 31`.
+
+### English
+
+- Choose the feed rail's physical left or right side (right by default); its measured layout accounts for the bottom bar and is covered in RTL.
+- Clarified range copy: “from here” starts a selection and “through here” finishes it, with localized anchor and destination guidance.
+- Reorder pinned shortcuts by dragging or accessibility actions; TalkBack now announces each action's localized name for the reorder control.
+- Immersive and Peek modes hide feed chrome, provide exit and Back handling, restore the previous system-bar state, and show video progress during Peek.
+- Double-tap seeking no longer toggles playback twice; transient Peek and 2× speed states are cleared when gestures are cancelled.
+- Added regressions for physical rail placement in RTL, compact layout, range copy, accessible reordering, Peek, and Immersive mode.
+- **Build version:** `versionName 1.7.7` / `versionCode 31`.
+
 ## 1.7.6 — میان‌برهای عملیاتی قابل‌سفارشی‌سازی فید / Customizable feed action shortcuts
 
 ### فارسی
@@ -126,7 +148,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.5` با APK امضاشده باقی می‌مانند؛ این نسخه از metadata `1.7.6` / `30` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.6` با APK امضاشده باقی می‌مانند؛ این نسخه از metadata `1.7.7` / `31` استفاده می‌کند. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 

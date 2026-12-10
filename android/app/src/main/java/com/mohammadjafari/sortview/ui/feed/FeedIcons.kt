@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 
 /**
- * Canvas-drawn vector painters for the feed rail (`undo`, `mute`, `openWith`).
+ * Canvas-drawn vector painters for feed actions, navigation, and range controls.
  * Kept lightweight so `material-icons-extended` (~10 MB) stays out of the APK.
  */
 internal fun undoPainter(color: Color): Painter = object : Painter() {
@@ -89,6 +89,37 @@ internal fun openWithPainter(color: Color): Painter = object : Painter() {
     }
 }
 
+/** Four corner strokes used for the header's enter-full-screen action. */
+internal fun fullscreenPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val stroke = 2f
+        val cap = StrokeCap.Round
+        drawLine(color, Offset(4f, 9f), Offset(4f, 4f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(4f, 4f), Offset(9f, 4f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(15f, 4f), Offset(20f, 4f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(20f, 4f), Offset(20f, 9f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(4f, 15f), Offset(4f, 20f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(4f, 20f), Offset(9f, 20f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(15f, 20f), Offset(20f, 20f), strokeWidth = stroke, cap = cap)
+        drawLine(color, Offset(20f, 15f), Offset(20f, 20f), strokeWidth = stroke, cap = cap)
+    }
+}
+
+/** Range bracket glyph: two endpoints connected by a vertical span (no language-dependent letters/arrows). */
+internal fun rangeAnchorPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        drawLine(color, Offset(6f, 4f), Offset(6f, 20f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawLine(color, Offset(6f, 4f), Offset(17f, 4f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawLine(color, Offset(6f, 20f), Offset(17f, 20f), strokeWidth = 2f, cap = StrokeCap.Round)
+        drawCircle(color, radius = 2.3f, center = Offset(17f, 4f))
+        drawCircle(color, radius = 2.3f, center = Offset(17f, 20f))
+    }
+}
+
 /** Arrow into the top boundary of the vertical feed (jump to its first file). */
 internal fun jumpToFirstPainter(color: Color): Painter = object : Painter() {
     override val intrinsicSize: Size = Size(24f, 24f)
@@ -112,5 +143,20 @@ internal fun jumpToLastPainter(color: Color): Painter = object : Painter() {
         drawLine(color, Offset(12f, 5f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
         drawLine(color, Offset(8f, 11f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
         drawLine(color, Offset(16f, 11f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
+    }
+}
+
+/** Two columns of dots make a compact, locale-neutral drag grip. */
+internal fun dragHandlePainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val radius = 1.7f
+        drawCircle(color, radius, Offset(8f, 6f))
+        drawCircle(color, radius, Offset(16f, 6f))
+        drawCircle(color, radius, Offset(8f, 12f))
+        drawCircle(color, radius, Offset(16f, 12f))
+        drawCircle(color, radius, Offset(8f, 18f))
+        drawCircle(color, radius, Offset(16f, 18f))
     }
 }

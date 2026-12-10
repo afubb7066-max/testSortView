@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.data
 
 import java.io.File
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -41,6 +42,8 @@ data class FeedPrefs(
     val recentPickerPaths: List<String> = emptyList(),
     /** User-pinned operational actions on the feed rail; separate from destination quickCategories. */
     val pinnedFeedActions: List<String> = FeedShortcutPreferences.DEFAULTS,
+    /** Physical edge for the feed action rail; defaults right even in RTL. */
+    val feedRailPosition: String = FeedRailPosition.RIGHT,
 )
 
 class AndroidPrefs(filesDir: File) {

@@ -61,12 +61,14 @@
              rotation only re-layouts the grid AND (from v1.1.0 on) would
              reset the full-screen vertical feed mid-browse. The sorting flow
              is vertical-first on a phone, and landscape adds nothing to a
-             file-sorting list. tools:ignore keeps the lint
+             file-sorting list. adjustResize dispatches IME insets so the feed
+             can keep its measured bottom stack clear. tools:ignore keeps the
              LockedOrientationActivity warning out of release builds. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
             tools:ignore="LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

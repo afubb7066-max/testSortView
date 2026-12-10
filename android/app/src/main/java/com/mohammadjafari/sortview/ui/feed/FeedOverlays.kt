@@ -147,6 +147,7 @@ internal fun BoxScope.FeedTopBar(
     onGoToLast: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTools: () -> Unit = {},
+    onToggleImmersive: () -> Unit = {},
     pinnedActions: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
@@ -213,6 +214,13 @@ internal fun BoxScope.FeedTopBar(
             Icon(
                 Icons.Filled.MoreVert,
                 contentDescription = stringResource(R.string.feed_more_tools),
+                tint = Color.White,
+            )
+        }
+        IconButton(onClick = onToggleImmersive, enabled = currentFile != null) {
+            Icon(
+                painter = remember { fullscreenPainter(Color.White) },
+                contentDescription = stringResource(R.string.feed_fullscreen),
                 tint = Color.White,
             )
         }

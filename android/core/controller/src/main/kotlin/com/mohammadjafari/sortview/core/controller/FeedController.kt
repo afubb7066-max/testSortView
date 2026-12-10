@@ -1,13 +1,12 @@
 package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.MsgKey
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
-import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
-import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
@@ -45,7 +44,10 @@ class FeedController(
 
     private val _feedPrefs = MutableStateFlow(
         loadPrefs().let { prefs ->
-            prefs.copy(pinnedFeedActions = FeedShortcutPreferences.normalize(prefs.pinnedFeedActions))
+            prefs.copy(
+                pinnedFeedActions = FeedShortcutPreferences.normalize(prefs.pinnedFeedActions),
+                feedRailPosition = FeedRailPosition.normalize(prefs.feedRailPosition),
+            )
         },
     )
     val feedPrefs: StateFlow<FeedPrefs> = _feedPrefs
@@ -75,6 +77,7 @@ class FeedController(
     )
     val feedBatchReports: StateFlow<List<FeedBatchSendReport>> get() = feedBatchSender.reports
     private val categoryBookkeeping = FeedCategoryBookkeeping(scope, { _feedPrefs.value }, ::saveFeedPrefs)
+    private val quickCategoryCreator = FeedQuickCategoryCreator(state, config, destinationValidator)
 
     // ---------------- feed preferences (android_prefs.json) ----------------
 
@@ -104,6 +107,10 @@ class FeedController(
     /** Replace the ordered action pins on the feed rail (max five, unknown IDs removed). */
     fun setPinnedFeedActions(ids: List<String>) =
         saveFeedPrefs(_feedPrefs.value.copy(pinnedFeedActions = FeedShortcutPreferences.normalize(ids)))
+
+    /** Keep the shortcut rail on a chosen physical edge (default right, independent of locale). */
+    fun setFeedRailPosition(position: String) =
+        saveFeedPrefs(_feedPrefs.value.copy(feedRailPosition = FeedRailPosition.normalize(position)))
 
     private fun saveFeedPrefs(p: FeedPrefs) {
         _feedPrefs.value = p
@@ -351,42 +358,9 @@ class FeedController(
         return paths
     }
 
-    /**
-     * Create a category from a quick-create surface using the exact
-     * destination path entered or picked by the user. No parent is derived
-     * from the source folder: app-layer volume validation rejects paths
-     * outside mounted storage and the volume root itself.
-     */
-    fun quickAddCategory(name: String, destinationPath: String): QuickCategoryAddResult {
-        val trimmedName = name.trim()
-        if (trimmedName.isEmpty()) return QuickCategoryAddResult.EMPTY_NAME
-        val categoryName = Paths.safeFilenameStem(trimmedName)
-        val rawPath = destinationPath.trim()
-        if (rawPath.isEmpty()) return QuickCategoryAddResult.EMPTY_DESTINATION
-
-        val target = File(rawPath)
-        if (!destinationValidator.isValidDestination(target)) return QuickCategoryAddResult.INVALID_DESTINATION
-        val targetPath = try {
-            target.canonicalPath
-        } catch (_: Exception) {
-            target.absolutePath
-        }
-        val targetFile = File(targetPath)
-        val st = state.value
-        val exists = st.categories.any {
-            Paths.samePath(File(it.path), targetFile) || it.name.equals(categoryName, ignoreCase = true)
-        }
-        if (exists) return QuickCategoryAddResult.DUPLICATE
-        state.update {
-            it.copy(
-                categories = normalizeCategories(it.categories + Category(categoryName, targetPath)),
-                invalidCategoryPaths = it.invalidCategoryPaths - targetPath,
-                status = statusOf(MsgKey.MSG_CATEGORY_ADDED),
-            )
-        }
-        config.saveConfig()
-        return QuickCategoryAddResult.ADDED
-    }
+    /** Create a category at the exact destination entered or picked by the user. */
+    fun quickAddCategory(name: String, destinationPath: String): QuickCategoryAddResult =
+        quickCategoryCreator.add(name, destinationPath)
 
     // ---------------- category preference bookkeeping ----------------
 

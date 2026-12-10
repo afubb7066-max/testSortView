@@ -112,6 +112,7 @@ internal fun FeedScreenOverlays(
             onSetAutoplay = { vm.setFeedAutoplay(it) },
             onSetLoop = { vm.setFeedLoop(it) },
             onSetShowQuickDock = { vm.setShowQuickDock(it) },
+            onSetRailPosition = { vm.setFeedRailPosition(it) },
             onCustomizeShortcuts = {
                 overlay.showSettings = false
                 overlay.showShortcutManager = true

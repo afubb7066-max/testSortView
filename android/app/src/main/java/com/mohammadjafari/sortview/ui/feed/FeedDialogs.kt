@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.ui.resolveStatus
 import com.mohammadjafari.sortview.core.model.Category
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.toggleFeedTypeFilter
@@ -142,6 +143,7 @@ internal fun FeedSettingsDialog(
     onSetAutoplay: (Boolean) -> Unit,
     onSetLoop: (Boolean) -> Unit,
     onSetShowQuickDock: (Boolean) -> Unit,
+    onSetRailPosition: (String) -> Unit,
     onCustomizeShortcuts: () -> Unit,
     onSetTypeFilter: (List<String>) -> Unit,
     onToggleQuickCategory: (String) -> Unit,
@@ -165,6 +167,22 @@ internal fun FeedSettingsDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.feed_show_quick_dock), style = MaterialTheme.typography.labelLarge)
                 SwitchRow(prefs.showQuickDock, onChecked = onSetShowQuickDock)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.feed_rail_position), style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val railPosition = FeedRailPosition.normalize(prefs.feedRailPosition)
+                    FilterChip(
+                        selected = railPosition == FeedRailPosition.LEFT,
+                        onClick = { onSetRailPosition(FeedRailPosition.LEFT) },
+                        label = { Text(stringResource(R.string.feed_rail_position_left)) },
+                    )
+                    FilterChip(
+                        selected = railPosition == FeedRailPosition.RIGHT,
+                        onClick = { onSetRailPosition(FeedRailPosition.RIGHT) },
+                        label = { Text(stringResource(R.string.feed_rail_position_right)) },
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),

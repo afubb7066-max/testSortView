@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -111,9 +113,14 @@ internal fun BoxScope.FeedBottomOverlay(
     categoryAvatars: Map<String, String>,
     onSendCategory: (Category) -> Unit,
     onLongPressCategory: (Category) -> Unit,
+    onHeightMeasured: (Int) -> Unit = {},
 ) {
     Column(
-        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .imePadding()
+            .onSizeChanged { onHeightMeasured(it.height) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SnackbarHost(hostState = snackbar, modifier = Modifier.padding(horizontal = 12.dp))

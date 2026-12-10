@@ -44,6 +44,25 @@ class FeedShortcutPreferencesTest {
     }
 
     @Test
+    fun `move reorders valid pins and ignores invalid positions`() {
+        val pins = listOf(
+            FeedShortcutPreferences.FIRST_FILE,
+            FeedShortcutPreferences.LAST_FILE,
+            FeedShortcutPreferences.SEND_TO_CATEGORY,
+        )
+        assertEquals(
+            listOf(
+                FeedShortcutPreferences.SEND_TO_CATEGORY,
+                FeedShortcutPreferences.FIRST_FILE,
+                FeedShortcutPreferences.LAST_FILE,
+            ),
+            FeedShortcutPreferences.move(pins, 2, 0),
+        )
+        assertEquals(pins, FeedShortcutPreferences.move(pins, -1, 0))
+        assertEquals(pins, FeedShortcutPreferences.move(pins, 0, 3))
+    }
+
+    @Test
     fun `normalization accepts an empty selection`() {
         assertTrue(FeedShortcutPreferences.normalize(emptyList()).isEmpty())
     }

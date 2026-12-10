@@ -1,5 +1,6 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.data.FeedPrefs
 import kotlinx.serialization.json.Json
@@ -33,6 +34,7 @@ class FeedPrefsTest {
         assertTrue(p.quickCategories.isEmpty())
         assertEquals(FeedShortcutPreferences.DEFAULTS, p.pinnedFeedActions)
         assertTrue(p.pinnedFeedActions.size <= FeedShortcutPreferences.MAX_PINNED)
+        assertEquals(FeedRailPosition.RIGHT, p.feedRailPosition)
         // v1.3.0 fields: no avatars yet, no usage history, the quick dock
         // shown, the swipe guide not seen.
         assertTrue(p.categoryAvatars.isEmpty())
@@ -57,6 +59,7 @@ class FeedPrefsTest {
                 FeedShortcutPreferences.LAST_FILE,
                 FeedShortcutPreferences.RANGE_ANCHOR,
             ),
+            feedRailPosition = FeedRailPosition.LEFT,
         )
         val text = json.encodeToString(FeedPrefs.serializer(), p)
         val back = json.decodeFromString(FeedPrefs.serializer(), text)
@@ -65,6 +68,8 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"typeFilter\""))
         assertTrue(text.contains("\"language\""))
         assertTrue(text.contains("\"pinnedFeedActions\""))
+        assertTrue(text.contains("\"feedRailPosition\""))
+        assertEquals(FeedRailPosition.LEFT, back.feedRailPosition)
     }
 
     @Test
@@ -95,6 +100,7 @@ class FeedPrefsTest {
             """{"soundOn":false,"quickCategories":["/cat/photos"]}""",
         )
         assertEquals(FeedShortcutPreferences.DEFAULTS, decoded.pinnedFeedActions)
+        assertEquals(FeedRailPosition.RIGHT, decoded.feedRailPosition)
         assertFalse(decoded.soundOn)
     }
 
