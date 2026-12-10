@@ -64,9 +64,13 @@ data class SortUiState(
     val thumbSize: Int = Paths.DEFAULT_THUMB,
     // config-backed theme (desktop THEMES keys, default "dark")
     val theme: String = "dark",
+    /** True once persisted config has been applied to state during cold start. */
+    val initialSettingsLoaded: Boolean = false,
+    /** Root navigation stays gated until config, recovery and initial folder setup finish. */
+    val startupReady: Boolean = false,
     // bumped every time the user confirms a source-folder selection
     val folderSelectionEvent: Int = 0,
-    // depth of the feed sent-files stack — drives the rail Undo button
+    // depth of the feed sent-files stack — drives the bottom Undo pill
     val feedUndoDepth: Int = 0,
     // cumulative files sent from the feed this session
     val feedSentTotal: Int = 0,

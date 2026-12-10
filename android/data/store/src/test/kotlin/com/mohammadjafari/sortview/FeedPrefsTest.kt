@@ -1,5 +1,6 @@
 package com.mohammadjafari.sortview
 
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.data.FeedPrefs
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -30,6 +31,8 @@ class FeedPrefsTest {
         assertNull(p.swipeLeftPath)
         assertNull(p.swipeRightPath)
         assertTrue(p.quickCategories.isEmpty())
+        assertEquals(FeedShortcutPreferences.DEFAULTS, p.pinnedFeedActions)
+        assertTrue(p.pinnedFeedActions.size <= FeedShortcutPreferences.MAX_PINNED)
         // v1.3.0 fields: no avatars yet, no usage history, the quick dock
         // shown, the swipe guide not seen.
         assertTrue(p.categoryAvatars.isEmpty())
@@ -39,7 +42,7 @@ class FeedPrefsTest {
     }
 
     @Test
-    fun `json round trip keeps the v1_2_0 fields`() {
+    fun `json round trip keeps playback and shortcut settings`() {
         val p = FeedPrefs(
             quickCategories = listOf("/storage/emulated/0/Photos"),
             swipeLeftPath = "/storage/emulated/0/Archive",
@@ -49,6 +52,11 @@ class FeedPrefsTest {
             loop = false,
             typeFilter = listOf("IMAGE", "VIDEO"),
             language = "fa",
+            pinnedFeedActions = listOf(
+                FeedShortcutPreferences.FIRST_FILE,
+                FeedShortcutPreferences.LAST_FILE,
+                FeedShortcutPreferences.RANGE_ANCHOR,
+            ),
         )
         val text = json.encodeToString(FeedPrefs.serializer(), p)
         val back = json.decodeFromString(FeedPrefs.serializer(), text)
@@ -56,6 +64,7 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"soundOn\""))
         assertTrue(text.contains("\"typeFilter\""))
         assertTrue(text.contains("\"language\""))
+        assertTrue(text.contains("\"pinnedFeedActions\""))
     }
 
     @Test
@@ -77,6 +86,16 @@ class FeedPrefsTest {
         // The explicit system choice survives a round trip verbatim — the
         // peek short-circuits on it and never consults config.json.
         assertEquals("system", back.language)
+    }
+
+    @Test
+    fun `legacy json gains the default operational shortcut set`() {
+        val decoded = json.decodeFromString(
+            FeedPrefs.serializer(),
+            """{"soundOn":false,"quickCategories":["/cat/photos"]}""",
+        )
+        assertEquals(FeedShortcutPreferences.DEFAULTS, decoded.pinnedFeedActions)
+        assertFalse(decoded.soundOn)
     }
 
     @Test

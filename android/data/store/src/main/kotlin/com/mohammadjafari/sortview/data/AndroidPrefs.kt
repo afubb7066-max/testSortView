@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.data
 
 import java.io.File
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -32,12 +33,14 @@ data class FeedPrefs(
     val categoryAvatars: Map<String, String> = emptyMap(),
     /** v1.3.0: lifetime feed send count per category path. */
     val categoryUsage: Map<String, Int> = emptyMap(),
-    /** v1.3.0: show the bottom quick-shortcut bar. */
+    /** v1.3.0: show the bottom destination-category dock. */
     val showQuickDock: Boolean = true,
     /** v1.3.0: the one-time swipe-quick-send guide has been shown already. */
     val swipeGuideSeen: Boolean = false,
     /** v1.5.1: last folders picked in the storage picker (newest first, max 5). */
     val recentPickerPaths: List<String> = emptyList(),
+    /** User-pinned operational actions on the feed rail; separate from destination quickCategories. */
+    val pinnedFeedActions: List<String> = FeedShortcutPreferences.DEFAULTS,
 )
 
 class AndroidPrefs(filesDir: File) {

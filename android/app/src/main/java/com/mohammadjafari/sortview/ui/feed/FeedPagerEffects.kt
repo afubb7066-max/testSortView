@@ -68,10 +68,10 @@ internal fun FeedPagerEffects(
         if (reviewedStoreReady && !scanning) vm.checkReviewedPage(file.path)
     }
 
-    LaunchedEffect(sessionKey, feedFiles) {
+    LaunchedEffect(sessionKey, feedFiles, scanning) {
         val current = session ?: return@LaunchedEffect
         val key = sessionKey ?: return@LaunchedEffect
-        if (restoredSessionKey == key || feedFiles.isEmpty()) return@LaunchedEffect
+        if (restoredSessionKey == key || feedFiles.isEmpty() || scanning) return@LaunchedEffect
         pagerState.scrollToPage(FeedSessionCoordinator.restoreIndex(current, feedFiles))
         restoredSessionKey = key
     }

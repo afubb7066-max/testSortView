@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,32 +27,44 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.SortFile
 
-/** Three range actions sit above the five existing send, undo, sound, reviewed, and tools actions. */
+/** Only user-pinned operational actions appear on the rail; destination categories stay in QuickDock. */
 @Composable
 internal fun BoxScope.FeedRightRail(
     currentFile: SortFile?,
     currentIsMedia: Boolean,
     soundOn: Boolean,
-    feedUndoDepth: Int,
     reviewedReady: Boolean,
     currentReviewed: Boolean,
+    pinnedActions: List<String>,
+    onGoToFirst: () -> Unit,
+    onGoToLast: () -> Unit,
     onRangeFromStart: () -> Unit,
     onRangeThroughEnd: () -> Unit,
     onBeginRange: () -> Unit,
     onOpenSend: () -> Unit,
-    onUndoLast: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleReviewed: (SortFile) -> Unit,
-    onOpenTools: () -> Unit,
+    onOpenWith: (SortFile) -> Unit,
+    onCustomizeShortcuts: () -> Unit,
 ) {
+    val firstDescription = stringResource(R.string.feed_go_first_file)
+    val lastDescription = stringResource(R.string.feed_go_last_file)
+    val sendDescription = stringResource(R.string.feed_send_title)
     val fromStartDescription = stringResource(R.string.feed_range_rail_start)
     val throughEndDescription = stringResource(R.string.feed_range_rail_end)
     val anchorDescription = stringResource(R.string.feed_range_rail_anchor)
     val fromStartLabel = stringResource(R.string.feed_range_rail_start_label)
     val throughEndLabel = stringResource(R.string.feed_range_rail_end_label)
     val anchorLabel = stringResource(R.string.feed_range_rail_anchor_label)
+    val firstLabel = stringResource(R.string.feed_shortcut_first_label)
+    val lastLabel = stringResource(R.string.feed_shortcut_last_label)
+    val sendLabel = stringResource(R.string.feed_shortcut_send_label)
+    val openWithLabel = stringResource(R.string.feed_shortcut_open_with_label)
+    val customizeLabel = stringResource(R.string.feed_shortcuts_customize_label)
+    val selectedActions = remember(pinnedActions) { FeedShortcutPreferences.normalize(pinnedActions) }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val compact = maxHeight < 680.dp
@@ -64,131 +76,163 @@ internal fun BoxScope.FeedRightRail(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (tight) 4.dp else 8.dp),
         ) {
-            if (currentFile != null) {
-                RailButton(
-                    onClick = onRangeFromStart,
-                    icon = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Filled.KeyboardArrowLeft,
-                                contentDescription = fromStartDescription,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = fromStartLabel,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                            )
-                        }
-                    },
-                    label = fromStartLabel,
-                    showLabel = false,
-                )
-                RailButton(
-                    onClick = onRangeThroughEnd,
-                    icon = {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                Icons.Filled.KeyboardArrowRight,
-                                contentDescription = throughEndDescription,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = throughEndLabel,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                            )
-                        }
-                    },
-                    label = throughEndLabel,
-                    showLabel = false,
-                )
-                RailButton(
-                    onClick = onBeginRange,
-                    icon = {
-                        Text(
-                            text = anchorLabel,
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.semantics { contentDescription = anchorDescription },
+            selectedActions.forEach { action ->
+                when (action) {
+                    FeedShortcutPreferences.FIRST_FILE -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onGoToFirst,
+                            icon = {
+                                Icon(
+                                    painter = remember { jumpToFirstPainter(Color.White) },
+                                    contentDescription = firstDescription,
+                                )
+                            },
+                            label = firstLabel,
+                            showLabel = !compact,
                         )
-                    },
-                    label = anchorLabel,
-                    showLabel = false,
-                )
+                    }
+                    FeedShortcutPreferences.LAST_FILE -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onGoToLast,
+                            icon = {
+                                Icon(
+                                    painter = remember { jumpToLastPainter(Color.White) },
+                                    contentDescription = lastDescription,
+                                )
+                            },
+                            label = lastLabel,
+                            showLabel = !compact,
+                        )
+                    }
+                    FeedShortcutPreferences.SEND_TO_CATEGORY -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onOpenSend,
+                            icon = {
+                                Icon(Icons.Filled.Send, contentDescription = sendDescription, tint = Color.White)
+                            },
+                            label = sendLabel,
+                            showLabel = !compact,
+                        )
+                    }
+                    FeedShortcutPreferences.RANGE_FROM_START -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onRangeFromStart,
+                            icon = {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowLeft,
+                                        contentDescription = fromStartDescription,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = fromStartLabel,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                    )
+                                }
+                            },
+                            label = fromStartLabel,
+                            showLabel = false,
+                        )
+                    }
+                    FeedShortcutPreferences.RANGE_THROUGH_END -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onRangeThroughEnd,
+                            icon = {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        Icons.Filled.KeyboardArrowRight,
+                                        contentDescription = throughEndDescription,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = throughEndLabel,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                    )
+                                }
+                            },
+                            label = throughEndLabel,
+                            showLabel = false,
+                        )
+                    }
+                    FeedShortcutPreferences.RANGE_ANCHOR -> if (currentFile != null) {
+                        RailButton(
+                            onClick = onBeginRange,
+                            icon = {
+                                Text(
+                                    text = anchorLabel,
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.semantics { contentDescription = anchorDescription },
+                                )
+                            },
+                            label = anchorLabel,
+                            showLabel = false,
+                        )
+                    }
+                    FeedShortcutPreferences.TOGGLE_SOUND -> if (currentIsMedia) {
+                        RailButton(
+                            onClick = onToggleSound,
+                            icon = {
+                                Icon(
+                                    painter = remember(soundOn) { mutePainter(!soundOn, Color.White) },
+                                    contentDescription = stringResource(
+                                        if (soundOn) R.string.feed_mute else R.string.feed_unmute,
+                                    ),
+                                )
+                            },
+                            label = stringResource(if (soundOn) R.string.feed_mute else R.string.feed_unmute),
+                            showLabel = !compact,
+                        )
+                    }
+                    FeedShortcutPreferences.TOGGLE_REVIEWED -> if (currentFile != null && reviewedReady) {
+                        RailButton(
+                            onClick = { onToggleReviewed(currentFile) },
+                            icon = {
+                                Icon(
+                                    imageVector = if (currentReviewed) Icons.Filled.CheckCircle else Icons.Filled.Check,
+                                    contentDescription = stringResource(
+                                        if (currentReviewed) R.string.feed_reviewed_unmark
+                                        else R.string.feed_reviewed_mark,
+                                    ),
+                                    tint = if (currentReviewed) MaterialTheme.colorScheme.primary else Color.White,
+                                )
+                            },
+                            label = stringResource(R.string.feed_reviewed_title),
+                            showLabel = !compact,
+                        )
+                    }
+                    FeedShortcutPreferences.OPEN_WITH -> if (currentFile != null) {
+                        RailButton(
+                            onClick = { onOpenWith(currentFile) },
+                            icon = {
+                                Icon(
+                                    painter = remember { openWithPainter(Color.White) },
+                                    contentDescription = stringResource(R.string.feed_open_with),
+                                )
+                            },
+                            label = openWithLabel,
+                            showLabel = !compact,
+                        )
+                    }
+                    else -> Unit
+                }
             }
             RailButton(
-                onClick = onOpenSend,
+                onClick = onCustomizeShortcuts,
                 icon = {
                     Icon(
-                        Icons.Filled.Send,
-                        contentDescription = stringResource(R.string.feed_send_title),
+                        Icons.Filled.Add,
+                        contentDescription = stringResource(R.string.feed_shortcuts_customize),
                         tint = Color.White,
                     )
                 },
-                label = stringResource(R.string.feed_send_title),
-                showLabel = !compact,
-            )
-            if (feedUndoDepth > 0) {
-                RailButton(
-                    onClick = onUndoLast,
-                    icon = {
-                        Icon(
-                            painter = remember { undoPainter(Color.White) },
-                            contentDescription = stringResource(R.string.btn_undo_move),
-                        )
-                    },
-                    label = stringResource(R.string.btn_undo_move),
-                    badge = feedUndoDepth.takeIf { it > 1 },
-                    showLabel = !compact,
-                )
-            }
-            if (currentIsMedia) {
-                RailButton(
-                    onClick = onToggleSound,
-                    icon = {
-                        Icon(
-                            painter = remember(soundOn) { mutePainter(!soundOn, Color.White) },
-                            contentDescription = stringResource(
-                                if (soundOn) R.string.feed_mute else R.string.feed_unmute,
-                            ),
-                        )
-                    },
-                    label = stringResource(if (soundOn) R.string.feed_mute else R.string.feed_unmute),
-                    showLabel = !compact,
-                )
-            }
-            if (currentFile != null && reviewedReady) {
-                RailButton(
-                    onClick = { onToggleReviewed(currentFile) },
-                    icon = {
-                        Icon(
-                            imageVector = if (currentReviewed) Icons.Filled.CheckCircle else Icons.Filled.Check,
-                            contentDescription = stringResource(
-                                if (currentReviewed) R.string.feed_reviewed_unmark
-                                else R.string.feed_reviewed_mark,
-                            ),
-                            tint = if (currentReviewed) MaterialTheme.colorScheme.primary else Color.White,
-                        )
-                    },
-                    label = stringResource(R.string.feed_reviewed_title),
-                    showLabel = !compact,
-                )
-            }
-            RailButton(
-                onClick = onOpenTools,
-                icon = {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.feed_tools_title),
-                        tint = Color.White,
-                    )
-                },
-                label = stringResource(R.string.feed_tools_title),
+                label = customizeLabel,
                 showLabel = !compact,
             )
         }

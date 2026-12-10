@@ -88,3 +88,29 @@ internal fun openWithPainter(color: Color): Painter = object : Painter() {
         drawLine(color, Offset(20f, 4f), Offset(20f, 9.5f), strokeWidth = 2f, cap = StrokeCap.Round)
     }
 }
+
+/** Arrow into the top boundary of the vertical feed (jump to its first file). */
+internal fun jumpToFirstPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val cap = StrokeCap.Round
+        drawLine(color, Offset(6f, 5f), Offset(18f, 5f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(12f, 19f), Offset(12f, 9f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(8f, 13f), Offset(12f, 9f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(16f, 13f), Offset(12f, 9f), strokeWidth = 2f, cap = cap)
+    }
+}
+
+/** Arrow into the bottom boundary of the vertical feed (jump to its last file). */
+internal fun jumpToLastPainter(color: Color): Painter = object : Painter() {
+    override val intrinsicSize: Size = Size(24f, 24f)
+
+    override fun DrawScope.onDraw() {
+        val cap = StrokeCap.Round
+        drawLine(color, Offset(6f, 19f), Offset(18f, 19f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(12f, 5f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(8f, 11f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
+        drawLine(color, Offset(16f, 11f), Offset(12f, 15f), strokeWidth = 2f, cap = cap)
+    }
+}

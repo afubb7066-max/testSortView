@@ -275,6 +275,7 @@ class ScanController<T : Any>(
             state.update {
                 it.copy(
                     files = files,
+                    scanning = false,
                     status = statusOf(MsgKey.STATUS_SCAN_READY_STATS, "n" to files.size, "s" to secs),
                 )
             }
@@ -292,7 +293,9 @@ class ScanController<T : Any>(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            state.update { it.copy(status = statusOf(MsgKey.MSG_SCAN_FAILED)) }
+            state.update {
+                it.copy(scanning = false, status = statusOf(MsgKey.MSG_SCAN_FAILED))
+            }
         }
     }
 
@@ -338,7 +341,11 @@ class ScanController<T : Any>(
             state.update {
                 it.copy(
                     files = files,
-                    scanning = false,
+                    // Keep restoration behind a stale-cache rescan. Its saved
+                    // path may have been moved out of the folder, and using
+                    // its old index before the fresh list arrives can land
+                    // the pager on an unrelated item.
+                    scanning = !fresh,
                     foundCount = files.size,
                     // Selection resets mirror [scanFolder] — a pick of a
                     // DIFFERENT folder must not inherit the old rows'

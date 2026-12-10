@@ -3,6 +3,7 @@
          (desktop/app_i18n.py). Android-specific strings (marked) follow the
          same tone. RTL layout follows the fa locale automatically. -->
     <string name="app_name">SortView</string>
+    <string name="app_loading_settings">در حال بارگذاری تنظیمات ذخیره‌شده…</string>
 
     <!-- header / left panel -->
     <string name="btn_change_folder">تغییر پوشه</string>
@@ -92,7 +93,36 @@
          مقصدهای سوایپ قابل تنظیم. -->
     <string name="btn_feed">فید</string>
     <string name="feed_settings_title">تنظیمات فید</string>
-    <string name="feed_quick_dock">میان‌برهای سریع (حداکثر ۶)</string>
+    <string name="feed_quick_dock">دسته‌های مقصد (حداکثر ۶)</string>
+    <string name="feed_shortcuts_title">میان‌برهای عملیاتی فید</string>
+    <string name="feed_shortcuts_hint">حداکثر پنج اقدام را به ریل کناری سنجاق کنید. واگرد بالای داک می‌ماند، ابزارها در سربرگ‌اند و دسته‌های مقصد جداگانه تنظیم می‌شوند.</string>
+    <string name="feed_shortcuts_navigation_hint">رفتن به اولین/آخرین فایل در سربرگ می‌ماند، مگر اینکه آن را از اینجا به ریل سنجاق کنید.</string>
+    <string name="feed_shortcuts_availability_hint">اقدامی که برای فایل فعلی کاربرد نداشته باشد، موقتاً پنهان می‌شود.</string>
+    <string name="feed_shortcuts_pinned_title">سنجاق‌شده به ریل</string>
+    <string name="feed_shortcuts_available_title">اقدام‌های قابل‌انتخاب</string>
+    <string name="feed_shortcuts_none">هنوز اقدامی سنجاق نشده است؛ برای افزودن به ریل، یکی از موارد زیر را انتخاب کنید.</string>
+    <string name="feed_shortcuts_count">%1$d از %2$d سنجاق‌شده</string>
+    <string name="feed_shortcuts_pin">سنجاق به ریل</string>
+    <string name="feed_shortcuts_unpin">برداشتن از ریل</string>
+    <string name="feed_shortcuts_move_up">انتقال به بالا</string>
+    <string name="feed_shortcuts_move_down">انتقال به پایین</string>
+    <string name="feed_shortcuts_limit_reached">حداکثر پنج اقدام مجاز است؛ برای افزودن، یکی را بردارید.</string>
+    <string name="feed_shortcuts_customize">سفارشی‌سازی میان‌برهای عملیاتی</string>
+    <string name="feed_shortcuts_customize_label">سفارشی‌سازی</string>
+    <string name="feed_shortcuts_done">تمام</string>
+    <string name="feed_shortcuts_settings_hint">انتخاب کنید کدام اقدام‌ها و با چه ترتیبی در ریل فید نمایش داده شوند.</string>
+    <string name="feed_shortcut_first_hint">رفتن به اولین فایل این فید.</string>
+    <string name="feed_shortcut_last_hint">رفتن به آخرین فایل این فید.</string>
+    <string name="feed_shortcut_send_hint">باز کردن انتخاب‌گر دسته برای فایل فعلی.</string>
+    <string name="feed_shortcut_sound_hint">قطع یا وصل صدای ویدیو و صوت.</string>
+    <string name="feed_shortcuts_sound_title">قطع یا وصل صدا</string>
+    <string name="feed_shortcut_reviewed_hint">زدن یا برداشتن نشان مرور برای فایل فعلی.</string>
+    <string name="feed_shortcut_open_with_hint">باز کردن فایل فعلی با برنامه‌ای از سیستم.</string>
+    <string name="feed_shortcut_first_label">اول</string>
+    <string name="feed_shortcut_last_label">آخر</string>
+    <string name="feed_shortcut_send_label">ارسال</string>
+    <string name="feed_shortcut_open_with_label">بازکردن</string>
+    <string name="feed_more_tools">ابزارهای بیشتر فید</string>
     <string name="feed_swipe_left">کشیدن به چپ بفرستد به:</string>
     <string name="feed_swipe_right">کشیدن به راست بفرستد به:</string>
     <string name="feed_swipe_off">خاموش</string>
@@ -113,6 +143,8 @@
     <string name="feed_reviewed_undo">واگرد</string>
     <string name="feed_reviewed_update_failed">تغییر وضعیت مرورشدن ممکن نشد</string>
     <string name="feed_tools_title">ابزارها</string>
+    <string name="feed_go_first_file">رفتن به اولین فایل</string>
+    <string name="feed_go_last_file">رفتن به آخرین فایل</string>
     <string name="feed_tools_more">ابزارهای بیشتر</string>
     <string name="feed_show_reviewed">نمایش فایل‌های مرورشده</string>
     <string name="feed_show_reviewed_hint">وقتی خاموش است، فایل مرورشده پس از بررسی اثرانگشت از فید رد می‌شود.</string>
@@ -179,14 +211,14 @@
     <string name="feed_run_confirm_title">اجرای این فایل؟</string>
     <string name="feed_run_confirm_body">«{name}» شبیه برنامه یا اسکریپت است. با یکی از برنامه‌های سیستم باز شود؟</string>
     <string name="feed_run_confirm_yes">اجرا</string>
-    <string name="feed_show_quick_dock">نوار میان‌برهای سریع</string>
+    <string name="feed_show_quick_dock">نمایش داک دسته‌های مقصد</string>
     <string name="feed_swipe_guide_title">ارسال سریع با کشیدن</string>
-    <string name="feed_swipe_guide_body">در تنظیمات فید یک دسته برای «کشیدن به چپ» و یکی برای «کشیدن به راست» انتخاب کنید؛ بعد کافی است فایل را به آن سمت بکشید تا منتقل شود. دکمهٔ هواپیمای کاغذی همهٔ دسته‌ها را باز می‌کند و لمس طولانی روی هر میان‌بر منوی گزینه‌های آن را باز می‌کند.</string>
+    <string name="feed_swipe_guide_body">در تنظیمات فید یک دسته برای «کشیدن به چپ» و یکی برای «کشیدن به راست» انتخاب کنید؛ بعد کافی است فایل را به آن سمت بکشید تا منتقل شود. دکمهٔ هواپیمای کاغذی انتخاب‌گر دسته را باز می‌کند و لمس طولانی روی یک دسته در داک مقصد یا شیت ارسال، گزینه‌های آن را نشان می‌دهد.</string>
     <string name="feed_swipe_guide_cta">تنظیم سوایپ</string>
     <string name="feed_action_swipe_right">برای کشیدن به راست →</string>
     <string name="feed_action_swipe_left">← برای کشیدن به چپ</string>
-    <string name="feed_action_pin">سنجاق به نوار میان‌بر</string>
-    <string name="feed_action_unpin">برداشتن از نوار میان‌بر</string>
+    <string name="feed_action_pin">سنجاق به داک دسته‌های مقصد</string>
+    <string name="feed_action_unpin">برداشتن از داک دسته‌های مقصد</string>
     <string name="feed_action_set_avatar">انتخاب تصویر…</string>
     <string name="feed_action_remove_avatar">حذف تصویر</string>
     <string name="msg_avatar_saved">تصویر دسته ذخیره شد</string>
@@ -203,7 +235,7 @@
     <string name="setup_start_feed">شروع مرتب‌سازی (ریلز)</string>
     <string name="setup_no_categories">هنوز دسته‌ای نیست — اولین دسته را بساز.</string>
     <string name="setup_invalid_categories_warning">مقصد %1$d دسته‌ی ذخیره‌شده نامعتبر یا در دسترس نیست. پیش از انتقال، هر دسته‌ی مشخص‌شده را ویرایش و یک پوشه‌ی قابل‌نوشتن داخل حافظه انتخاب کنید.</string>
-    <string name="setup_feed_hint">تا ۶ میان‌بر سریع پین کن و در صورت نیاز مقصد سوایپ چپ/راست را انتخاب کن (سوایپ تا وقتی مقصدها اینجا یا در تنظیمات فید انتخاب نشوند خاموش است).</string>
+    <string name="setup_feed_hint">حداکثر شش دستهٔ مقصد را در داک پایین سنجاق کنید و در صورت نیاز مقصد کشیدن به چپ/راست را تعیین کنید (سوایپ تا انتخاب مقصدها در اینجا یا تنظیمات فید خاموش است).</string>
     <string name="setup_display">نمایش و زبان</string>
     <string name="setup_language">زبان برنامه</string>
     <string name="setup_open_grid">حالت گرید (چندانتخابی)</string>

@@ -63,10 +63,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Reels-style feed sorting surface, decomposed into focused modules under
- * `ui/feed/` plus pure-JVM presentation helpers in `core.model.FeedLogic`.
- */
+/** Reels-style feed surface composed from focused `ui/feed/` modules and JVM presentation helpers. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit = {}) {
@@ -110,8 +107,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
 
     BackHandler { onBack() }
 
-    fun playsAsMediaVideo(f: SortFile): Boolean =
-        if (f.ext.lowercase() == "ts") videoVerdicts[f.path] ?: false else true
+    fun playsAsMediaVideo(f: SortFile): Boolean = if (f.ext.lowercase() == "ts") videoVerdicts[f.path] ?: false else true
 
     val currentPage = pagerState.currentPage
     val currentFile = feedFiles.getOrNull(currentPage)
@@ -138,9 +134,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     val rightCat = prefs.swipeRightPath?.let { p ->
         st.categories.firstOrNull { Paths.samePath(File(it.path), File(p)) }
     }
-    val quickCats = remember(st.categories, prefs.quickCategories) {
-        resolveQuickCategories(st.categories, prefs.quickCategories, SortViewModel.FEED_QUICK_MAX)
-    }
+    val quickCats = remember(st.categories, prefs.quickCategories) { resolveQuickCategories(st.categories, prefs.quickCategories, SortViewModel.FEED_QUICK_MAX) }
 
     fun sendCurrent(categoryPath: String, categoryName: String) {
         val f = feedFiles.getOrNull(pagerState.currentPage) ?: return
@@ -317,7 +311,11 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
                 feedSentTotal = st.feedSentTotal,
                 busy = st.busy,
                 onBack = onBack,
+                onGoToFirst = { if (feedFiles.isNotEmpty()) scope.launch { pagerState.scrollToPage(0) } },
+                onGoToLast = { if (feedFiles.isNotEmpty()) scope.launch { pagerState.scrollToPage(feedFiles.lastIndex) } },
                 onOpenSettings = { overlay.showSettings = true },
+                onOpenTools = { feedTools.showToolsSheet = true },
+                pinnedActions = prefs.pinnedFeedActions,
             )
             FeedCenterIndicators(
                 pausedNow = playerState.pausedNow,
@@ -339,15 +337,13 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
                 currentFile = currentFile,
                 currentIsMedia = currentIsMedia,
                 soundOn = prefs.soundOn,
-                feedUndoDepth = st.feedUndoDepth,
+                pinnedActions = prefs.pinnedFeedActions,
                 toolsState = feedTools,
                 snackbar = snackbar,
                 onOpenSend = { overlay.quickCategoryDestination = ""; overlay.showSendSheet = true },
-                onUndoLast = {
-                    val restored = vm.undoFeedLast()
-                    if (restored != null) hidden = hidden - restored.toSet()
-                    scrollBackTo = restored?.firstOrNull()
-                },
+                onGoToFirst = { if (feedFiles.isNotEmpty()) scope.launch { pagerState.scrollToPage(0) } },
+                onGoToLast = { if (feedFiles.isNotEmpty()) scope.launch { pagerState.scrollToPage(feedFiles.lastIndex) } },
+                onCustomizeShortcuts = { overlay.showShortcutManager = true },
                 onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },
                 onSelectRange = {
                     rangeUi.initialPaths = null
@@ -368,6 +364,12 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
                 currentFile = currentFile,
                 leftCat = leftCat,
                 rightCat = rightCat,
+                feedUndoDepth = st.feedUndoDepth,
+                onUndoLast = {
+                    val restored = vm.undoFeedLast()
+                    if (restored != null) hidden = hidden - restored.toSet()
+                    scrollBackTo = restored?.firstOrNull()
+                },
                 showQuickDock = prefs.showQuickDock,
                 quickCats = quickCats,
                 categoryAvatars = prefs.categoryAvatars,

@@ -123,7 +123,7 @@ class FeedControllerTest {
         }
     }
 
-    // ---------------- quick dock ----------------
+    // ---------------- quick dock / operational shortcuts ----------------
 
     @Test
     fun toggleQuickCategory_pinsUnpinsAndCapsAtSix() {

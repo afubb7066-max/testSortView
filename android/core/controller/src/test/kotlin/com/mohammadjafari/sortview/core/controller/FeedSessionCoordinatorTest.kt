@@ -90,7 +90,7 @@ class FeedSessionCoordinatorTest {
     }
 
     @Test
-    fun restoreIndexPrefersPathAndClampsIndexFallback() {
+    fun restoreIndexUsesSavedPathAndIgnoresStaleIndexWhenThatPathDisappears() {
         val files = listOf(
             SortFile("/feed/a.jpg", "a.jpg", MediaGroup.IMAGE),
             SortFile("/feed/b.jpg", "b.jpg", MediaGroup.IMAGE),
@@ -104,12 +104,19 @@ class FeedSessionCoordinatorTest {
         )
 
         assertEquals(1, FeedSessionCoordinator.restoreIndex(saved, files))
+        // A transfer removed the saved file. Its pre-transfer index must not
+        // send the user to an unrelated file deep in the shorter feed.
         assertEquals(
-            2,
+            0,
             FeedSessionCoordinator.restoreIndex(
                 saved.copy(lastViewedPath = "/feed/missing.jpg", lastViewedIndex = 99),
                 files,
             ),
+        )
+        // Older sessions that only stored an index retain their clamped fallback.
+        assertEquals(
+            2,
+            FeedSessionCoordinator.restoreIndex(saved.copy(lastViewedPath = null, lastViewedIndex = 99), files),
         )
         assertEquals(0, FeedSessionCoordinator.restoreIndex(saved, emptyList()))
     }

@@ -6,6 +6,7 @@ import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
+import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
@@ -25,19 +26,11 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * v1.5.3 refactor part 5: the feed domain + the android_prefs.json owner
- * extracted from SortViewModel (structure-only move —
- * docs/REFACTOR_PLAN.md).
+ * Feed-domain controller and sole owner of [FeedPrefs] in `android_prefs.json`.
  *
- * Owns [FeedPrefs] exclusively (quick dock pins, swipe targets, sound /
- * autoplay / loop, type filter, language override, avatars mapping) and
- * the feed send surface: the 200 ms settle send ([sendPathToCategory]),
- * its Gmail-style cancel, the Snackbar/rail undo pair
- * ([undoFeedSend] / [undoFeedLast]) and the send-sheet quick category
- * creation. Enqueue and the undo rounds arrive through [UndoController];
- * config writes through [ConfigPort]. Category preference cleanup is
- * delegated to [FeedCategoryBookkeeping]; android_prefs.json remains
- * single-owner (contract #1).
+ * Handles destination/action pins, playback and filter preferences, language/avatar metadata,
+ * feed sends/cancellation/undo, and quick category creation. [UndoController] owns enqueue and
+ * undo rounds; [FeedCategoryBookkeeping] handles category cleanup; [ConfigPort] handles config writes.
  */
 class FeedController(
     private val scope: CoroutineScope,
@@ -50,7 +43,11 @@ class FeedController(
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
 
-    private val _feedPrefs = MutableStateFlow(loadPrefs())
+    private val _feedPrefs = MutableStateFlow(
+        loadPrefs().let { prefs ->
+            prefs.copy(pinnedFeedActions = FeedShortcutPreferences.normalize(prefs.pinnedFeedActions))
+        },
+    )
     val feedPrefs: StateFlow<FeedPrefs> = _feedPrefs
 
     // v1.2.0: feed sends that are still inside their 200 ms settle delay.
@@ -104,6 +101,10 @@ class FeedController(
         saveFeedPrefs(_feedPrefs.value.copy(quickCategories = current))
     }
 
+    /** Replace the ordered action pins on the feed rail (max five, unknown IDs removed). */
+    fun setPinnedFeedActions(ids: List<String>) =
+        saveFeedPrefs(_feedPrefs.value.copy(pinnedFeedActions = FeedShortcutPreferences.normalize(ids)))
+
     private fun saveFeedPrefs(p: FeedPrefs) {
         _feedPrefs.value = p
         scope.launch(Dispatchers.IO) { persistPrefs(p) }
@@ -139,7 +140,7 @@ class FeedController(
     fun setFeedTypeFilter(groups: List<String>) =
         saveFeedPrefs(_feedPrefs.value.copy(typeFilter = groups))
 
-    /** v1.3.0: show / hide the bottom quick-shortcut bar. */
+    /** v1.3.0: show / hide the bottom destination-category dock. */
     fun setShowQuickDock(on: Boolean) =
         saveFeedPrefs(_feedPrefs.value.copy(showQuickDock = on))
 
@@ -230,7 +231,7 @@ class FeedController(
                 state.update { it.copy(errorPaths = it.errorPaths + path) }
                 return@launch
             }
-            // v1.3.0: record the send for the rail Undo (the stack behind
+            // v1.3.0: record the send for the bottom Undo pill (the stack behind
             // [undoFeedLast]) and for the session counter + the send-sheet
             // "most used" sort. Push AFTER doEnqueue so a cancelled settle
             // never pollutes the stack.
@@ -271,7 +272,7 @@ class FeedController(
      *    just-started send has reported back and sealed its round.
      *
      * v1.3.0: ALSO removes [path] from the feed sent-files stack — the
-     * Snackbar Undo and the rail Undo share it, so restoring a file one
+     * Snackbar Undo and the bottom Undo pill share it, so restoring a file one
      * way must make the other way forget it (no double restore).
      */
     fun undoFeedSend(path: String) {
@@ -328,7 +329,7 @@ class FeedController(
     }
 
     /**
-     * v1.3.0: the rail Undo — restores the MOST RECENTLY SENT file from
+     * v1.3.0: the bottom Undo pill — restores the MOST RECENTLY SENT file from
      * the feed, whatever is on screen right now (the v1.2.0 button keyed
      * on the visible file, which after the auto-advance is never the sent
      * one, so it could never find its undo round).

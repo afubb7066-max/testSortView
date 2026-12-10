@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
             // setup screen (and still in the grid header).
             val vm: SortViewModel = viewModel()
             val st by vm.state.collectAsState()
-            SortViewTheme(themeKey = st.theme) {
+            SortViewTheme(themeKey = if (st.initialSettingsLoaded) st.theme else "dark") {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     RootApp(vm)
                 }
@@ -161,78 +162,94 @@ fun RootApp(vm: SortViewModel = viewModel()) {
 
     if (granted) {
         val st by vm.state.collectAsState()
-
-        // v1.2.0 navigation: SETUP (HomeSetupScreen) is the home surface;
-        // FEED is the day-to-day Reels sorter; GRID (SortScreen) stays
-        // reachable as the multi-select management fallback.
-        //
-        // Initial surface: straight into the feed when a user-selected
-        // source folder is already configured (a fresh install lands on
-        // SETUP because no folder exists yet). rememberSaveable keeps the
-        // active surface across rotation and process death.
-        val folderReady = st.folderUserSelected && st.candidateFolder.isNotEmpty()
-        var surface by rememberSaveable {
-            mutableIntStateOf(if (folderReady) SURFACE_FEED else SURFACE_SETUP)
-        }
-        var corruptReturnSurface by rememberSaveable { mutableIntStateOf(SURFACE_SETUP) }
-
-        // v1.2.0 fix of the v1.1.0 first-pick bug: the ViewModel bumps
-        // folderSelectionEvent on EVERY confirmed source-folder pick — the
-        // old "candidateFolder != lastFolder" comparison could never fire
-        // on the first pick (the restored config already carried that
-        // folder), so the fresh-install pick never opened the feed.
-        var lastSelectionSeen by rememberSaveable { mutableIntStateOf(st.folderSelectionEvent) }
-        LaunchedEffect(st.folderSelectionEvent) {
-            if (st.folderSelectionEvent != lastSelectionSeen) {
-                lastSelectionSeen = st.folderSelectionEvent
-                if (st.candidateFolder.isNotEmpty()) surface = SURFACE_FEED
+        if (!st.startupReady) {
+            StartupLoadingSettings()
+        } else {
+            // v1.2.0 navigation: SETUP (HomeSetupScreen) is the home surface;
+            // FEED is the day-to-day Reels sorter; GRID (SortScreen) stays
+            // reachable as the multi-select management fallback.
+            //
+            // Initial surface: straight into the feed when a user-selected
+            // source folder is already configured (a fresh install lands on
+            // SETUP because no folder exists yet). rememberSaveable keeps the
+            // active surface across rotation and process death.
+            val folderReady = st.folderUserSelected && st.candidateFolder.isNotEmpty()
+            var surface by rememberSaveable {
+                mutableIntStateOf(if (folderReady) SURFACE_FEED else SURFACE_SETUP)
             }
-        }
+            var corruptReturnSurface by rememberSaveable { mutableIntStateOf(SURFACE_SETUP) }
 
-        // v1.2.0: the in-app language switch recreates the Activity so
-        // attachBaseContext re-reads the android_prefs.json override.
-        val langPref = vm.feedPrefs.collectAsState().value.language
-        var appliedLanguage by rememberSaveable { mutableStateOf(langPref) }
-        LaunchedEffect(langPref) {
-            if (langPref != appliedLanguage) {
-                appliedLanguage = langPref
-                (context as? Activity)?.recreate()
+            // v1.2.0 fix of the v1.1.0 first-pick bug: the ViewModel bumps
+            // folderSelectionEvent on EVERY confirmed source-folder pick — the
+            // old "candidateFolder != lastFolder" comparison could never fire
+            // on the first pick (the restored config already carried that
+            // folder), so the fresh-install pick never opened the feed.
+            var lastSelectionSeen by rememberSaveable { mutableIntStateOf(st.folderSelectionEvent) }
+            LaunchedEffect(st.folderSelectionEvent) {
+                if (st.folderSelectionEvent != lastSelectionSeen) {
+                    lastSelectionSeen = st.folderSelectionEvent
+                    if (st.candidateFolder.isNotEmpty()) surface = SURFACE_FEED
+                }
             }
-        }
 
-        // v1.4.0: the in-app FolderPickerScreen is gone — folder picks run
-        // the system documents UI (OpenDocumentTree) directly from the
-        // screens that own the buttons.
-        when (surface) {
-            SURFACE_FEED -> FeedScreen(
-                vm,
-                onBack = { surface = SURFACE_SETUP },
-                onOpenCorrupt = {
-                    corruptReturnSurface = SURFACE_FEED
-                    surface = SURFACE_CORRUPT
-                },
-            )
-            SURFACE_GRID -> SortScreen(
-                vm,
-                onOpenFeed = { surface = SURFACE_FEED },
-                onBackToSetup = { surface = SURFACE_SETUP },
-            )
-            SURFACE_CORRUPT -> CorruptFilesScreen(
-                vm,
-                onBack = { surface = corruptReturnSurface },
-            )
-            else -> HomeSetupScreen(
-                vm,
-                onOpenFeed = { surface = SURFACE_FEED },
-                onOpenGrid = { surface = SURFACE_GRID },
-                onOpenCorrupt = {
-                    corruptReturnSurface = SURFACE_SETUP
-                    surface = SURFACE_CORRUPT
-                },
-            )
+            // v1.2.0: the in-app language switch recreates the Activity so
+            // attachBaseContext re-reads the android_prefs.json override.
+            val langPref = vm.feedPrefs.collectAsState().value.language
+            var appliedLanguage by rememberSaveable { mutableStateOf(langPref) }
+            LaunchedEffect(langPref) {
+                if (langPref != appliedLanguage) {
+                    appliedLanguage = langPref
+                    (context as? Activity)?.recreate()
+                }
+            }
+
+            // v1.4.0: the in-app FolderPickerScreen is gone — folder picks run
+            // the system documents UI (OpenDocumentTree) directly from the
+            // screens that own the buttons.
+            when (surface) {
+                SURFACE_FEED -> FeedScreen(
+                    vm,
+                    onBack = { surface = SURFACE_SETUP },
+                    onOpenCorrupt = {
+                        corruptReturnSurface = SURFACE_FEED
+                        surface = SURFACE_CORRUPT
+                    },
+                )
+                SURFACE_GRID -> SortScreen(
+                    vm,
+                    onOpenFeed = { surface = SURFACE_FEED },
+                    onBackToSetup = { surface = SURFACE_SETUP },
+                )
+                SURFACE_CORRUPT -> CorruptFilesScreen(
+                    vm,
+                    onBack = { surface = corruptReturnSurface },
+                )
+                else -> HomeSetupScreen(
+                    vm,
+                    onOpenFeed = { surface = SURFACE_FEED },
+                    onOpenGrid = { surface = SURFACE_GRID },
+                    onOpenCorrupt = {
+                        corruptReturnSurface = SURFACE_SETUP
+                        surface = SURFACE_CORRUPT
+                    },
+                )
+            }
         }
     } else {
         PermissionGate { granted = hasStorageAccess(context) }
+    }
+}
+
+@Composable
+private fun StartupLoadingSettings() {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.app_loading_settings), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

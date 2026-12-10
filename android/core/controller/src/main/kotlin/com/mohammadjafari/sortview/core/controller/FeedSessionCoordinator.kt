@@ -215,14 +215,23 @@ class FeedSessionCoordinator(
     companion object {
         const val POSITION_DEBOUNCE_MS = 500L
 
-        /** Resolve the saved path first; otherwise use the saved index clamped to the feed. */
+        /**
+         * Restore the saved path when it still belongs to the current feed.
+         * A missing saved path means the listing changed (for example, files
+         * were moved out of the source folder), so its old numeric index is
+         * no longer meaningful and must not jump the user deep into the new
+         * list. The index remains a fallback only for legacy sessions that
+         * have never stored a path.
+         */
         fun restoreIndex(session: FolderSession, files: List<SortFile>): Int {
             if (files.isEmpty()) return 0
-            val pathIndex = session.lastViewedPath?.let { savedPath ->
-                files.indexOfFirst { it.path == savedPath }
-            } ?: -1
-            return (pathIndex.takeIf { it >= 0 } ?: session.lastViewedIndex)
-                .coerceIn(0, files.lastIndex)
+            val savedPath = session.lastViewedPath?.takeIf(String::isNotBlank)
+            if (savedPath != null) {
+                return files.indexOfFirst { it.path == savedPath }
+                    .takeIf { it >= 0 }
+                    ?: 0
+            }
+            return session.lastViewedIndex.coerceIn(0, files.lastIndex)
         }
     }
 }
