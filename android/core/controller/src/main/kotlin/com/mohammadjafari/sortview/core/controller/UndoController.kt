@@ -293,7 +293,7 @@ class UndoController(
         onStarted: () -> Unit = {},
     ): Boolean {
         if (roundId.isBlank() || sourcePaths?.isEmpty() == true || undo.isActive) return false
-        undo.reconcileAndSealIfIdle()
+        reconcileAndSealIfIdle()
         undo.popBatchForJournalRound(roundId, sourcePaths)?.let { batch ->
             onStarted()
             runUndoBatch(batch)
@@ -306,7 +306,7 @@ class UndoController(
             val deadline = System.currentTimeMillis() + UNDO_WAIT_MS
             while (System.currentTimeMillis() < deadline) {
                 val ready = withContext(mainDispatcher) {
-                    undo.reconcileAndSealIfIdle()
+                    reconcileAndSealIfIdle()
                     transfer.isIdle() && !undo.hasOpenBatch
                 }
                 if (ready) {
