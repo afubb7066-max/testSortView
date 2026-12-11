@@ -44,6 +44,7 @@ jobs:
           gradle -p android --no-daemon assembleDebug --console=plain 2>&1 \
             | tee "$RUNNER_TEMP/assemble-debug.log"
       - name: JVM unit tests
+        id: jvm-tests
         env:
           TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
@@ -53,6 +54,57 @@ jobs:
             args+=(--tests "$TEST_FILTER")
           fi
           gradle "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+      - name: Report JVM test failures
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.jvm-tests.outcome }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          reports = sorted(Path("android").glob("**/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          failures = []
+          for report in reports:
+              try:
+                  root = ET.parse(report).getroot()
+              except ET.ParseError as error:
+                  failures.append((report.name, f"Could not parse JUnit XML: {error}"))
+                  continue
+              for case in root.findall("testcase"):
+                  for failure in [*case.findall("failure"), *case.findall("error")]:
+                      name = f"{case.get('classname', root.get('name', 'test'))}.{case.get('name', 'unknown')}"
+                      message = failure.get("message", "").strip()
+                      trace = (failure.text or "").strip()
+                      details = " — ".join(part for part in (message, trace.splitlines()[0] if trace else "") if part)
+                      failures.append((name, details or failure.get("type", "JUnit failure")))
+
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if failures:
+              lines = ["### JVM test failures", ""]
+              for name, details in failures:
+                  lines.extend([f"- `{name}`", f"  {details}"])
+                  escaped = (f"{name}: {details}".replace("%", "%25").replace("\r", "%0D")
+                             .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
+                  print(f"::error title=JUnit failure::{escaped}")
+              summary.write_text("\n".join(lines) + "\n")
+          elif os.environ["TEST_OUTCOME"] == "failure":
+              summary.write_text("JVM tests failed, but Gradle produced no JUnit failure XML. Check the compiler/build diagnostics above.\n")
+              print("::warning title=JUnit diagnostics::No JUnit XML failures were available.")
+          else:
+              summary.write_text(f"JVM test outcome: {os.environ['TEST_OUTCOME']}; no test failures reported.\n")
+          PY
+      - name: Upload JVM test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jvm-test-reports-${{ github.run_id }}
+          path: |
+            android/**/build/test-results/testDebugUnitTest/**/*.xml
+            ${{ runner.temp }}/test-debug-unit-test.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Report Kotlin compiler diagnostics
         if: failure()
         run: |
