@@ -154,7 +154,6 @@
     <string name="feed_no_categories">No categories yet — add one below.</string>
     <string name="feed_moved_to">Sent to {name}</string>
     <string name="feed_batch_send_summary">%1$d of %2$d files moved, %3$d failed, %4$d skipped</string>
-    <string name="feed_batch_rejected_active">Another transfer batch is already in progress. This selection was not queued; try again after it finishes.</string>
     <string name="feed_batch_send_failed_files">Not moved: %1$s</string>
     <string name="feed_batch_send_failed_more">%1$s, and %2$d more</string>
     <string name="feed_all_done_title">All files sorted</string>

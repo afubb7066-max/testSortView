@@ -7,10 +7,10 @@ import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.fs.TransferEvent
 import com.mohammadjafari.sortview.fs.TransferSpaceCheck
 import com.mohammadjafari.sortview.fs.TransferSpaceCheckResult
-import com.mohammadjafari.sortview.fs.TransferSpaceDecision
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.update
  */
 class FeedBatchSender(
     private val scope: CoroutineScope,
-    private val state: MutableStateFlow<SortUiState>,
+    internal val state: MutableStateFlow<SortUiState>,
     private val undo: UndoController,
     private val feedUndoStack: FeedUndoStack,
     private val spaceCheck: TransferSpaceCheck = TransferSpaceCheck(),
@@ -36,35 +36,54 @@ class FeedBatchSender(
     private val destinationResolver: FeedDestinationPathResolver = CategoryRootDestinationPathResolver,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private data class MutableFileResult(
+    internal data class MutableFileResult(
         val path: String,
         var status: FeedBatchFileStatus,
         var message: String? = null,
         var destinationPath: String? = null,
         var ticket: TransferJournalTicket? = null,
         var enqueueReported: Boolean = false,
+        var ownsPendingVisibility: Boolean = false,
     )
 
-    private data class MutableBatch(
+    internal data class MutableBatch(
         val id: Long,
         val destinationPath: String,
         val files: LinkedHashMap<String, MutableFileResult>,
+        val previousTurn: CompletableDeferred<Unit>,
+        val transferTurn: CompletableDeferred<Unit>,
+        val cancellationGeneration: Long,
+        val reportComplete: CompletableDeferred<Unit> = CompletableDeferred(),
+        var enqueueStarted: Boolean = false,
+        var cancelled: Boolean = false,
         var enqueuedCount: Int = 0,
         var spaceCheck: TransferSpaceCheckResult? = null,
-        var undoCommitted: Boolean = false,
-        var rejection: FeedBatchRejection? = null,
+        var outcomeReported: Boolean = false,
+        var undoRoundId: String? = null,
+        var undoSettled: Boolean = false,
+        var undoAvailable: Boolean = false,
     )
 
-    private val lock = Any()
+    internal val lock = Any()
+    private var transferQueueTail = CompletableDeferred<Unit>().also { it.complete(Unit) }
     private val ids = AtomicLong(0)
-    private val batches = LinkedHashMap<Long, MutableBatch>()
-    private val activeBatchByPath = HashMap<String, Long>()
-    private val batchByTicket = HashMap<TransferJournalTicket, Pair<Long, String>>()
-    private val _reports = MutableStateFlow<List<FeedBatchSendReport>>(emptyList())
+    internal val batches = LinkedHashMap<Long, MutableBatch>()
+    internal val activeBatchByPath = HashMap<String, Long>()
+    internal val batchByTicket = HashMap<TransferJournalTicket, Pair<Long, String>>()
+    internal val _reports = MutableStateFlow<List<FeedBatchSendReport>>(emptyList())
     val reports: StateFlow<List<FeedBatchSendReport>> = _reports.asStateFlow()
 
     init {
-        scope.launch { undo.transferEvents.collect(::onTransferEvent) }
+        scope.launch { undo.transferEvents.collect { event -> onTransferEvent(event) } }
+        scope.launch {
+            var observedGeneration = undo.transferCancellationGeneration.value
+            undo.transferCancellationGeneration.collect { generation ->
+                if (generation > observedGeneration) {
+                    observedGeneration = generation
+                    cancelWaitingBatches(generation)
+                }
+            }
+        }
     }
 
     /** Check capacity on IO, enqueue one journal/undo batch, then report terminal outcomes. */
@@ -75,38 +94,78 @@ class FeedBatchSender(
         dateSubfolderFormat: String = "OFF",
     ): FeedBatchSendReport {
         val uniquePaths = paths.distinct()
-        val batch = MutableBatch(
-            id = ids.incrementAndGet(),
-            destinationPath = destinationPath,
-            files = LinkedHashMap(),
-        )
-        synchronized(lock) {
-            val anotherBatchActive = batches.values.any { active ->
-                active.files.values.any { it.status.isInProgress() }
-            }
-            if (anotherBatchActive && uniquePaths.isNotEmpty()) batch.rejection = FeedBatchRejection.ANOTHER_BATCH_ACTIVE
+        val batch = synchronized(lock) {
+            val previousTurn = transferQueueTail
+            val transferTurn = CompletableDeferred<Unit>()
+            transferQueueTail = transferTurn
+            val next = MutableBatch(
+                id = ids.incrementAndGet(),
+                destinationPath = destinationPath,
+                files = LinkedHashMap(),
+                previousTurn = previousTurn,
+                transferTurn = transferTurn,
+                cancellationGeneration = undo.currentTransferCancellationGeneration,
+            )
             uniquePaths.forEach { path ->
                 val file = when {
                     path.isBlank() -> MutableFileResult(path, FeedBatchFileStatus.FAILED, "Empty source path")
-                    anotherBatchActive ->
-                        MutableFileResult(path, FeedBatchFileStatus.SKIPPED, "Another feed batch is still running")
                     activeBatchByPath.containsKey(path) ->
                         MutableFileResult(path, FeedBatchFileStatus.SKIPPED, "File is already in a feed batch")
                     else -> MutableFileResult(path, FeedBatchFileStatus.CHECKING_SPACE).also {
-                        activeBatchByPath[path] = batch.id
+                        activeBatchByPath[path] = next.id
+                        it.ownsPendingVisibility = path !in state.value.pendingTransferPaths
                     }
                 }
-                batch.files[path] = file
+                next.files[path] = file
             }
-            batches[batch.id] = batch
-            finishIfCompleteLocked(batch)
+            val newlyHidden = next.files.values
+                .filter { it.status == FeedBatchFileStatus.CHECKING_SPACE && it.ownsPendingVisibility }
+                .map { it.path }
+                .toSet()
+            if (newlyHidden.isNotEmpty()) {
+                state.update {
+                    val selection = it.selection - newlyHidden
+                    it.copy(
+                        pendingTransferPaths = it.pendingTransferPaths + newlyHidden,
+                        selection = selection,
+                        selectionMode = it.selectionMode && selection.isNotEmpty(),
+                    )
+                }
+            }
+            batches[next.id] = next
+            finishIfCompleteLocked(next)
             publishLocked()
+            next
         }
+        scheduleTurnRelease(batch)
 
         val pathsToCheck = synchronized(lock) {
             batch.files.values.filter { it.status == FeedBatchFileStatus.CHECKING_SPACE }.map { it.path }
         }
         if (pathsToCheck.isEmpty()) return report(batch.id)
+
+        // Each call is recorded immediately as pending, then awaited in submission order. Keeping
+        // the previous round open until its successful files finish would merge independent Undo.
+        try {
+            batch.previousTurn.await()
+        } catch (cancelled: CancellationException) {
+            markCancelled(batch.id, pathsToCheck)
+            throw cancelled
+        }
+        if (isCancelled(batch)) {
+            markCancelled(batch.id, pathsToCheck)
+            return report(batch.id)
+        }
+        val previousRoundReady = try {
+            undo.awaitQueueIdleAndSeal()
+        } catch (cancelled: CancellationException) {
+            markCancelled(batch.id, pathsToCheck)
+            throw cancelled
+        }
+        if (!previousRoundReady) {
+            blockAfterJournalFailure(batch.id, pathsToCheck)
+            return report(batch.id)
+        }
 
         val resolution = try {
             withContext(ioDispatcher) {
@@ -153,13 +212,28 @@ class FeedBatchSender(
 
         try {
             val requests = synchronized(lock) {
-                queuePaths.map { path ->
-                    TransferEnqueueRequest(path, requireNotNull(batch.files[path]?.destinationPath))
+                if (batch.cancelled || batch.cancellationGeneration != undo.currentTransferCancellationGeneration) {
+                    batch.cancelled = true
+                    queuePaths.forEach { path ->
+                        setStatusLocked(batch, path, FeedBatchFileStatus.CANCELLED, "Transfer cancelled")
+                    }
+                    finishIfCompleteLocked(batch)
+                    emptyList()
+                } else {
+                    batch.enqueueStarted = true
+                    queuePaths.map { path ->
+                        TransferEnqueueRequest(path, requireNotNull(batch.files[path]?.destinationPath))
+                    }
                 }
             }
-            undo.doEnqueuePrepared(requests) { path, disposition, ticket ->
-                onEnqueueDisposition(batch.id, path, disposition, ticket)
-            }
+            if (requests.isEmpty()) return report(batch.id)
+            undo.doEnqueuePrepared(
+                requests = requests,
+                onEnqueueResult = { path, disposition, ticket ->
+                    onEnqueueDisposition(batch.id, path, disposition, ticket)
+                },
+                expectedCancellationGeneration = batch.cancellationGeneration,
+            )
         } catch (cancelled: CancellationException) {
             if (synchronized(lock) { batch.enqueuedCount == 0 }) markCancelled(batch.id, queuePaths)
             throw cancelled
@@ -172,226 +246,45 @@ class FeedBatchSender(
         return report(batch.id)
     }
 
-    private fun applyDestinationResolution(
-        batchId: Long,
-        resolved: Map<String, String>,
-        failures: Map<String, String>,
-    ): List<String> = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized emptyList()
-        resolved.forEach { (path, destination) -> batch.files[path]?.destinationPath = destination }
-        failures.forEach { (path, message) ->
-            setStatusLocked(batch, path, FeedBatchFileStatus.FAILED, "Could not resolve destination: $message")
-        }
-        batch.files.values.filter {
-            it.status == FeedBatchFileStatus.CHECKING_SPACE && it.destinationPath == null
-        }.forEach { setStatusLocked(batch, it.path, FeedBatchFileStatus.FAILED, "Could not resolve destination") }
-        finishIfCompleteLocked(batch)
-        publishLocked()
-        batch.files.values.filter { it.status == FeedBatchFileStatus.CHECKING_SPACE }.map { it.path }
+    private fun isCancelled(batch: MutableBatch): Boolean = synchronized(lock) {
+        batch.cancelled || batch.cancellationGeneration != undo.currentTransferCancellationGeneration
     }
 
-    private fun applyPreflight(batchId: Long, result: TransferSpaceCheckResult): List<String> = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized emptyList()
-        batch.spaceCheck = result
-        val pending = batch.files.values
-            .filter { it.status == FeedBatchFileStatus.CHECKING_SPACE }
-            .map { it.path }
-        if (!result.destinationUsable) {
-            pending.forEach { setStatusLocked(batch, it, FeedBatchFileStatus.BLOCKED_DESTINATION, "Destination is unavailable") }
-        } else {
-            result.sameFolderPaths.forEach {
-                setStatusLocked(batch, it, FeedBatchFileStatus.SKIPPED, "Already in destination")
+    private fun scheduleTurnRelease(batch: MutableBatch) {
+        scope.launch(ioDispatcher) {
+            batch.previousTurn.await()
+            batch.reportComplete.await()
+            val hasEnqueuedFiles = synchronized(lock) {
+                batch.enqueuedCount > 0 || batch.files.values.any { it.status == FeedBatchFileStatus.MOVED }
             }
-            result.missingPaths.forEach {
-                setStatusLocked(batch, it, FeedBatchFileStatus.FAILED, "Source is missing or unreadable")
-            }
-            result.blockedBySpacePaths.forEach {
-                val message = if (result.decision == TransferSpaceDecision.UNKNOWN_SPACE) {
-                    "Free space could not be verified"
-                } else {
-                    "Not enough free space for this copy"
+            val undoReady = if (hasEnqueuedFiles) undo.awaitQueueIdleAndSeal() else true
+            synchronized(lock) {
+                val successfulPaths = batch.files.values
+                    .filter { it.status == FeedBatchFileStatus.MOVED }
+                    .map { it.path }
+                batch.undoSettled = true
+                batch.undoAvailable = successfulPaths.isNotEmpty() && undoReady
+                if (batch.undoAvailable) {
+                    feedUndoStack.push(successfulPaths, batch.undoRoundId)
+                    state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
                 }
-                setStatusLocked(batch, it, FeedBatchFileStatus.BLOCKED_SPACE, message)
+                publishLocked()
             }
-            val allowed = result.transferablePaths.toHashSet()
-            pending.filter { it in allowed }.forEach {
-                batch.files[it]?.status = FeedBatchFileStatus.QUEUING
-            }
-            pending.filter {
-                it !in allowed && it !in result.sameFolderPaths &&
-                    it !in result.missingPaths && it !in result.blockedBySpacePaths
-            }
-                .forEach { setStatusLocked(batch, it, FeedBatchFileStatus.FAILED, "Source could not be prepared") }
+            batch.transferTurn.complete(Unit)
         }
-        finishIfCompleteLocked(batch)
-        publishLocked()
-        batch.files.values.filter { it.status == FeedBatchFileStatus.QUEUING }.map { it.path }
     }
 
-    private fun onEnqueueDisposition(
-        batchId: Long,
-        path: String,
-        disposition: FeedEnqueueDisposition,
-        ticket: TransferJournalTicket?,
-    ) = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized
-        val file = batch.files[path] ?: return@synchronized
-        when (disposition) {
-            FeedEnqueueDisposition.PENDING -> {
-                file.ticket = ticket
-                if (ticket != null) batchByTicket[ticket] = batchId to path
+    private fun cancelWaitingBatches(generation: Long) = synchronized(lock) {
+        batches.values
+            .filter { !it.enqueueStarted && !it.cancelled && it.cancellationGeneration < generation }
+            .forEach { batch ->
+                batch.cancelled = true
+                batch.files.values
+                    .filter { it.status.isInProgress() }
+                    .forEach { setStatusLocked(batch, it.path, FeedBatchFileStatus.CANCELLED, "Transfer cancelled") }
+                finishIfCompleteLocked(batch)
             }
-            FeedEnqueueDisposition.QUEUED -> {
-                if (!file.enqueueReported) batch.enqueuedCount++
-                file.enqueueReported = true
-                if (file.status != FeedBatchFileStatus.FAILED) {
-                    state.update { it.copy(errorPaths = it.errorPaths - path) }
-                }
-                if (ticket != null) {
-                    file.ticket = ticket
-                    batchByTicket[ticket] = batchId to path
-                }
-                if (file.status == FeedBatchFileStatus.QUEUING) file.status = FeedBatchFileStatus.QUEUED
-                releasePathIfTerminalLocked(batch, file)
-            }
-            FeedEnqueueDisposition.SKIPPED_SAME_FOLDER -> {
-                setStatusLocked(batch, path, FeedBatchFileStatus.SKIPPED, "Already in destination")
-                file.enqueueReported = true
-            }
-            FeedEnqueueDisposition.ALREADY_QUEUED -> {
-                setStatusLocked(batch, path, FeedBatchFileStatus.SKIPPED, "File is already queued")
-                file.enqueueReported = true
-            }
-            FeedEnqueueDisposition.INVALID_DESTINATION -> {
-                setStatusLocked(batch, path, FeedBatchFileStatus.BLOCKED_DESTINATION, "Destination is unavailable")
-                file.enqueueReported = true
-            }
-        }
-        releasePathIfTerminalLocked(batch, file)
-        finishIfCompleteLocked(batch)
         publishLocked()
     }
 
-    private fun onTransferEvent(event: TransferEvent) {
-        val outcome = when (event) {
-            is TransferEvent.Started -> return
-            is TransferEvent.Finished -> Triple(event.src, FeedBatchFileStatus.MOVED, null)
-            is TransferEvent.Error -> Triple(event.src, FeedBatchFileStatus.FAILED, event.message)
-        }
-        synchronized(lock) {
-            val (path, status, message) = outcome
-            val location = when (event) {
-                is TransferEvent.Finished -> event.journalTicket?.let(batchByTicket::get)
-                is TransferEvent.Error -> event.journalTicket?.let(batchByTicket::get)
-                is TransferEvent.Started -> null
-            } ?: if (eventTicket(event) == null) activeBatchByPath[path]?.let { it to path } else null
-            val (batchId, sourcePath) = location ?: return
-            val batch = batches[batchId] ?: return
-            val file = batch.files[sourcePath] ?: return
-            if (file.status == FeedBatchFileStatus.QUEUING || file.status == FeedBatchFileStatus.QUEUED) {
-                file.status = status
-                file.message = message
-            }
-            releasePathIfTerminalLocked(batch, file)
-            finishIfCompleteLocked(batch)
-            publishLocked()
-        }
-    }
-
-    private fun eventTicket(event: TransferEvent): TransferJournalTicket? = when (event) {
-        is TransferEvent.Started -> null
-        is TransferEvent.Finished -> event.journalTicket
-        is TransferEvent.Error -> event.journalTicket
-    }
-
-    private fun releasePathIfTerminalLocked(batch: MutableBatch, file: MutableFileResult) {
-        if (file.status.isInProgress() || !file.enqueueReported) return
-        activeBatchByPath.remove(file.path, batch.id)
-        file.ticket?.let(batchByTicket::remove)
-    }
-
-    private fun setStatusLocked(
-        batch: MutableBatch,
-        path: String,
-        status: FeedBatchFileStatus,
-        message: String? = null,
-    ) {
-        val file = batch.files[path] ?: return
-        file.status = status
-        file.message = message
-        file.enqueueReported = true
-        releasePathIfTerminalLocked(batch, file)
-    }
-
-    private fun finishIfCompleteLocked(batch: MutableBatch) {
-        if (batch.undoCommitted || batch.files.values.any { it.status.isInProgress() }) return
-        val successfulPaths = batch.files.values
-            .filter { it.status == FeedBatchFileStatus.MOVED }
-            .map { it.path }
-        if (successfulPaths.isNotEmpty()) {
-            feedUndoStack.push(successfulPaths)
-            state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
-        }
-        batch.undoCommitted = true
-    }
-
-    private fun blockAfterPreflightError(batchId: Long, paths: List<String>, message: String?) = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized
-        paths.forEach {
-            setStatusLocked(batch, it, FeedBatchFileStatus.BLOCKED_SPACE, message ?: "Space check failed")
-        }
-        finishIfCompleteLocked(batch)
-        publishLocked()
-    }
-
-    private fun markEnqueueFailure(batchId: Long, paths: List<String>, message: String?) = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized
-        paths.forEach { path ->
-            val file = batch.files[path]
-            if (file?.status == FeedBatchFileStatus.QUEUING) {
-                setStatusLocked(batch, path, FeedBatchFileStatus.FAILED, message ?: "Could not enqueue file")
-            }
-        }
-        finishIfCompleteLocked(batch)
-        publishLocked()
-    }
-
-    private fun markCancelled(batchId: Long, paths: List<String>) = synchronized(lock) {
-        val batch = batches[batchId] ?: return@synchronized
-        paths.forEach { path ->
-            val file = batch.files[path]
-            if (file != null && file.status.isInProgress()) {
-                setStatusLocked(batch, path, FeedBatchFileStatus.CANCELLED, "Batch send cancelled")
-            }
-        }
-        finishIfCompleteLocked(batch)
-        publishLocked()
-    }
-
-    private fun report(batchId: Long): FeedBatchSendReport = synchronized(lock) {
-        batches[batchId]?.toReport() ?: error("Unknown feed batch $batchId")
-    }
-
-    private fun publishLocked() {
-        while (batches.size > MAX_REPORTS) {
-            val completedId = batches.values.firstOrNull { batch ->
-                batch.files.values.none { it.status.isInProgress() }
-            }?.id ?: break
-            batches.remove(completedId)
-        }
-        _reports.value = batches.values.map { it.toReport() }
-    }
-
-    private fun MutableBatch.toReport() = FeedBatchSendReport(
-        batchId = id,
-        destinationPath = destinationPath,
-        files = files.values.map { FeedBatchFileResult(it.path, it.status, it.message) },
-        enqueuedCount = enqueuedCount,
-        spaceCheck = spaceCheck,
-        rejection = rejection,
-    )
-
-    companion object {
-        private const val MAX_REPORTS = 12
-    }
 }

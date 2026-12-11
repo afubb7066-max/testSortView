@@ -165,9 +165,9 @@ internal class UndoJournalPersistence(
         rounds: LinkedHashMap<String, MutableJournalRound>,
         usedRoundIds: MutableSet<String>,
         sequence: Long,
-    ) {
-        if (logRecordCount < compactionRecordLimit && logBytes < compactionByteLimit) return
-        try {
+    ): Boolean {
+        if (logRecordCount < compactionRecordLimit && logBytes < compactionByteLimit) return false
+        return try {
             snapshotStore.updateAndFlush {
                 it.copy(rounds = rounds.values.map(MutableJournalRound::snapshot), lastSequence = sequence)
             }
@@ -178,8 +178,10 @@ internal class UndoJournalPersistence(
             logBytes = 0L
             compactions++
             usedRoundIds.retainAll(rounds.keys)
+            true
         } catch (_: Exception) {
             // The synced log remains authoritative if snapshot/compaction cannot complete.
+            false
         }
     }
 
@@ -223,6 +225,17 @@ internal class UndoJournalPersistence(
                 val round = rounds[record.roundId] ?: throw IOException("entry update references an unknown round")
                 if (entry.entryId !in round.entries) throw IOException("entry update references an unknown entry")
                 round.entries[entry.entryId] = entry
+            }
+            UndoJournalStore.OP_ENTRY_UPDATED_BATCH -> {
+                if (record.entries.isEmpty()) throw IOException("entry update batch is empty")
+                val round = rounds[record.roundId] ?: throw IOException("entry update batch references an unknown round")
+                val ids = record.entries.map { it.entryId }
+                if (record.entries.any { it.state != JournalEntryState.COMMITTED } ||
+                    ids.distinct().size != ids.size || ids.any { it !in round.entries }
+                ) {
+                    throw IOException("entry update batch contains a non-committed, unknown, or duplicate entry")
+                }
+                record.entries.forEach { entry -> round.entries[entry.entryId] = entry }
             }
             UndoJournalStore.OP_CREATED_DIR_ADDED -> {
                 val path = requireNotNull(record.path) { "created-directory record is missing its path" }

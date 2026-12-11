@@ -5,7 +5,11 @@ import com.mohammadjafari.sortview.core.model.TransferJournalMilestone
 import com.mohammadjafari.sortview.core.model.TransferJournalPort
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
+import com.mohammadjafari.sortview.core.model.TransferRecoveryMarkerCodec
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.UUID
 
 /** Bridges transfer checkpoints to the append-only durable per-file journal. */
@@ -28,6 +32,17 @@ class UndoJournalCoordinator(
 
     fun findEntry(ticket: TransferJournalTicket): JournalEntry? =
         store.findEntry(ticket.roundId, ticket.entryId)
+
+    val hasPendingCommittedEntries: Boolean get() = store.hasPendingCommittedEntries
+
+    /** Flush completed transfer checkpoints in one journal append per round, then clean markers. */
+    fun flushPendingCommittedEntries(): Int {
+        val flushed = store.flushPendingCommits()
+        flushed.forEach { (roundId, entry) -> cleanupCommittedRecoveryMarker(roundId, entry) }
+        return flushed.size
+    }
+
+    override fun deferRecoveryMarkerCleanupUntilCommitFlush(): Boolean = true
 
     fun prepareUndo(ticket: TransferJournalTicket, targetPath: String): JournalEntry =
         store.prepareUndo(ticket.roundId, ticket.entryId, targetPath)
@@ -85,10 +100,9 @@ class UndoJournalCoordinator(
                 JournalEntryState.SOURCE_REMOVED,
             )
             TransferJournalMilestone.RENAMED -> recordRenamed(update)
-            TransferJournalMilestone.COMMITTED -> store.transitionEntry(
+            TransferJournalMilestone.COMMITTED -> store.markCommittedInMemory(
                 update.ticket.roundId,
                 update.ticket.entryId,
-                JournalEntryState.COMMITTED,
             )
             TransferJournalMilestone.FAILED -> recordFailed(update)
         }
@@ -171,6 +185,41 @@ class UndoJournalCoordinator(
         }
     }
 
+    /** Remove only the marker whose inode identity matches the now-durable committed destination. */
+    private fun cleanupCommittedRecoveryMarker(roundId: String, entry: JournalEntry) {
+        val markerFile = entry.recoveryMarkerPath?.let(::File) ?: return
+        val destination = File(entry.destinationPath)
+        val expectedMarker = TransferRecoveryMarkerCodec.markerFile(destination, entry.entryId).absolutePath
+        if (markerFile.absolutePath != expectedMarker) return
+        try {
+            if (!Files.isRegularFile(markerFile.toPath(), LinkOption.NOFOLLOW_LINKS) ||
+                markerFile.length() > MAX_MARKER_BYTES
+            ) return
+            val marker = TransferRecoveryMarkerCodec.decode(markerFile.readBytes()) ?: return
+            if (marker.roundId != roundId || marker.entryId != entry.entryId) return
+            val destinationKey = fileKey(destination) ?: return
+            val stillOwned = when (entry.transferMode) {
+                JournalTransferMode.COPY -> marker.fileKey == destinationKey
+                JournalTransferMode.RENAME -> marker.movedFileKey == destinationKey
+                JournalTransferMode.UNDECIDED -> false
+            }
+            if (stillOwned) Files.deleteIfExists(markerFile.toPath())
+        } catch (_: Exception) {
+            // A stale sidecar is harmless; preserving it is safer than deleting an unowned file.
+        }
+    }
+
+    private fun fileKey(file: File): String? = try {
+        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+            .fileKey()?.toString()?.takeIf(String::isNotBlank)
+    } catch (_: Exception) {
+        null
+    }
+
     private fun TransferFileFingerprint?.toJournalFingerprint(): JournalFileFingerprint? =
         this?.let { JournalFileFingerprint(size = it.size, mtime = it.mtime) }
+
+    companion object {
+        private const val MAX_MARKER_BYTES = 16 * 1024L
+    }
 }

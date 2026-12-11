@@ -7,6 +7,7 @@ import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.fs.TransferEngine
 import com.mohammadjafari.sortview.fs.TransferEvent
+import com.mohammadjafari.sortview.fs.TransferCancellationResult
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
@@ -28,6 +29,8 @@ interface TransferPort {
         enqueue(request.src, request.dstDir, request.journalTicket)
     }
     fun cancelAll(): Int
+    fun cancelAllPending(): TransferCancellationResult =
+        TransferCancellationResult(droppedCount = cancelAll())
     fun isIdle(): Boolean
 }
 
@@ -40,6 +43,7 @@ class TransferEnginePort(private val engine: TransferEngine) : TransferPort {
     override fun enqueueBatch(requests: List<TransferEnqueueRequest>): List<Boolean> =
         engine.enqueueBatch(requests)
     override fun cancelAll(): Int = engine.cancelAll()
+    override fun cancelAllPending(): TransferCancellationResult = engine.cancelAllPending()
     override fun isIdle(): Boolean = engine.isIdle()
 }
 

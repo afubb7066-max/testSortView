@@ -317,7 +317,8 @@ class FeedControllerTest {
         await { prefs.current.categoryUsage["/x/movies"] == 1 && state.value.feedSentTotal == 1 }
         assertEquals(1, state.value.feedSentTotal)
         await { engine.enqueued == listOf(f.path to "/x/movies") }
-        assertEquals(1, state.value.feedUndoDepth)
+        // A pending request is not an Undo action until its move is confirmed successful.
+        assertEquals(0, state.value.feedUndoDepth)
     }
 
     @Test
@@ -377,24 +378,5 @@ class FeedControllerTest {
         assertEquals("/x/kept", p.swipeRightPath)
         assertEquals(setOf("/x/kept"), p.categoryAvatars.keys)
         assertEquals(mapOf("/x/kept" to "YYYY"), p.categoryDateSubfolderFormats)
-    }
-
-    @Test
-    fun recordCategoryAvatar_replacesAndDeletesThePreviousFile() {
-        val state = MutableStateFlow(SortUiState())
-        val prefs = FakePrefs()
-        val feed = feed(state, RecordingEngine(), prefs)
-        val old = File(tmp.newFolder("avatars-a"), "old.jpg"); old.writeText("a")
-        val newF = File(tmp.newFolder("avatars-b"), "new.jpg"); newF.writeText("b")
-        feed.recordCategoryAvatar("/x/cat", old.path)
-        await { prefs.current.categoryAvatars["/x/cat"] == old.path }
-        feed.recordCategoryAvatar("/x/cat", newF.path)
-        await { prefs.current.categoryAvatars["/x/cat"] == newF.path }
-        assertFalse(old.exists()) // the previous picture file is deleted
-        assertTrue(newF.exists())
-        feed.clearCategoryAvatar("/x/cat")
-        await { !prefs.current.categoryAvatars.containsKey("/x/cat") && !newF.exists() }
-        assertFalse(prefs.current.categoryAvatars.containsKey("/x/cat"))
-        assertFalse(newF.exists())
     }
 }

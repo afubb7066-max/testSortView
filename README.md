@@ -14,8 +14,8 @@
 
 ### نسخه و وضعیت فعلی
 
-- **آخرین انتشار امضاشده:** [`v1.7.8`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.8)، `versionCode = 32`، با APK امضاشده.
-- **نسخهٔ سورس شاخهٔ جاری:** `versionName = 1.7.9`, `versionCode = 33`؛ تگ انتشارِ متناظر هنگام انتشار `v1.7.9` خواهد بود. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
+- **آخرین پیش‌انتشار امضاشده برای آزمون:** [`v1.7.9`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.9)، `versionCode = 33`، با APK قابل نصب؛ آخرین نسخهٔ پایدار پیش از آن `v1.7.8` است.
+- **نسخهٔ سورس شاخهٔ جاری:** `versionName = 1.7.10`, `versionCode = 34`؛ تگ متناظر آزمون `v1.7.10` پس از موفقیت CI ساخته می‌شود. پذیرش روی گوشی واقعی همچنان جداگانه لازم است.
 - **تگ‌های نامنطبق:** `v1.7.0` و `v1.7.1` هر دو به commit `3719ada` با metadata `1.6.5/24` اشاره می‌کنند. runهای `48166927835` و `48176245409` پیش از build رد شدند و هیچ‌کدام APK ندارند. هر دو tag حفظ می‌شوند و جابه‌جا یا دوباره استفاده نمی‌شوند.
 - خط نسخه‌گذاری Android مستقل از دسکتاپ است؛ `v1.10.3` دسکتاپ به معنی انتشار اندروید با `v1.10.4` نیست.
 - **انتشار عمومی آینده:** برنامهٔ کاربر انتشار یک snapshot تمیز به‌عنوان Android `v1.0.0` پس از آماده‌شدن و آزمون روی دستگاه است. مخزن دقیق اندروید برای آن snapshot جداگانه تعیین می‌شود؛ مخزن دسکتاپ فعلی جایگزین یا بازنویسی نخواهد شد.
@@ -57,8 +57,8 @@ This repository is the development and test home for the SortView Android app, b
 
 ### Current version and status
 
-- **Most recent signed release:** [`v1.7.8`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.8), `versionCode = 32`, with a signed APK.
-- **Current source version:** `versionName = 1.7.9`, `versionCode = 33`; the matching release tag, when published, will be `v1.7.9`. Real-device acceptance remains separate.
+- **Latest signed test pre-release:** [`v1.7.9`](https://github.com/afubb7066-max/testSortView/releases/tag/v1.7.9), `versionCode = 33`, with an installable APK; the preceding stable release is `v1.7.8`.
+- **Current source version:** `versionName = 1.7.10`, `versionCode = 34`; the matching test tag `v1.7.10` will be created after CI succeeds. Real-device acceptance remains separate.
 - **Mismatched tags:** `v1.7.0` and `v1.7.1` both point to commit `3719ada` with app metadata `1.6.5/24`. Release runs `48166927835` and `48176245409` were rejected before building, and neither Release has an APK. Both tags remain untouched and will not be reused.
 - Android and desktop use independent version lines; desktop `v1.10.3` does not make this an Android `v1.10.4` release.
 - **Future public release:** the user's plan is a clean Android snapshot labelled `v1.0.0`, after the app is ready and tested on a device. The exact Android destination repository is to be selected separately; the existing desktop repository will not be overwritten or rewritten.

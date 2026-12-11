@@ -15,18 +15,19 @@ import kotlin.concurrent.withLock
  */
 class UndoJournalStore(
     filesDir: File,
-    private val nowMillis: () -> Long = System::currentTimeMillis,
-    private val maxRounds: Int = MAX_ROUNDS,
-    private val retentionMillis: Long = RETENTION_MILLIS,
+    internal val nowMillis: () -> Long = System::currentTimeMillis,
+    internal val maxRounds: Int = MAX_ROUNDS,
+    internal val retentionMillis: Long = RETENTION_MILLIS,
     private val compactionRecordLimit: Int = COMPACTION_RECORD_LIMIT,
     private val compactionByteLimit: Long = COMPACTION_BYTE_LIMIT,
 ) {
     private val lock = ReentrantLock()
-    private val persistence = UndoJournalPersistence(filesDir, compactionRecordLimit, compactionByteLimit)
-    private val rounds = LinkedHashMap<String, MutableJournalRound>()
-    private val usedRoundIds = HashSet<String>()
-    private var loaded = false
-    private var sequence = 0L
+    internal val persistence = UndoJournalPersistence(filesDir, compactionRecordLimit, compactionByteLimit)
+    internal val rounds = LinkedHashMap<String, MutableJournalRound>()
+    internal val usedRoundIds = HashSet<String>()
+    internal val pendingCommitBatcher = UndoJournalPendingCommitBatcher()
+    internal var loaded = false
+    internal var sequence = 0L
 
     init {
         require(maxRounds > 0) { "maxRounds must be positive" }
@@ -218,6 +219,35 @@ class UndoJournalStore(
         roundId, entryId, nextState, destinationFingerprint, failureReason, durable = false,
     )
 
+    /** Mark a completed transfer in memory; idle-time flushing persists many commits together. */
+    internal fun markCommittedInMemory(roundId: String, entryId: String): JournalEntry = lock.withLock {
+        ensureLoaded()
+        pruneRounds(checkedNow())
+        val round = requireRound(roundId)
+        val current = round.entries[entryId]
+            ?: throw IllegalArgumentException("unknown entryId in round $roundId: $entryId")
+        val updated = current.transitionTo(JournalEntryState.COMMITTED)
+        if (updated != current) {
+            round.entries[entryId] = updated
+            pendingCommitBatcher.add(roundId, entryId)
+        }
+        updated.copy()
+    }
+
+    internal val hasPendingCommittedEntries: Boolean
+        get() = lock.withLock { pendingCommitBatcher.hasPending }
+
+    /** Persist all pending COMMITTED entries using one append/fsync per journal round. */
+    internal fun flushPendingCommits(): List<Pair<String, JournalEntry>> = lock.withLock {
+        ensureLoaded()
+        pruneRounds(checkedNow())
+        pendingCommitBatcher.flush(
+            rounds = rounds,
+            appendRecord = { record -> appendRecord(record) },
+            compactIfNeeded = { compactIfNeeded() },
+        )
+    }
+
     private fun transitionEntryInternal(
         roundId: String,
         entryId: String,
@@ -262,6 +292,7 @@ class UndoJournalStore(
             ),
         )
         rounds.remove(roundId)
+        pendingCommitBatcher.removeRound(roundId)
         compactIfNeeded()
         true
     }
@@ -317,47 +348,12 @@ class UndoJournalStore(
                 )
             }
             round.entries[entryId] = updated
-            if (durable) compactIfNeeded()
+            if (durable) {
+                pendingCommitBatcher.remove(roundId, entryId)
+                compactIfNeeded()
+            }
         }
         updated.copy()
-    }
-
-    private fun requireRound(roundId: String): MutableJournalRound =
-        rounds[roundId] ?: throw IllegalArgumentException("unknown or expired roundId: $roundId")
-
-    private fun ensureLoaded() {
-        if (loaded) return
-        val document = persistence.loadSnapshot()
-        require(document.lastSequence >= 0L) { "undo journal snapshot sequence must be non-negative" }
-        sequence = document.lastSequence
-        document.rounds.forEach { round ->
-            require(round.roundId !in usedRoundIds) { "duplicate roundId in undo journal snapshot" }
-            val mutable = MutableJournalRound.from(round)
-            rounds[round.roundId] = mutable
-            usedRoundIds += round.roundId
-        }
-        sequence = persistence.replayLog(sequence, rounds, usedRoundIds)
-        pruneRounds(checkedNow())
-        loaded = true
-    }
-
-    private fun appendRecord(record: UndoJournalLogRecord) {
-        sequence = persistence.appendRecord(record, sequence)
-    }
-
-    private fun compactIfNeeded() = persistence.compactIfNeeded(rounds, usedRoundIds, sequence)
-
-    private fun pruneRounds(now: Long) {
-        val cutoff = (now - retentionMillis).coerceAtLeast(0L)
-        val iterator = rounds.entries.iterator()
-        while (iterator.hasNext()) {
-            if (iterator.next().value.createdAt < cutoff) iterator.remove()
-        }
-        while (rounds.size > maxRounds) rounds.remove(rounds.keys.first())
-    }
-
-    private fun checkedNow(): Long = nowMillis().also {
-        require(it >= 0L) { "clock must return a non-negative timestamp" }
     }
 
     internal fun ioStats(): UndoJournalIoStats = lock.withLock { persistence.ioStats() }
@@ -372,6 +368,7 @@ class UndoJournalStore(
         internal const val OP_ROUND_CREATED = "round-created"
         internal const val OP_PREPARED_BATCH = "prepared-batch"
         internal const val OP_ENTRY_UPDATED = "entry-updated"
+        internal const val OP_ENTRY_UPDATED_BATCH = "entry-updated-batch"
         internal const val OP_CREATED_DIR_ADDED = "created-dir-added"
         internal const val OP_ROUND_REMOVED = "round-removed"
     }

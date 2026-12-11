@@ -374,6 +374,9 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun undoFeedSend(path: String) = feed.undoFeedSend(path)
 
+    fun undoFeedBatch(paths: List<String>, journalRoundId: String? = null): Boolean =
+        feed.undoFeedBatch(paths, journalRoundId)
+
     fun undoFeedLast(): List<String>? = feed.undoFeedLast()
 
     fun quickAddCategory(name: String, destinationPath: String) =

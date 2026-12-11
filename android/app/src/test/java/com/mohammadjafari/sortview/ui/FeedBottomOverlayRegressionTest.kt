@@ -32,7 +32,6 @@ class FeedBottomOverlayRegressionTest {
             MaterialTheme {
                 Box(Modifier.fillMaxSize()) {
                     FeedBottomOverlay(
-                        snackbar = androidx.compose.material3.SnackbarHostState(),
                         player = null,
                         playerFailed = false,
                         currentIsMedia = false,

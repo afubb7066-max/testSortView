@@ -9,8 +9,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
- * JVM-only, two-worker file mover. Journal PREPARED records are persisted as a batch on IO before
- * any member reaches a worker; only destructive boundaries and completion are synchronous writes.
+ * JVM-only, four-worker file mover. Journal PREPARED records are persisted as a batch on IO before
+ * any member reaches a worker; durable pre-move checkpoints stay synchronous and COMMITTED entries
+ * are flushed together when the queue reaches idle.
  */
 class TransferEngine(
     private val scope: CoroutineScope,
@@ -123,22 +124,31 @@ class TransferEngine(
     }
 
     /** Drop every not-yet-started job, including a batch held by the journal dispatcher. */
-    fun cancelAll(): Int {
+    fun cancelAll(): Int = cancelAllPending().droppedCount
+
+    /** Detailed cancellation result lets the UI immediately reveal sources that never started. */
+    fun cancelAllPending(): TransferCancellationResult {
         val dropped = synchronized(lock) {
             cancelGeneration++
-            val count = pendingSpecs.size
-            pendingSpecs.values.forEach { knownSources.remove(it.src) }
+            val specs = pendingSpecs.values.toList()
+            specs.forEach { knownSources.remove(it.src) }
             pendingSpecs.clear()
-            pendingCount -= count
+            pendingCount -= specs.size
 
             // Release channel-held references promptly. A spec already taken by the dispatcher
             // is still accounted for above, and runItem also checks ownership before starting.
             while (submissions.tryReceive().isSuccess) Unit
             while (ready.tryReceive().isSuccess) Unit
-            count
+            specs
         }
         publishQueueState()
-        return dropped
+        dropped.forEach { spec ->
+            _events.tryEmit(TransferEvent.Cancelled(spec.src, spec.journal?.ticket))
+        }
+        return TransferCancellationResult(
+            droppedCount = dropped.size,
+            droppedSources = dropped.map(TransferSpec::src),
+        )
     }
 
     fun isIdle(): Boolean = synchronized(lock) {
@@ -217,7 +227,7 @@ class TransferEngine(
     }
 
     companion object {
-        /** The desktop main window runs TransferManager(max_workers=2) (L2052). */
-        const val WORKERS = 2
+        /** More overlap helps small-file metadata work on Android FUSE-backed storage. */
+        const val WORKERS = 4
     }
 }

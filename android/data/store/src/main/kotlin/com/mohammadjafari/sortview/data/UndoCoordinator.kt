@@ -123,6 +123,34 @@ class UndoCoordinator {
         return null
     }
 
+    /**
+     * Pop only moves from the exact durable round identified by a Snackbar. If the in-memory
+     * bucket also contains other rounds or sources, leave those moves in place for their own Undo.
+     */
+    fun popBatchForJournalRound(
+        roundId: String,
+        sourcePaths: Set<String>? = null,
+    ): UndoBatch? {
+        if (roundId.isBlank() || sourcePaths?.isEmpty() == true) return null
+        for (i in stack.indices.reversed()) {
+            val bucket = stack[i]
+            val selected = bucket.moves.filter { move ->
+                move.journalTicket?.roundId == roundId &&
+                    (sourcePaths == null || move.sourcePath in sourcePaths)
+            }
+            if (selected.isEmpty()) continue
+            val selectedSet = selected.toHashSet()
+            val remaining = bucket.moves.filterNot { it in selectedSet }
+            if (remaining.isEmpty()) {
+                stack.removeAt(i)
+            } else {
+                stack[i] = UndoBatch(remaining)
+            }
+            return UndoBatch(selected)
+        }
+        return null
+    }
+
     /** Pop the newest round that moved [src], preserving the feed's exact-send contract. */
     fun popRoundContaining(src: String): List<Pair<String, String>>? = popBatchContaining(src)?.pairs
 

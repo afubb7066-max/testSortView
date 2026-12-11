@@ -6,6 +6,7 @@ import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +52,7 @@ class UndoJournalCoordinatorTest {
                     sourceFingerprint = fingerprint,
                 ),
             )
-            // RENAMED is in-memory; COMMITTED is the second per-file durable append.
+            // RENAMED and COMMITTED remain in memory until the idle-time batch flush.
             coordinator.record(
                 update(
                     ticket,
@@ -72,14 +73,20 @@ class UndoJournalCoordinatorTest {
                 ),
             )
         }
+        assertEquals("only the safety-critical pre-move checkpoints are durable per file", 1L + count, store.ioStats().appendWrites)
+        assertTrue(coordinator.hasPendingCommittedEntries)
+        assertEquals(count, coordinator.flushPendingCommittedEntries())
         val elapsedMillis = (System.nanoTime() - started) / 1_000_000L
         val stats = store.ioStats()
 
         assertTrue("2,000-file journal round took ${elapsedMillis}ms (limit: 5,000ms)", elapsedMillis < 5_000L)
         assertTrue("journal wrote ${stats.totalBytes} bytes (limit: 20,000,000)", stats.totalBytes < 20_000_000L)
-        assertEquals("one PREPARED append plus two durable checkpoints per file", 1L + 2L * count, stats.appendWrites)
+        assertEquals("one PREPARED append, one pre-move checkpoint per file, and one batch COMMITTED append", 2L + count, stats.appendWrites)
+        assertFalse(coordinator.hasPendingCommittedEntries)
         assertEquals(count, store.findRound(roundId)!!.entries.size)
         assertTrue(store.findRound(roundId)!!.entries.all { it.state == JournalEntryState.COMMITTED })
+        val reopened = UndoJournalStore(filesDir, nowMillis = { 1_000L })
+        assertTrue(reopened.findRound(roundId)!!.entries.all { it.state == JournalEntryState.COMMITTED })
     }
 
     @Test
@@ -152,7 +159,10 @@ class UndoJournalCoordinatorTest {
         coordinator.record(
             update(ticket, TransferJournalMilestone.COMMITTED, sourcePath, destinationDir, destination),
         )
-        assertEquals("COMMITTED is the final durable append", 4L, store.ioStats().appendWrites)
+        assertEquals("COMMITTED stays in memory until the transfer queue is idle", 3L, store.ioStats().appendWrites)
+        assertTrue(coordinator.hasPendingCommittedEntries)
+        assertEquals(1, coordinator.flushPendingCommittedEntries())
+        assertEquals("the batch COMMITTED checkpoint is durable before Undo is offered", 4L, store.ioStats().appendWrites)
         val copy = store.findRound("round")!!.entries.single()
         assertEquals(JournalEntryState.COMMITTED, copy.state)
         assertEquals(JournalTransferMode.COPY, copy.transferMode)

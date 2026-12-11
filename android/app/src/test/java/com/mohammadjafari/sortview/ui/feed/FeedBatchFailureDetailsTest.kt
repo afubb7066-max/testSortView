@@ -3,7 +3,6 @@ package com.mohammadjafari.sortview.ui.feed
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.controller.FeedBatchFileResult
 import com.mohammadjafari.sortview.core.controller.FeedBatchFileStatus
-import com.mohammadjafari.sortview.core.controller.FeedBatchRejection
 import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -36,19 +35,6 @@ class FeedBatchFailureDetailsTest {
     }
 
     @Test
-    fun activeBatchRejectionExplainsThatNothingWasQueued() {
-        val report = report(
-            files = listOf(file("kept.jpg", FeedBatchFileStatus.SKIPPED)),
-            rejection = FeedBatchRejection.ANOTHER_BATCH_ACTIVE,
-        )
-
-        assertEquals(
-            context.getString(R.string.feed_batch_rejected_active),
-            feedBatchSummaryMessage(context, report),
-        )
-    }
-
-    @Test
     fun completedSummaryNamesFailedFiles() {
         val report = report(
             files = listOf(
@@ -69,13 +55,11 @@ class FeedBatchFailureDetailsTest {
     private fun report(
         files: List<FeedBatchFileResult>,
         enqueuedCount: Int = 0,
-        rejection: FeedBatchRejection? = null,
     ) = FeedBatchSendReport(
         batchId = 1L,
         destinationPath = "/destination",
         files = files,
         enqueuedCount = enqueuedCount,
         spaceCheck = null,
-        rejection = rejection,
     )
 }

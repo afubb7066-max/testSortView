@@ -14,6 +14,25 @@ sealed class TransferEvent {
         val kind: TransferFailureKind = TransferFailureKind.GENERAL,
         val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
     ) : TransferEvent()
+
+    /** A queued (not yet started) transfer removed by the user/service cancel action. */
+    data class Cancelled(
+        val src: String,
+        val journalTicket: com.mohammadjafari.sortview.core.model.TransferJournalTicket? = null,
+    ) : TransferEvent()
+}
+
+/** Detailed result for dropping queued work while retaining the legacy count API. */
+data class TransferCancellationResult(
+    val droppedCount: Int,
+    val droppedSources: List<String> = emptyList(),
+) {
+    init {
+        require(droppedCount >= 0) { "droppedCount must not be negative" }
+        require(droppedSources.none(String::isBlank)) { "droppedSources must not contain blank paths" }
+        require(droppedSources.distinct().size == droppedSources.size) { "droppedSources must be unique" }
+        require(droppedSources.size <= droppedCount) { "droppedSources cannot exceed droppedCount" }
+    }
 }
 
 enum class TransferFailureKind { GENERAL, INVALID_DESTINATION, JOURNAL_WRITE }

@@ -137,7 +137,9 @@ object SortThemes {
             errorContainer = Color(t.dangerBg),
             onErrorContainer = Color(t.text),
             inverseSurface = Color(t.previewBg),
-            inverseOnSurface = Color(t.bg),
+            inverseOnSurface = Color(t.text),
+            // Snackbar actions use inversePrimary; match the high-contrast foreground too.
+            inversePrimary = Color(t.text),
         )
     }
 }

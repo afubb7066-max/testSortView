@@ -100,6 +100,9 @@ fun interface TransferJournalPort {
 
     /** Persist a directory created for this round so Undo can remove it if it stays empty. */
     fun recordCreatedDirectory(roundId: String, path: String) = Unit
+
+    /** Keep transfer ownership markers until a deferred COMMITTED batch is durably flushed. */
+    fun deferRecoveryMarkerCleanupUntilCommitFlush(): Boolean = false
 }
 
 object NoOpTransferJournalPort : TransferJournalPort {

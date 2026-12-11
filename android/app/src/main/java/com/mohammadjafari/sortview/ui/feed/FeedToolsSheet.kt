@@ -97,6 +97,7 @@ internal fun BoxScope.FeedRailAndTools(
         onOpenSend = onOpenSend,
         onUndoLast = onUndoLast,
         feedUndoDepth = state.feedUndoDepth,
+        undoActive = state.undoActive,
         onToggleSound = onToggleSound,
         onToggleReviewed = { file -> toggleReviewedWithUndo(vm, file.path, scope, snackbar, context) },
         onOpenWith = { file -> onOpenWith(file) },

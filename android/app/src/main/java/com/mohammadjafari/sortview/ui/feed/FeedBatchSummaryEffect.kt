@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.controller.FeedBatchFileStatus
-import com.mohammadjafari.sortview.core.controller.FeedBatchRejection
 import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import com.mohammadjafari.sortview.ui.SortViewModel
 import java.io.File
@@ -36,9 +35,6 @@ internal fun feedBatchFailureDetails(
 }
 
 internal fun feedBatchSummaryMessage(context: Context, report: FeedBatchSendReport): String {
-    if (report.rejection == FeedBatchRejection.ANOTHER_BATCH_ACTIVE) {
-        return context.getString(R.string.feed_batch_rejected_active)
-    }
     val summary = context.getString(
         R.string.feed_batch_send_summary,
         report.movedCount,
@@ -62,7 +58,7 @@ internal fun feedBatchSummaryMessage(context: Context, report: FeedBatchSendRepo
 internal fun FeedBatchSummaryEffect(
     vm: SortViewModel,
     snackbar: SnackbarHostState,
-    onUndo: () -> Unit,
+    onUndo: (paths: List<String>, journalRoundId: String?) -> Unit,
 ) {
     val context = LocalContext.current
     val undoLabel = stringResource(R.string.btn_undo_move)
@@ -76,12 +72,19 @@ internal fun FeedBatchSummaryEffect(
                 if (report.totalCount > 0 && report.isComplete && shown.add(report.batchId)) {
                     val result = snackbar.showSnackbar(
                         message = feedBatchSummaryMessage(context, report),
-                        actionLabel = undoLabel.takeIf { report.movedCount > 0 },
-                        duration = if (
-                            report.failedCount > 0 || report.movedCount > 0 || report.rejection != null
-                        ) SnackbarDuration.Long else SnackbarDuration.Short,
+                        actionLabel = undoLabel.takeIf { report.movedCount > 0 && report.undoAvailable },
+                        duration = if (report.failedCount > 0 || report.movedCount > 0) {
+                            SnackbarDuration.Long
+                        } else {
+                            SnackbarDuration.Short
+                        },
                     )
-                    if (result == SnackbarResult.ActionPerformed && report.movedCount > 0) onUndo()
+                    if (result == SnackbarResult.ActionPerformed && report.movedCount > 0) {
+                        onUndo(
+                            report.files.filter { it.status == FeedBatchFileStatus.MOVED }.map { it.path },
+                            report.undoRoundId,
+                        )
+                    }
                 }
             }
         }

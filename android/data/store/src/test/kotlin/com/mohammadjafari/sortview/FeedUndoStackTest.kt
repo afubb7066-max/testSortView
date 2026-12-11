@@ -65,6 +65,17 @@ class FeedUndoStackTest {
     }
 
     @Test
+    fun `round id removes only its action after a path is resent`() {
+        val stack = FeedUndoStack()
+        stack.push(listOf("/a.jpg", "/b.jpg"), "round-old")
+        stack.push(listOf("/a.jpg"), "round-new")
+
+        assertTrue(stack.removeAction("round-old"))
+        assertEquals(listOf("/a.jpg"), stack.pop())
+        assertNull(stack.pop())
+    }
+
+    @Test
     fun `clear forgets all actions`() {
         val stack = FeedUndoStack()
         stack.push("/a.jpg")

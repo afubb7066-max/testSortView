@@ -5,8 +5,6 @@ import com.mohammadjafari.sortview.data.undo.JournalFileFingerprint
 import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.SortUiState
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
-import com.mohammadjafari.sortview.core.model.TransferRecoveryMarker
-import com.mohammadjafari.sortview.core.model.TransferRecoveryMarkerCodec
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.data.UndoBatch
 import com.mohammadjafari.sortview.data.UndoCoordinator
@@ -24,7 +22,6 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardOpenOption
-import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +44,12 @@ internal class UndoRestorer(
     fun run(batch: UndoBatch) {
         undo.setBusy(true)
         refreshUndoState()
-        state.update { it.copy(status = statusOf(MsgKey.MSG_UNDOING_LAST_MOVE)) }
+        state.update {
+            it.copy(
+                undoActive = true,
+                status = statusOf(MsgKey.MSG_UNDOING_LAST_MOVE),
+            )
+        }
         scope.launch(Dispatchers.IO) {
             val restored = mutableListOf<Pair<String, String>>()
             val failed = mutableListOf<UndoMove>()
@@ -67,8 +69,8 @@ internal class UndoRestorer(
                     failed.add(move)
                     continue
                 }
-                if (!isRegularFile(destination)) {
-                    if (existsNoFollow(destination) ||
+                if (!UndoRecoveryMarkerOps.isRegularFile(destination)) {
+                    if (UndoRecoveryMarkerOps.existsNoFollow(destination) ||
                         (ticket != null && !destinationStorageAvailable(destination))
                     ) {
                         unsafe.add(move)
@@ -102,8 +104,8 @@ internal class UndoRestorer(
                     unsafe.add(move)
                     continue
                 }
-                val target = if (existsNoFollow(source)) Paths.uniqueDestination(source) else source
-                if (existsNoFollow(target)) {
+                val target = if (UndoRecoveryMarkerOps.existsNoFollow(source)) Paths.uniqueDestination(source) else source
+                if (UndoRecoveryMarkerOps.existsNoFollow(target)) {
                     unsafe.add(move)
                     continue
                 }
@@ -122,21 +124,21 @@ internal class UndoRestorer(
                     if (ticket != null) {
                         try {
                             journal?.completeUndoAndCleanupCreatedDirectories(ticket)
-                            cleanupUndoMarker(target, ticket, fileKey(target))
+                            UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, UndoRecoveryMarkerOps.fileKey(target))
                         } catch (_: Exception) {
                         }
                     }
                     restored.add(move.sourcePath to target.path)
                 } catch (_: Exception) {
                     if (ticket != null && expected != null && fingerprint(destination) == expected) {
-                        val targetExists = existsNoFollow(target)
-                        val targetKey = fileKey(target)
-                        val targetOwned = targetKey != null && isOwnedUndoTarget(target, ticket)
+                        val targetExists = UndoRecoveryMarkerOps.existsNoFollow(target)
+                        val targetKey = UndoRecoveryMarkerOps.fileKey(target)
+                        val targetOwned = targetKey != null && UndoRecoveryMarkerOps.isOwnedUndoTarget(target, ticket)
                         val canRevert = when {
-                            !targetExists -> cleanupUndoMarker(target, ticket, fileKey(destination))
+                            !targetExists -> UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, UndoRecoveryMarkerOps.fileKey(destination))
                             targetOwned && fingerprint(target) != expected ->
-                                cleanupUndoMarker(target, ticket, targetKey)
-                            !targetOwned -> cleanupUndoMarker(target, ticket, fileKey(destination))
+                                UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, targetKey)
+                            !targetOwned -> UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, UndoRecoveryMarkerOps.fileKey(destination))
                             else -> false
                         }
                         if (canRevert) {
@@ -151,7 +153,7 @@ internal class UndoRestorer(
             }
             val retryable = (failed + unsafe).filter { move ->
                 when (val ticket = move.journalTicket) {
-                    null -> isRegularFile(File(move.destinationPath))
+                    null -> UndoRecoveryMarkerOps.isRegularFile(File(move.destinationPath))
                     else -> try {
                         journal?.findEntry(ticket)?.state == JournalEntryState.COMMITTED
                     } catch (_: Exception) {
@@ -170,40 +172,40 @@ internal class UndoRestorer(
         ticket: TransferJournalTicket?,
     ) {
         if (expected != null && fingerprint(source) != expected) throw IOException("undo source changed")
-        val sourceKey = fileKey(source)
+        val sourceKey = UndoRecoveryMarkerOps.fileKey(source)
         if (ticket != null && sourceKey == null) throw IOException("Could not verify undo source identity")
         if (Paths.sameStorageVolume(source, target)) {
-            if (ticket != null) writeUndoMarker(target, ticket, requireNotNull(sourceKey))
+            if (ticket != null) UndoRecoveryMarkerOps.writeUndoMarker(target, ticket, requireNotNull(sourceKey))
             try {
                 // No REPLACE_EXISTING / ATOMIC_MOVE: an external collision must never be clobbered.
                 Files.move(source.toPath(), target.toPath())
                 return
             } catch (error: Exception) {
-                val renameCompleted = !existsNoFollow(source) && isRegularFile(target) &&
+                val renameCompleted = !UndoRecoveryMarkerOps.existsNoFollow(source) && UndoRecoveryMarkerOps.isRegularFile(target) &&
                     (expected == null || fingerprint(target) == expected) &&
-                    (ticket == null || isOwnedUndoTarget(target, ticket))
+                    (ticket == null || UndoRecoveryMarkerOps.isOwnedUndoTarget(target, ticket))
                 if (renameCompleted) return
-                if (existsNoFollow(target)) {
-                    cleanupUndoMarker(target, ticket, sourceKey)
+                if (UndoRecoveryMarkerOps.existsNoFollow(target)) {
+                    UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, sourceKey)
                     throw IOException("undo target appeared during rename", error)
                 }
-                cleanupUndoMarker(target, ticket, sourceKey)
+                UndoRecoveryMarkerOps.cleanupUndoMarker(target, ticket, sourceKey)
             }
         }
 
         val channel = FileChannel.open(target.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
-        val createdTargetKey = fileKey(target)
+        val createdTargetKey = UndoRecoveryMarkerOps.fileKey(target)
         try {
             if (ticket != null && createdTargetKey == null) {
                 throw IOException("Could not verify undo destination identity")
             }
-            if (ticket != null) writeUndoMarker(target, ticket, requireNotNull(createdTargetKey))
+            if (ticket != null) UndoRecoveryMarkerOps.writeUndoMarker(target, ticket, requireNotNull(createdTargetKey))
         } catch (error: Exception) {
             try {
                 channel.close()
             } catch (_: Exception) {
             }
-            if (createdTargetKey != null && fileKey(target) == createdTargetKey) {
+            if (createdTargetKey != null && UndoRecoveryMarkerOps.fileKey(target) == createdTargetKey) {
                 try {
                     Files.deleteIfExists(target.toPath())
                 } catch (_: Exception) {
@@ -229,11 +231,11 @@ internal class UndoRestorer(
             if (!target.setLastModified(source.lastModified())) throw IOException("could not preserve undo file timestamp")
             if (expected != null && fingerprint(target) != expected) throw IOException("undo copy fingerprint mismatch")
             if (expected != null && fingerprint(source) != expected) throw IOException("undo source changed during copy")
-            if (sourceKey != null && fileKey(source) != sourceKey) throw IOException("undo source was replaced during copy")
-            if (createdTargetKey != null && fileKey(target) != createdTargetKey) {
+            if (sourceKey != null && UndoRecoveryMarkerOps.fileKey(source) != sourceKey) throw IOException("undo source was replaced during copy")
+            if (createdTargetKey != null && UndoRecoveryMarkerOps.fileKey(target) != createdTargetKey) {
                 throw IOException("undo destination was replaced during copy")
             }
-            if (ticket != null && !isOwnedUndoTarget(target, ticket)) {
+            if (ticket != null && !UndoRecoveryMarkerOps.isOwnedUndoTarget(target, ticket)) {
                 throw IOException("undo destination ownership marker changed")
             }
             Paths.forceUnlink(source)
@@ -270,7 +272,6 @@ internal class UndoRestorer(
         }
         scanMedia((restored + retryable.map { it.sourcePath to it.destinationPath } + gone.map { it.sourcePath to it.destinationPath })
             .flatMap { listOf(it.first, it.second) })
-        refreshUndoState()
 
         val after = scan.statusAfterRescan
         scan.statusAfterRescan = null
@@ -279,7 +280,7 @@ internal class UndoRestorer(
         val mode = if (st.sortByName) Filters.Mode.NAME else Filters.Mode.TYPE
         val added = restored.mapNotNull { (_, target) ->
             val file = File(target)
-            if (!isRegularFile(file)) return@mapNotNull null
+            if (!UndoRecoveryMarkerOps.isRegularFile(file)) return@mapNotNull null
             if (!Paths.isInsideFolder(File(st.candidateFolder), file, st.includeSubfolders)) return@mapNotNull null
             if (extensions.isNotEmpty() && Filters.suffixOf(file.name) !in extensions) return@mapNotNull null
             scan.fileToSortFile(file)
@@ -287,6 +288,7 @@ internal class UndoRestorer(
         if (added.isEmpty()) {
             state.update { it.copy(status = after ?: it.status) }
             scan.updateFolderFingerprint()
+            refreshUndoState()
             return
         }
         state.update {
@@ -297,6 +299,7 @@ internal class UndoRestorer(
         }
         state.update { it.copy(status = after ?: statusOf(MsgKey.MSG_READY)) }
         scan.updateFolderFingerprint()
+        refreshUndoState()
     }
     private fun destinationStorageAvailable(destination: File): Boolean {
         val parent = destination.absoluteFile.parentFile ?: return false
@@ -317,72 +320,9 @@ internal class UndoRestorer(
             false
         }
     }
-    private fun isRegularFile(file: File): Boolean = try {
-        Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)
-    } catch (_: Exception) {
-        false
-    }
-    private fun existsNoFollow(file: File): Boolean = try {
-        Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)
-    } catch (_: Exception) {
-        false
-    }
     private fun fingerprint(file: File): JournalFileFingerprint? =
-        if (isRegularFile(file)) JournalFileFingerprint(file.length(), file.lastModified()) else null
-    private fun fileKey(file: File): String? = try {
-        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-            .fileKey()?.toString()?.takeIf(String::isNotBlank)
-    } catch (_: Exception) {
-        null
-    }
-    private fun writeUndoMarker(target: File, ticket: TransferJournalTicket?, expectedFileKey: String) {
-        if (ticket == null) return
-        if (expectedFileKey.isBlank()) throw IOException("Could not verify undo destination identity")
-        val marker = TransferRecoveryMarker(ticket.roundId, ticket.entryId, expectedFileKey)
-        val markerFile = TransferRecoveryMarkerCodec.markerFile(target, ticket.entryId)
-        try {
-            FileChannel.open(markerFile.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { channel ->
-                val bytes = ByteBuffer.wrap(TransferRecoveryMarkerCodec.encode(marker))
-                while (bytes.hasRemaining()) channel.write(bytes)
-                channel.force(true)
-            }
-        } catch (error: Exception) {
-            try {
-                val written = readUndoMarker(target, ticket)
-                if (written == marker) Files.deleteIfExists(markerFile.toPath())
-            } catch (_: Exception) {
-            }
-            throw error
-        }
-    }
-    private fun isOwnedUndoTarget(target: File, ticket: TransferJournalTicket): Boolean {
-        if (!isRegularFile(target)) return false
-        val targetKey = fileKey(target) ?: return false
-        return readUndoMarker(target, ticket)?.fileKey == targetKey
-    }
-    private fun readUndoMarker(target: File, ticket: TransferJournalTicket): TransferRecoveryMarker? {
-        val markerFile = TransferRecoveryMarkerCodec.markerFile(target, ticket.entryId)
-        if (!isRegularFile(markerFile) || markerFile.length() > MAX_MARKER_BYTES) return null
-        val marker = TransferRecoveryMarkerCodec.decode(markerFile.readBytes()) ?: return null
-        return marker.takeIf { it.roundId == ticket.roundId && it.entryId == ticket.entryId }
-    }
+        if (UndoRecoveryMarkerOps.isRegularFile(file)) JournalFileFingerprint(file.length(), file.lastModified()) else null
 
-    private fun cleanupUndoMarker(
-        target: File,
-        ticket: TransferJournalTicket?,
-        expectedFileKey: String?,
-    ): Boolean {
-        if (ticket == null) return true
-        val markerFile = TransferRecoveryMarkerCodec.markerFile(target, ticket.entryId)
-        if (!existsNoFollow(markerFile)) return true
-        return try {
-            val marker = readUndoMarker(target, ticket) ?: return false
-            if (expectedFileKey == null || marker.fileKey != expectedFileKey) return false
-            Files.deleteIfExists(markerFile.toPath())
-        } catch (_: Exception) {
-            false
-        }
-    }
     private fun scanMedia(paths: List<String>) {
         if (paths.isEmpty()) return
         try {
@@ -391,10 +331,12 @@ internal class UndoRestorer(
         }
     }
     private fun refreshUndoState() {
-        state.update { it.copy(canUndo = undo.hasRounds && !undo.isActive) }
+        state.update {
+            it.copy(
+                canUndo = undo.hasRounds && !undo.isActive,
+                undoActive = undo.isActive,
+            )
+        }
     }
 
-    companion object {
-        private const val MAX_MARKER_BYTES = 16 * 1024L
-    }
 }

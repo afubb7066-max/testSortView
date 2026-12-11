@@ -16,8 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -89,10 +87,9 @@ internal fun BoxScope.FeedCenterIndicators(
     }
 }
 
-/** Bottom stack: snackbar, caption/media controls, swipe hints, and the destination dock. */
+/** Bottom stack: caption/media controls, swipe hints, and the destination dock. */
 @Composable
 internal fun BoxScope.FeedBottomOverlay(
-    snackbar: SnackbarHostState,
     player: Player?,
     playerFailed: Boolean,
     currentIsMedia: Boolean,
@@ -114,7 +111,6 @@ internal fun BoxScope.FeedBottomOverlay(
             .onSizeChanged { onHeightMeasured(it.height) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SnackbarHost(hostState = snackbar, modifier = Modifier.padding(horizontal = 12.dp))
         if (playerFailed && currentIsMedia && currentFile != null) {
             Text(
                 text = stringResource(

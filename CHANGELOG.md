@@ -1,5 +1,23 @@
 # SortView Android — تاریخچهٔ تغییرات / Change history
 
+## 1.7.10 — انتقال ایمن‌تر و واگرد قابل‌اعتماد / Safer transfers and reliable Undo
+
+### فارسی
+
+- ثبت پایدار نتیجه‌های انتقال و وضعیت COMMITTED ژورنال؛ Undo فقط پس از ثبت موفق آماده می‌شود و شکست flush جلوی شروع batch بعدی را می‌گیرد.
+- انتقال‌های دسته‌ای با workerهای هم‌زمان و cache کوتاه‌مدت اعتبارسنجی مقصد بهینه شدند؛ marker بازیابی تا checkpoint موفق حفظ می‌شود.
+- فایل در حال انتقال فوراً از گرید و انتخاب پنهان می‌شود؛ مورد ناموفق دوباره دیده می‌شود و پیام واگرد فقط وقتی آماده‌بودن Undo تأیید شود نمایش می‌یابد.
+- کنتراست Snackbar در تم‌ها و رگرسیون‌های شکست، لغو، بازیابی ژورنال و batchهای بزرگ تقویت شدند.
+- **نسخهٔ ساخت:** `versionName 1.7.10` / `versionCode 34`.
+
+### English
+
+- Persist transfer outcomes and the journal's COMMITTED state; expose Undo only after a successful durable flush, and block the next batch if that flush fails.
+- Improve batch throughput with concurrent workers and a short-lived destination-validation cache; retain recovery markers until a checkpoint succeeds.
+- Hide in-flight files from the grid and selection immediately, restore failed files to view, and show Undo feedback only after Undo is truly available.
+- Strengthen Snackbar contrast across themes and add regressions for failures, cancellation, journal recovery, and large batches.
+- **Build version:** `versionName 1.7.10` / `versionCode 34`.
+
 ## 1.7.9 — ناوبری ثابت و آیکون‌های بازه / Fixed navigation and clearer range icons
 
 ### فارسی
@@ -182,7 +200,7 @@
 - **`v1.6.3`** — ماژولارسازی کد اندروید، نمایش تدریجی نتیجهٔ اسکن و اعتبارسنجی مسیر مقصد.
 - **`v1.6.4`** — کش ماندگارتر فهرست اسکن و گزارش روشن‌ترِ پیشرفت/نتیجهٔ بررسی سلامت.
 
-> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.8` با APK امضاشده باقی می‌مانند؛ metadata سورس جاری `1.7.9` / `33` است و تگ متناظر هنگام انتشار باید `v1.7.9` باشد. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
+> یادداشت نسخه‌گذاری: tagهای `v1.6.2` تا `v1.6.4` metadata قدیمی و نام‌هم‌خوان داشتند. تگ‌های `v1.7.0` و `v1.7.1` هر دو به commit دارای `versionName 1.6.5` / `versionCode 24` اشاره می‌کنند؛ runهای `48166927835` و `48176245409` پیش از APK build در گارد تطبیق متوقف شدند و Releaseها asset ندارند. این تگ‌ها حفظ می‌شوند و بازنویسی نمی‌شوند. Releaseهای امضاشدهٔ `v1.7.2` تا `v1.7.8` با APK امضاشده باقی می‌مانند؛ پیش‌انتشار امضاشدهٔ آزمون `v1.7.9` نیز موجود است؛ metadata سورس جاری `1.7.10` / `34` است و تگ آزمون `v1.7.10` فقط پس از موفقیت CI ساخته می‌شود. نسخهٔ دسکتاپ `v1.10.3` مستقل است و این پورت را به `v1.10.4` تبدیل نمی‌کند.
 
 ---
 
