@@ -1,13 +1,9 @@
 package com.mohammadjafari.sortview.ui
 
-import android.os.Build
-import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -24,17 +20,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
-import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.resolveQuickCategories
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
-import com.mohammadjafari.sortview.media.MediaGroup
-import com.mohammadjafari.sortview.media.SystemPlayer
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContent
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentActions
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentState
+import com.mohammadjafari.sortview.ui.feed.FeedScreenActionHandlers
 import com.mohammadjafari.sortview.ui.feed.FeedSortMode
+import com.mohammadjafari.sortview.ui.feed.isFeedMediaPage
 import com.mohammadjafari.sortview.ui.feed.applyFeedSortChoice
 import com.mohammadjafari.sortview.ui.feed.FeedUiMode
 import com.mohammadjafari.sortview.ui.feed.integritySendAction
@@ -43,17 +38,16 @@ import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
 import com.mohammadjafari.sortview.ui.feed.FeedRangeBatchVisibilityEffect
 import com.mohammadjafari.sortview.ui.feed.FeedRangeSelector
 import com.mohammadjafari.sortview.ui.feed.modeAfterTransientUi
-import com.mohammadjafari.sortview.ui.feed.nextFeedPathAfterRange
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedQualityFilterState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedSortState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
+import com.mohammadjafari.sortview.ui.feed.playsAsFeedMediaVideo
 import com.mohammadjafari.sortview.ui.feed.shouldResetFeedUiMode
 import com.mohammadjafari.sortview.ui.feed.showForPaths
 import java.io.File
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -116,14 +110,10 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     }
     BackHandler(enabled = uiMode == FeedUiMode.Normal) { onBack() }
 
-    fun playsAsMediaVideo(file: com.mohammadjafari.sortview.core.model.SortFile): Boolean =
-        if (file.ext.lowercase() == "ts") videoVerdicts[file.path] ?: false else true
-
+    val playsAsMediaVideo: (SortFile) -> Boolean = { file -> playsAsFeedMediaVideo(file, videoVerdicts) }
     val currentPage = pagerState.currentPage
     val currentFile = feedFiles.getOrNull(currentPage)
-    val currentIsMedia = currentFile?.let {
-        (it.group == MediaGroup.VIDEO && playsAsMediaVideo(it)) || it.group == MediaGroup.AUDIO
-    } == true
+    val currentIsMedia = isFeedMediaPage(currentFile, videoVerdicts)
 
     FeedPagerEffects(vm, pagerState, feedFiles, videoVerdicts, st.reviewedStoreReady, st.scanning, st.thumbGeneration)
     val playerState = rememberFeedPlayerState(
@@ -146,105 +136,26 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         resolveQuickCategories(st.categories, prefs.quickCategories, SortViewModel.FEED_QUICK_MAX)
     }
 
-    fun sendCurrent(categoryPath: String, categoryName: String) {
-        val file = feedFiles.getOrNull(pagerState.currentPage) ?: return
-        if (sending) return
-        if (Paths.samePath(File(file.path).parentFile, File(categoryPath))) {
-            scope.launch {
-                snackbar.showSnackbar(
-                    message = context.resolveStatus(statusOf(R.string.feed_already_in_category, "name" to categoryName)),
-                    duration = SnackbarDuration.Short,
-                )
-            }
-            return
-        }
-        sending = true
-        view.performHapticFeedback(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
-            else HapticFeedbackConstants.KEYBOARD_TAP,
-        )
-        playerState.releasePath(file.path)
-        hidden = hidden + file.path
-        if (!vm.sendPathToCategory(file.path, categoryPath)) {
-            hidden = hidden - file.path
-            sending = false
-            scope.launch {
-                snackbar.showSnackbar(
-                    message = context.getString(R.string.err_invalid_category_destination),
-                    duration = SnackbarDuration.Long,
-                )
-            }
-            return
-        }
-        scope.launch {
-            val result = snackbar.showSnackbar(
-                message = context.resolveStatus(statusOf(R.string.feed_moved_to, "name" to categoryName)),
-                actionLabel = context.getString(R.string.btn_undo_move),
-                duration = SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) {
-                hidden = hidden - file.path
-                vm.undoFeedSend(file.path)
-            }
-        }
-        scope.launch { delay(350); sending = false }
-    }
+    val actionHandlers = FeedScreenActionHandlers(
+        vm = vm,
+        context = context,
+        view = view,
+        scope = scope,
+        snackbar = snackbar,
+        playerState = playerState,
+        currentFile = { feedFiles.getOrNull(pagerState.currentPage) },
+        currentFeedPaths = { feedPaths },
+        hiddenPaths = { hidden },
+        setHiddenPaths = { hidden = it },
+        isSending = { sending },
+        setSending = { sending = it },
+        rangeUi = rangeUi,
+        setScrollBackTo = { scrollBackTo = it },
+    )
 
-    fun sendRange(paths: List<String>, category: Category) {
-        val uniquePaths = paths.distinct()
-        if (uniquePaths.isEmpty()) return
-        if (uniquePaths.any { it !in feedPaths }) {
-            rangeUi.showSheet = false
-            rangeUi.initialPaths = null
-            rangeUi.feedChangedNotice = true
-            return
-        }
-        val nextPath = nextFeedPathAfterRange(feedPaths, uniquePaths)
-        rangeUi.showSheet = false
-        rangeUi.initialPaths = null
-        rangeUi.anchor = null
-        rangeUi.feedChangedNotice = false
-        uniquePaths.forEach(playerState::releasePath)
-        hidden = hidden + uniquePaths.toSet()
-        scrollBackTo = nextPath
-        scope.launch {
-            val report = try {
-                vm.sendPathsToCategory(uniquePaths, category.path)
-            } catch (cancelled: CancellationException) {
-                hidden = hidden - uniquePaths.toSet()
-                throw cancelled
-            } catch (_: Exception) {
-                hidden = hidden - uniquePaths.toSet()
-                snackbar.showSnackbar(context.getString(R.string.err_invalid_category_destination))
-                return@launch
-            }
-            if (report.isComplete) {
-                hidden = hidden - report.files.map { it.path }.toSet()
-            } else {
-                rangeUi.pendingBatchIds = rangeUi.pendingBatchIds + report.batchId
-            }
-        }
-    }
-
-    fun openWithSystem(path: String, ext: String) {
-        val error = SystemPlayer.openWithSystemApp(context, path, ext)
-        if (error == null) {
-            vm.notifyOpenedWithSystemPlayer()
-        } else {
-            val message = error.toLocalizedMessage(context)
-            vm.notifyCannotOpen(message)
-            scope.launch {
-                snackbar.showSnackbar(
-                    message = context.resolveStatus(statusOf(R.string.err_cannot_open, "e" to message)),
-                    duration = SnackbarDuration.Long,
-                )
-            }
-        }
-    }
-
-    fun requestOpenWith(file: com.mohammadjafari.sortview.core.model.SortFile) {
+    fun requestOpenWith(file: SortFile) {
         if (file.ext.lowercase() in EXECUTABLE_OPEN_EXTS) overlay.confirmExecutablePath = file.path
-        else openWithSystem(file.path, file.ext)
+        else actionHandlers.openWithSystem(file.path, file.ext)
     }
 
     FeedRangeBatchVisibilityEffect(vm, rangeUi.pendingBatchIds) { report ->
@@ -356,7 +267,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             onSwipeXChange = { swipeX = it },
             onSwipingChange = { swiping = it },
             playsAsMediaVideo = { playsAsMediaVideo(it) },
-            onCommitSend = { category -> sendCurrent(category.path, category.name) },
+            onCommitSend = { category -> actionHandlers.sendCurrent(category.path, category.name) },
             onGoToFirst = onGoToFirst,
             onGoToLast = onGoToLast,
             onOpenSettings = { overlay.showSettings = true },
@@ -385,16 +296,16 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             onIgnoreIntegrityFinding = vm::ignoreAutoQuickScanFinding,
             onSendCategory = { category ->
                 val path = overlay.pendingIntegritySendPath
-                if (path == null) sendCurrent(category.path, category.name)
+                if (path == null) actionHandlers.sendCurrent(category.path, category.name)
                 else {
                     overlay.pendingIntegritySendPath = null
                     sendIntegrityFinding(path, category.path)
                 }
             },
             onLongPressCategory = { overlay.selectedCategory = it },
-            onConfirmSendRange = { paths, category -> sendRange(paths, category) },
+            onConfirmSendRange = { paths, category -> actionHandlers.sendRange(paths, category) },
             onOpenQuickCategoryPicker = openQuickCategoryPicker,
-            onOpenWithSystem = { path, ext -> openWithSystem(path, ext) },
+            onOpenWithSystem = actionHandlers::openWithSystem,
         ),
     )
 }
