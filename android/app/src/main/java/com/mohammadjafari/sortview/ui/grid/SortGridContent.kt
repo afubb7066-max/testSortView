@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,6 +45,8 @@ import com.mohammadjafari.sortview.ui.sort.FileTile
 @Composable
 internal fun SortGridContent(
     state: SortUiState,
+    displayFiles: List<SortFile> = state.files,
+    gridState: LazyGridState? = null,
     thumbSize: Dp,
     thumbPx: Int,
     modifier: Modifier = Modifier,
@@ -53,6 +57,7 @@ internal fun SortGridContent(
     onTileLongPress: (String) -> Unit,
     onSelectThroughHere: (String) -> Unit,
 ) {
+    val listState = gridState ?: rememberLazyGridState()
     PullToRefreshBox(
         isRefreshing = state.scanning,
         onRefresh = onRefresh,
@@ -60,10 +65,11 @@ internal fun SortGridContent(
     ) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = thumbSize),
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(8.dp),
         ) {
-            items(state.files, key = { it.path }) { file ->
+            items(displayFiles, key = { it.path }) { file ->
                 FileTile(
                     file = file,
                     selected = file.path in state.selection,

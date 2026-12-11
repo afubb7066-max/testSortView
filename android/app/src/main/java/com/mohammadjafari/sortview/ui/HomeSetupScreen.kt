@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,6 +42,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
+import com.mohammadjafari.sortview.ui.feed.FeedSortMode
+import com.mohammadjafari.sortview.ui.feed.FeedSortSheet
+import com.mohammadjafari.sortview.ui.feed.labelResource
 import com.mohammadjafari.sortview.ui.setup.ExtensionFilterField
 import com.mohammadjafari.sortview.ui.setup.LanguageRow
 import com.mohammadjafari.sortview.ui.setup.SectionHeader
@@ -53,6 +55,7 @@ import com.mohammadjafari.sortview.ui.sort.SortSharedDialogs
 import com.mohammadjafari.sortview.ui.sort.ThemeCircleButton
 import com.mohammadjafari.sortview.ui.sort.ToolsMenu
 import com.mohammadjafari.sortview.ui.sort.confirmHaptic
+import kotlin.random.Random
 
 /**
  * Phone-first management home screen coordinator (decomposed in Phase 4E).
@@ -70,6 +73,8 @@ fun HomeSetupScreen(
 ) {
     val st by vm.state.collectAsState()
     val prefs by vm.feedPrefs.collectAsState()
+    val feedSession by vm.feedSession.collectAsState()
+    var showSortSheet by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val view = LocalView.current
     val folderReady = st.folderUserSelected && st.candidateFolder.isNotEmpty()
@@ -273,17 +278,18 @@ fun HomeSetupScreen(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilterChip(
-                selected = st.sortByName,
-                onClick = { vm.setSortByName(true) },
-                label = { Text(stringResource(R.string.sort_name)) },
-            )
-            Spacer(Modifier.width(6.dp))
-            FilterChip(
-                selected = !st.sortByName,
-                onClick = { vm.setSortByName(false) },
-                label = { Text(stringResource(R.string.sort_type)) },
-            )
+            TextButton(
+                onClick = { showSortSheet = true },
+                enabled = feedSession != null,
+            ) {
+                val mode = FeedSortMode.fromStorageKey(feedSession?.sortMode)
+                Text(
+                    stringResource(
+                        R.string.sort_order_current,
+                        stringResource(mode.labelResource()),
+                    ),
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -318,4 +324,20 @@ fun HomeSetupScreen(
     }
 
     SortSharedDialogs(vm = vm, st = st)
+
+    if (showSortSheet) {
+        FeedSortSheet(
+            selectedMode = FeedSortMode.fromStorageKey(feedSession?.sortMode),
+            titleResource = R.string.sort_grid_title,
+            onSelectMode = { mode ->
+                vm.setFeedSortMode(mode, feedSession?.randomSeed ?: 0L)
+                showSortSheet = false
+            },
+            onReshuffle = {
+                vm.setFeedSortMode(FeedSortMode.RANDOM, Random.nextLong())
+                showSortSheet = false
+            },
+            onDismiss = { showSortSheet = false },
+        )
+    }
 }

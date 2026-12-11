@@ -7,6 +7,7 @@ import com.mohammadjafari.sortview.core.model.SortUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,6 +85,37 @@ class ScanControllerTest {
         // status makes the test race-free (and proves the scan finished).
         await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
         assertEquals(listOf("a.txt", "b.jpg", "c9.png", "c10.png"), state.value.files.map { it.name })
+    }
+
+    @Test
+    fun sortMetadataIsLazyCachedAndRefreshedWhenFileSizeChanges() = runBlocking {
+        val root = rootWith("a.txt", "b.jpg")
+        val state = newState(root)
+        val cache = ScanCache(uniqueDir("cache-sort-metadata"))
+        val scan = ScanController(
+            scope = CoroutineScope(Dispatchers.IO),
+            state = state,
+            scanCache = cache,
+            thumbs = NoThumbs(),
+            undoActive = { false },
+            mainDispatcher = Dispatchers.Unconfined,
+        )
+        scan.scanFolder()
+        await { state.value.status?.parts?.first()?.msgKey == MsgKey.MSG_READY }
+
+        val canonicalPaths = scan.canonicalPathsForSort(state.value.files)
+        val filePath = File(root, "a.txt").absolutePath
+        assertEquals(File(filePath).canonicalPath, canonicalPaths[filePath])
+        assertTrue(cache.load(root, false, "")!!.fileMetadata.isEmpty())
+
+        val firstRead = scan.fileMetadataForSort(state.value.files)
+        assertEquals(2, firstRead.size)
+        assertEquals(firstRead, cache.load(root, false, "")!!.fileMetadata)
+
+        File(filePath).writeText("larger")
+        val refreshed = scan.fileMetadataForSort(state.value.files)
+        assertEquals(6L, refreshed[filePath]?.sizeBytes)
+        assertEquals(refreshed, cache.load(root, false, "")!!.fileMetadata)
     }
 
     @Test

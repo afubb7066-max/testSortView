@@ -11,7 +11,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -27,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.resolveQuickCategories
-import com.mohammadjafari.sortview.core.model.typeAllowed
+import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.EXECUTABLE_OPEN_EXTS
 import com.mohammadjafari.sortview.media.MediaGroup
@@ -35,6 +34,8 @@ import com.mohammadjafari.sortview.media.SystemPlayer
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContent
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentActions
 import com.mohammadjafari.sortview.ui.feed.FeedScreenContentState
+import com.mohammadjafari.sortview.ui.feed.FeedSortMode
+import com.mohammadjafari.sortview.ui.feed.applyFeedSortChoice
 import com.mohammadjafari.sortview.ui.feed.FeedUiMode
 import com.mohammadjafari.sortview.ui.feed.integritySendAction
 import com.mohammadjafari.sortview.ui.feed.beginAnchor
@@ -46,6 +47,8 @@ import com.mohammadjafari.sortview.ui.feed.nextFeedPathAfterRange
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
+import com.mohammadjafari.sortview.ui.feed.rememberFeedSortState
+import com.mohammadjafari.sortview.ui.feed.rememberFeedSourceFiles
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.shouldResetFeedUiMode
 import com.mohammadjafari.sortview.ui.feed.showForPaths
@@ -60,6 +63,7 @@ import kotlinx.coroutines.launch
 fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit = {}) {
     val st by vm.state.collectAsState()
     val prefs by vm.feedPrefs.collectAsState()
+    val session by vm.feedSession.collectAsState()
     val autoQuickScanState by vm.autoQuickScanState.collectAsState()
     val context = LocalContext.current
     val view = LocalView.current
@@ -69,24 +73,18 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     val feedTools = rememberFeedToolsUiState()
     val rangeUi = rememberFeedRangeUiState()
     val overlay = rememberFeedScreenOverlayState()
-
     var hidden by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(st.thumbGeneration) { hidden = emptySet() }
     LaunchedEffect(st.errorPaths) {
         val returned = hidden intersect st.errorPaths
         if (returned.isNotEmpty()) hidden = hidden - returned
     }
-    val feedFiles by remember {
-        derivedStateOf {
-            st.files.filter { file ->
-                file.path !in hidden && typeAllowed(file.group, prefs.typeFilter) &&
-                    (feedTools.showReviewed || file.path !in st.reviewedPaths || file.path !in st.checkedReviewedPaths)
-            }
-        }
-    }
-    val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
+    val sourceFeedFiles = rememberFeedSourceFiles(st.files, hidden, prefs.typeFilter, feedTools.showReviewed,
+        st.reviewedPaths, st.checkedReviewedPaths)
+    var feedFiles by remember { mutableStateOf(emptyList<SortFile>()) }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
-
+    val feedSort = rememberFeedSortState(vm, sourceFeedFiles, feedFiles, session, pagerState, st.thumbGeneration) { feedFiles = it }
+    val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
     var zoomed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var seekHint by remember { mutableStateOf<String?>(null) }
@@ -105,7 +103,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
 
     val modalOpen = overlay.showSendSheet || overlay.showSettings || overlay.showShortcutManager ||
         overlay.confirmExecutablePath != null || overlay.selectedCategory != null || overlay.showSwipeGuide ||
-        feedTools.showToolsSheet || rangeUi.showSheet || st.previewPath != null
+        feedTools.showToolsSheet || feedTools.showSortSheet || rangeUi.showSheet || st.previewPath != null
     LaunchedEffect(modalOpen, rangeUi.anchor, rangeUi.feedChangedNotice) {
         val rangeBannerActive = rangeUi.anchor != null || rangeUi.feedChangedNotice
         if (shouldResetFeedUiMode(modalOpen, rangeBannerActive)) {
@@ -325,6 +323,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             feedTools = feedTools,
             rangeUi = rangeUi,
             overlay = overlay,
+            sortMode = feedSort.mode,
+            isSorting = feedSort.isLoading,
             currentFile = currentFile,
             currentPage = currentPage,
             currentIsMedia = currentIsMedia,
@@ -361,6 +361,8 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             onGoToLast = onGoToLast,
             onOpenSettings = { overlay.showSettings = true },
             onOpenTools = { feedTools.showToolsSheet = true },
+            onSelectSortMode = { applyFeedSortChoice(vm, session, feedTools, it) },
+            onReshuffle = { applyFeedSortChoice(vm, session, feedTools, FeedSortMode.RANDOM, reshuffle = true) },
             onOpenSend = onOpenSend,
             onCustomizeShortcuts = { overlay.showShortcutManager = true },
             onToggleSound = { vm.setFeedSoundOn(!prefs.soundOn) },

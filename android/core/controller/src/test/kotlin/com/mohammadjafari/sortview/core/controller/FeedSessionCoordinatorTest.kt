@@ -66,6 +66,31 @@ class FeedSessionCoordinatorTest {
     }
 
     @Test
+    fun sortModeAndSeedPersistAndSurvivePagerPositionWrites() {
+        val folder = tmp.newFolder("sort-session")
+        val store = FolderSessionStore(tmp.newFolder("files-sort-session"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val coordinator = coordinator(scope, store, debounceMillis = 5_000L)
+        try {
+            coordinator.openFolder(folder.path, TEST_VOLUME)
+            val opened = awaitSession(coordinator)
+            coordinator.updateSort(opened, "type", 1L)
+            coordinator.updateSort(opened, "random", 9876L)
+            coordinator.recordPosition(coordinator.session.value!!, "/sort-session/current.jpg", 3)
+
+            assertTrue(coordinator.flush())
+
+            val saved = store.load(folder.path, TEST_VOLUME)
+            assertEquals("random", saved?.sortMode)
+            assertEquals(9876L, saved?.randomSeed)
+            assertEquals("/sort-session/current.jpg", saved?.lastViewedPath)
+            assertEquals(3, saved?.lastViewedIndex)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun reopeningFolderPersistsItsPendingPositionBeforeLoadingSession() {
         val first = tmp.newFolder("first")
         val second = tmp.newFolder("second")

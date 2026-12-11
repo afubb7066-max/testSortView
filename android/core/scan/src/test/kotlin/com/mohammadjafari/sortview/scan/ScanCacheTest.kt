@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
@@ -70,6 +71,57 @@ class ScanCacheTest {
         val loaded = cache.load(root, includeSubfolders = true, filterText = "jpg|png")
         assertTrue(loaded != null)
         assertEquals(hostile.map { File(root, it).absolutePath }, loaded!!.files)
+    }
+
+    @Test
+    fun metadataRoundTripMergesOnlyPathsInTheCachedListing() {
+        val dir = tmp.newFolder("cache")
+        val root = tmp.newFolder("root")
+        val a = File(root, "a.jpg").apply { writeText("a") }
+        val b = File(root, "b.jpg").apply { writeText("bb") }
+        val paths = listOf(a.absolutePath, b.absolutePath)
+        val cache = ScanCache(dir)
+        cache.save(root, false, "", paths, ScanCache.collectStamps(root, paths))
+        val metaA = FileMeta.read(a)!!
+        val metaB = FileMeta.read(b)!!
+
+        cache.saveFileMetadata(root, false, "", mapOf(
+            a.absolutePath to metaA,
+            b.absolutePath to metaB,
+            File(root, "not-listed.jpg").absolutePath to metaA,
+        ))
+        a.writeText("changed content")
+        val updatedA = FileMeta.read(a)!!
+        cache.saveFileMetadata(root, false, "", mapOf(a.absolutePath to updatedA))
+
+        val loaded = cache.load(root, false, "")!!
+        assertEquals(mapOf(a.absolutePath to updatedA, b.absolutePath to metaB), loaded.fileMetadata)
+    }
+
+    @Test
+    fun versionOneListingLoadsWithNoFileMetadata() {
+        val dir = tmp.newFolder("cache")
+        val root = tmp.newFolder("root")
+        val file = File(root, "legacy.jpg").apply { writeText("x") }
+        val path = file.absolutePath
+        val stamp = ScanCache.namesFingerprint(root)!!
+        val entry = ScanCache.entryFile(dir, root)
+        DataOutputStream(FileOutputStream(entry)).use { out ->
+            out.writeInt(0x53565343)
+            out.writeByte(1)
+            out.writeUTF(root.path)
+            out.writeBoolean(false)
+            out.writeUTF("")
+            out.writeInt(1)
+            out.writeUTF(path)
+            out.writeInt(1)
+            out.writeUTF(root.path)
+            out.writeLong(stamp)
+        }
+
+        val loaded = ScanCache(dir).load(root, false, "")
+        assertEquals(listOf(path), loaded?.files)
+        assertEquals(emptyMap<String, FileMeta>(), loaded?.fileMetadata)
     }
 
     @Test

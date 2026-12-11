@@ -107,6 +107,7 @@ class ComposeUiRegressionTest {
         val showReviewed = mutableStateOf(false)
         val clearCalls = mutableIntStateOf(0)
         val rangeCalls = mutableIntStateOf(0)
+        val sortCalls = mutableIntStateOf(0)
         val currentFile = SortFile("/media/clip.mp4", "clip.mp4", MediaGroup.VIDEO)
         composeRule.setContent {
             MaterialTheme {
@@ -119,6 +120,7 @@ class ComposeUiRegressionTest {
                     onOpenWith = {},
                     onDismiss = {},
                     onSelectRange = { rangeCalls.intValue++ },
+                    onOpenSort = { sortCalls.intValue++ },
                 )
             }
         }
@@ -134,6 +136,9 @@ class ComposeUiRegressionTest {
 
         composeRule.onNodeWithText("Select a range").performClick()
         composeRule.runOnIdle { assertEquals(1, rangeCalls.intValue) }
+
+        composeRule.onNodeWithText("Sort order").performClick()
+        composeRule.runOnIdle { assertEquals(1, sortCalls.intValue) }
     }
 
     @Test

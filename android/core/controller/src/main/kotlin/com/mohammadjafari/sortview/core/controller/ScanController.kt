@@ -40,6 +40,7 @@ class ScanController<T : Any>(
     private val folderScanLifecycle: FolderScanLifecycle = FolderScanLifecycle.NONE,
 ) : ScanPort {
 
+    private val sortMetadata = ScanSortMetadata(state, scanCache)
     private var scanJob: Job? = null
 
     // The saved top-level fingerprint avoids rescans on resume unless disk changed.
@@ -384,13 +385,11 @@ class ScanController<T : Any>(
         scanFolder()
     }
 
-    /**
-     * Lazy thumbnail loader for the grid tiles. Compose only composes
-     * visible tiles, so per-tile on-demand loading IS the desktop's
-     * "visible thumbnails first, rest in background" queue
-     * (main.py L3002-3051) collapsed into one mechanism. Images are not
-     * routed through here — Coil covers them with its own caches.
-     */
+    /** Lazy thumbnail loader used by visible grid tiles. */
+    suspend fun fileMetadataForSort(files: List<SortFile>) = sortMetadata.fileMetadata(files)
+
+    suspend fun canonicalPathsForSort(files: List<SortFile>) = sortMetadata.canonicalPaths(files)
+
     suspend fun loadThumbnail(file: SortFile, reqPx: Int): T? =
         thumbs.thumbnailFor(file.path, file.ext, reqPx)
 }

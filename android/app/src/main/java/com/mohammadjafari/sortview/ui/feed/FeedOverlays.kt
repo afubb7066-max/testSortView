@@ -54,14 +54,18 @@ import kotlinx.coroutines.withContext
 
 /** Loading placeholder shown while a folder scan is still populating the feed. */
 @Composable
-internal fun FeedLoadingState(foundCount: Int, onBack: () -> Unit) {
+internal fun FeedLoadingState(
+    foundCount: Int,
+    onBack: () -> Unit,
+    messageRes: Int = R.string.feed_loading_folder,
+) {
     val context = LocalContext.current
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = Color.White)
             Spacer(Modifier.height(12.dp))
             Text(
-                text = stringResource(R.string.feed_loading_folder),
+                text = stringResource(messageRes),
                 color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
             )

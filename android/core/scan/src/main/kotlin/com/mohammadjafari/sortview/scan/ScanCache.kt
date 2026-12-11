@@ -56,6 +56,9 @@ import java.security.MessageDigest
  *    process can never leave a half-written entry; a corrupt or truncated
  *    entry ALWAYS misses (and is deleted on sight) — the cache is a pure
  *    optimization and every failure mode falls back to the normal scan;
+ *  - optional per-file metadata is captured only when a sorting/filtering
+ *    feature requests it; version-1 listings still load with an empty metadata
+ *    map, while version 2 persists canonical identity, size, and mtime;
  *  - at most [MAX_ENTRIES] roots are kept; saving a sixth evicts the
  *    least-recently-written entry (LRU by file mtime).
  *
@@ -72,6 +75,8 @@ class ScanCache(private val dir: File) {
         val files: List<String>,
         /** folder path → 64-bit hash of the folder's sorted entry names. */
         val stamps: Map<String, Long>,
+        /** source listing path → lazily captured metadata; validate with [FileMeta.matchesOnDisk] before reuse. */
+        val fileMetadata: Map<String, FileMeta> = emptyMap(),
     ) {
         /**
          * One readdir per recorded folder — never per file (the v1.5.2
@@ -102,7 +107,8 @@ class ScanCache(private val dir: File) {
         try {
             DataInputStream(FileInputStream(f).buffered()).use { input ->
                 if (input.readInt() != MAGIC) throw java.io.IOException("bad magic")
-                if (input.readByte().toInt() != VERSION) throw java.io.IOException("bad version")
+                val version = input.readUnsignedByte()
+                if (version !in MIN_VERSION..VERSION) throw java.io.IOException("bad version")
                 val rootPath = input.readUTF()
                 val sub = input.readBoolean()
                 val filter = input.readUTF()
@@ -121,7 +127,28 @@ class ScanCache(private val dir: File) {
                     val m = input.readLong()
                     stamps[p] = m
                 }
-                return CachedScan(rootPath, sub, filter, files, stamps)
+                val fileMetadata = if (version >= FILE_METADATA_VERSION) {
+                    val nMetadata = input.readInt()
+                    if (nMetadata < 0 || nMetadata > nFiles || nMetadata > MAX_FILES) {
+                        throw java.io.IOException("bad metadata count")
+                    }
+                    val listedPaths = files.toHashSet()
+                    HashMap<String, FileMeta>(nMetadata.coerceAtMost(1_024)).apply {
+                        repeat(nMetadata) {
+                            val path = input.readUTF()
+                            if (path !in listedPaths) throw java.io.IOException("metadata path not listed")
+                            val canonicalPath = input.readUTF()
+                            val sizeBytes = input.readLong()
+                            val lastModifiedMillis = input.readLong()
+                            if (put(path, FileMeta(canonicalPath, sizeBytes, lastModifiedMillis)) != null) {
+                                throw java.io.IOException("duplicate metadata path")
+                            }
+                        }
+                    }
+                } else {
+                    emptyMap()
+                }
+                return CachedScan(rootPath, sub, filter, files, stamps, fileMetadata)
             }
         } catch (_: Exception) {
             // Corrupt / truncated / garbage — drop the entry; the caller
@@ -146,8 +173,12 @@ class ScanCache(private val dir: File) {
         filterText: String,
         files: List<String>,
         stamps: Map<String, Long>,
+        fileMetadata: Map<String, FileMeta> = emptyMap(),
     ) {
         try {
+            val listedPaths = if (fileMetadata.isEmpty()) emptySet() else files.toHashSet()
+            val metadataToSave = fileMetadata.filterKeys { it in listedPaths }
+            if (metadataToSave.size > MAX_FILES) return
             dir.mkdirs()
             // Unique temp name: two concurrent writers (a finishing scan
             // and the 1.5 s restamp both live on Dispatchers.IO threads)
@@ -165,6 +196,13 @@ class ScanCache(private val dir: File) {
                 for ((p, m) in stamps) {
                     out.writeUTF(p)
                     out.writeLong(m)
+                }
+                out.writeInt(metadataToSave.size)
+                for ((path, meta) in metadataToSave.toSortedMap()) {
+                    out.writeUTF(path)
+                    out.writeUTF(meta.canonicalPath)
+                    out.writeLong(meta.sizeBytes)
+                    out.writeLong(meta.lastModifiedMillis)
                 }
             }
             val target = entryFile(dir, root)
@@ -284,7 +322,9 @@ class ScanCache(private val dir: File) {
         const val MAX_FILES = 1_000_000
 
         private const val MAGIC = 0x53565343 // "SVSC" — SortView ScanCache
-        private const val VERSION = 1
+        private const val MIN_VERSION = 1
+        private const val FILE_METADATA_VERSION = 2
+        private const val VERSION = FILE_METADATA_VERSION
         private const val ENTRY_SUFFIX = ".scan"
         private const val TMP_SUFFIX = ".tmp"
         private const val TMP_SWEEP_MS = 60_000L

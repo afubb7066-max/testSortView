@@ -51,6 +51,7 @@ internal const val FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG = "feed-tools-show-review
 internal class FeedToolsUiState {
     var showReviewed by mutableStateOf(false)
     var showToolsSheet by mutableStateOf(false)
+    var showSortSheet by mutableStateOf(false)
 }
 
 @Composable
@@ -134,6 +135,10 @@ internal fun FeedToolsSheetHost(
             toolsState.showToolsSheet = false
             onOpenCorrupt()
         },
+        onOpenSort = {
+            toolsState.showToolsSheet = false
+            toolsState.showSortSheet = true
+        },
         onDismiss = { toolsState.showToolsSheet = false },
     )
 }
@@ -203,6 +208,7 @@ internal fun FeedToolsSheet(
     onDismiss: () -> Unit,
     onSelectRange: () -> Unit = {},
     onFindCorrupt: () -> Unit = {},
+    onOpenSort: () -> Unit = {},
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -253,7 +259,9 @@ internal fun FeedToolsSheet(
             HorizontalDivider()
             Spacer(Modifier.height(10.dp))
             Text(stringResource(R.string.feed_tools_more), style = MaterialTheme.typography.titleSmall)
-            FeedToolsPlaceholder(R.string.feed_tools_sort)
+            TextButton(onClick = onOpenSort, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.feed_tools_sort))
+            }
             FeedToolsPlaceholder(R.string.feed_tools_filter)
             TextButton(onClick = onSelectRange, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_tools_range))
