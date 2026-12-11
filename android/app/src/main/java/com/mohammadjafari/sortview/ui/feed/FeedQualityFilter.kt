@@ -2,7 +2,6 @@ package com.mohammadjafari.sortview.ui.feed
 
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.media.MediaGroup
-import com.mohammadjafari.sortview.media.probe.ProbeCache
 import com.mohammadjafari.sortview.media.probe.ProbeDepth
 import com.mohammadjafari.sortview.media.probe.ProbeResult
 import com.mohammadjafari.sortview.scan.FileMeta
@@ -68,8 +67,13 @@ data class FeedQualityFilterResult(
     val excludedCount: Int,
 )
 
+/** Adapter seam for ProbeCache lookups; implementations must form the key from this FileMeta. */
+internal fun interface FeedQualityProbeLookup {
+    fun get(volumeId: String, metadata: FileMeta, depth: ProbeDepth): ProbeResult?
+}
+
 /**
- * Pure filtering over scan metadata and ProbeCache snapshots; performs no file or metadata reads.
+ * Pure filtering over scan metadata and probe snapshots; performs no file or metadata reads.
  * Missing required file metadata or a completed probe value fails closed; an in-flight probe remains
  * provisionally visible and increments [FeedQualityFilterResult.pendingProbeCount].
  */
@@ -106,8 +110,8 @@ internal object FeedQualityFilter {
         files: List<SortFile>,
         fileMetadata: Map<String, FileMeta>,
         volumeId: String,
-        cache: ProbeCache,
         depth: ProbeDepth,
+        lookup: FeedQualityProbeLookup,
         completedPaths: Set<String> = emptySet(),
     ): Map<String, FeedQualityProbeSnapshot> = withContext(Dispatchers.IO) {
         require(volumeId.isNotBlank()) { "volumeId must not be blank" }
@@ -115,16 +119,8 @@ internal object FeedQualityFilter {
         buildMap(files.size) {
             files.forEach { file ->
                 context.ensureActive()
-                val metadata = fileMetadata[file.path]
-                val result = metadata?.let { meta ->
-                    val key = cache.keyFor(
-                        volumeId = volumeId,
-                        canonicalPath = meta.canonicalPath,
-                        size = meta.sizeBytes,
-                        mtime = meta.lastModifiedMillis,
-                        depth = depth,
-                    )
-                    cache.get(key)
+                val result = fileMetadata[file.path]?.let { metadata ->
+                    lookup.get(volumeId, metadata, depth)
                 }
                 put(
                     file.path,

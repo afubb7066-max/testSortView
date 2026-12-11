@@ -134,8 +134,8 @@ class FeedQualityFilterTest {
             files = listOf(video),
             fileMetadata = mapOf(video.path to metadata),
             volumeId = "volume-1",
-            cache = cache,
             depth = depth,
+            lookup = cacheLookup(cache),
             completedPaths = setOf(video.path),
         )
         val result = FeedQualityFilter.apply(
@@ -185,8 +185,8 @@ class FeedQualityFilterTest {
             files = listOf(pending, completedWithoutDimensions),
             fileMetadata = metadata,
             volumeId = "volume-1",
-            cache = cache,
             depth = ProbeDepth.QUICK,
+            lookup = cacheLookup(cache),
             completedPaths = setOf(completedWithoutDimensions.path),
         )
         val spec = FeedQualityFilterSpec(minimumLongEdgePixelsInclusive = 1_280)
@@ -205,6 +205,17 @@ class FeedQualityFilterTest {
         assertEquals(1, duringProbe.pendingProbeCount)
         assertTrue(afterProbe.files.isEmpty())
         assertEquals(0, afterProbe.pendingProbeCount)
+    }
+
+    private fun cacheLookup(cache: ProbeCache) = FeedQualityProbeLookup { volumeId, metadata, depth ->
+        val key = cache.keyFor(
+            volumeId = volumeId,
+            canonicalPath = metadata.canonicalPath,
+            size = metadata.sizeBytes,
+            mtime = metadata.lastModifiedMillis,
+            depth = depth,
+        )
+        cache.get(key)
     }
 
     private fun file(name: String, group: MediaGroup = MediaGroup.IMAGE) = SortFile("/media/$name", name, group)
