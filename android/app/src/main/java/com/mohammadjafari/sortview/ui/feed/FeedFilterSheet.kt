@@ -226,7 +226,7 @@ internal fun BoxScope.FeedQualityFilterActiveBar(
     Row(
         modifier = Modifier
             .align(Alignment.TopCenter)
-            .padding(top = topPadding, horizontal = 12.dp)
+            .padding(start = 12.dp, top = topPadding, end = 12.dp)
             .testTag(FEED_FILTER_ACTIVE_BAR_TAG),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -259,7 +259,7 @@ internal fun BoxScope.FeedQualityProbeBanner(
     Surface(
         modifier = Modifier
             .align(Alignment.TopCenter)
-            .padding(top = topPadding, horizontal = 12.dp)
+            .padding(start = 12.dp, top = topPadding, end = 12.dp)
             .testTag(FEED_FILTER_PROBE_BANNER_TAG),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
