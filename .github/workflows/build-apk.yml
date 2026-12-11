@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       test_filter:
-        description: "Optional fully qualified JVM test name for focused CI diagnostics"
+        description: "Optional fully qualified test class or method in :core:controller"
         type: string
         required: false
         default: ""
@@ -49,9 +49,10 @@ jobs:
           TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
           set -o pipefail
-          args=(-p android --no-daemon testDebugUnitTest --console=plain)
           if [[ -n "$TEST_FILTER" ]]; then
-            args+=(--tests "$TEST_FILTER")
+            args=(-p android --no-daemon :core:controller:test --tests "$TEST_FILTER" --console=plain)
+          else
+            args=(-p android --no-daemon testDebugUnitTest --console=plain)
           fi
           gradle "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/test-debug-unit-test.log"
       - name: Report JVM test failures
@@ -65,7 +66,7 @@ jobs:
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
-          reports = sorted(Path("android").glob("**/build/test-results/testDebugUnitTest/TEST-*.xml"))
+          reports = sorted(Path("android").glob("**/build/test-results/*/TEST-*.xml"))
           failures = []
           for report in reports:
               try:
@@ -112,7 +113,7 @@ jobs:
         with:
           name: jvm-test-reports-${{ github.run_id }}
           path: |
-            android/**/build/test-results/testDebugUnitTest/**/*.xml
+            android/**/build/test-results/**/*.xml
             ${{ runner.temp }}/test-debug-unit-test.log
           if-no-files-found: warn
           retention-days: 7
