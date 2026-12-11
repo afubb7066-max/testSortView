@@ -405,9 +405,10 @@
 
 ### فاز ۴ — `v2.0.0`: تکمیل ماژولارسازی UI، تنظیمات یکپارچه و پولیش نهایی (`S40`–`S47`)
 
-- [ ] **S40 — بازبینی و تکمیل ماژولارسازی `FeedScreen.kt`**
+- [x] **S40 — بازبینی و تکمیل ماژولارسازی `FeedScreen.kt`**
   - **پیش‌نیاز:** `S18`.
   - **کار:** استخراج مسئولیت‌های باقی‌مانده سنگین (کارت رسانه/کنترل پخش/ژست‌ها) به `ui/feed/` و کاهش baseline بدون تغییر رفتار.
+  - **انجام/اعتبارسنجی:** مسئولیت‌های نمایش صفحه در `FeedPages.kt`، کنترل پخش در `FeedPlayerHost.kt`/`FeedControls.kt` و ژست‌ها در `FeedGestures.kt` متمرکزند؛ ارسال تکی/بازه‌ای و handoff پخش‌کنندهٔ سیستم نیز به `FeedScreenActionHandlers.kt` منتقل شد و مسیریابی رسانه/ویدیوی TS در `FeedMediaRouting.kt` همراه با تست رگرسیون JVM جدا شد. `FeedScreen.kt` از ۴۰۰ به ۳۱۱ خط کاهش یافت؛ رفتار ارسال، Undo، snackbar و ژست‌ها تغییر عمدی نکرد. guardهای حجم/مرز/backup و `git diff --check` سبز شدند؛ PR #74، run [48818127900](https://github.com/afubb7066-max/testSortView/actions/runs/48818127900)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را گذراند.
 
 - [ ] **S41 — ماژولارسازی `StoragePickerScreen.kt` (گام ۱): داشبورد حافظه‌ها + SAF در اخیرها**
   - **پیش‌نیاز:** `S01`.
