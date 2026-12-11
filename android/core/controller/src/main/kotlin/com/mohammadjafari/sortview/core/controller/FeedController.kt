@@ -9,6 +9,7 @@ import com.mohammadjafari.sortview.core.model.QuickCategoryAddResult
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
 import com.mohammadjafari.sortview.data.FeedPrefs
 import com.mohammadjafari.sortview.data.FeedUndoStack
+import com.mohammadjafari.sortview.data.normalizedDateSubfolderPreferences
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.Paths
@@ -43,7 +44,7 @@ class FeedController(
 ) {
 
     private val _feedPrefs = MutableStateFlow(
-        loadPrefs().let { prefs ->
+        loadPrefs().normalizedDateSubfolderPreferences().let { prefs ->
             prefs.copy(
                 pinnedFeedActions = FeedShortcutPreferences.normalize(prefs.pinnedFeedActions),
                 feedRailPosition = FeedRailPosition.normalize(prefs.feedRailPosition),
@@ -113,8 +114,9 @@ class FeedController(
         saveFeedPrefs(_feedPrefs.value.copy(feedRailPosition = FeedRailPosition.normalize(position)))
 
     private fun saveFeedPrefs(p: FeedPrefs) {
-        _feedPrefs.value = p
-        scope.launch(Dispatchers.IO) { persistPrefs(p) }
+        val normalized = p.normalizedDateSubfolderPreferences()
+        _feedPrefs.value = normalized
+        scope.launch(Dispatchers.IO) { persistPrefs(normalized) }
     }
 
     /**
@@ -157,6 +159,22 @@ class FeedController(
 
     /** v1.3.0: the one-time swipe guide has been acknowledged. */
     fun setSwipeGuideSeen() = saveFeedPrefs(_feedPrefs.value.copy(swipeGuideSeen = true))
+
+    /** S35: set the default date-subfolder layout for categories without an override. */
+    fun setDefaultDateSubfolderFormat(format: String) =
+        categoryBookkeeping.setDefaultDateSubfolderFormat(format)
+
+    /** S35: set a category override, or pass null to inherit the global default. */
+    fun setCategoryDateSubfolderFormat(categoryPath: String, format: String?) =
+        categoryBookkeeping.setDateSubfolderFormat(categoryPath, format)
+
+    /** The stored category override, or the global default when it inherits. */
+    fun effectiveDateSubfolderFormat(categoryPath: String): String =
+        categoryBookkeeping.effectiveDateSubfolderFormat(categoryPath)
+
+    /** Move the category's date-subfolder override when its destination path changes. */
+    fun moveCategoryDateSubfolderFormat(oldPath: String, newPath: String) =
+        categoryBookkeeping.moveDateSubfolderFormat(oldPath, newPath)
 
     /**
      * v1.2.0: in-app language override ("fa" / "en" / system).
