@@ -11,6 +11,10 @@ enum class FeedEnqueueDisposition {
     INVALID_DESTINATION,
 }
 
+enum class FeedBatchRejection {
+    ANOTHER_BATCH_ACTIVE,
+}
+
 enum class FeedBatchFileStatus {
     CHECKING_SPACE,
     QUEUING,
@@ -35,6 +39,7 @@ data class FeedBatchSendReport(
     val files: List<FeedBatchFileResult>,
     val enqueuedCount: Int,
     val spaceCheck: TransferSpaceCheckResult?,
+    val rejection: FeedBatchRejection? = null,
 ) {
     val totalCount: Int get() = files.size
     val movedCount: Int get() = files.count { it.status == FeedBatchFileStatus.MOVED }

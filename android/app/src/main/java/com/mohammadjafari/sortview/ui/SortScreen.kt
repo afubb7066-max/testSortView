@@ -40,7 +40,6 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -53,6 +52,7 @@ import com.mohammadjafari.sortview.ui.feed.FeedSortMode
 import com.mohammadjafari.sortview.ui.feed.FeedSortSheet
 import com.mohammadjafari.sortview.ui.feed.labelResource
 import com.mohammadjafari.sortview.ui.feed.sortFilesForMode
+import com.mohammadjafari.sortview.ui.grid.GridBatchFeedback
 import com.mohammadjafari.sortview.ui.grid.GridSelectionToolbar
 import com.mohammadjafari.sortview.ui.grid.SortGridContent
 import com.mohammadjafari.sortview.ui.grid.rememberGridSortState
@@ -98,7 +98,6 @@ fun SortScreen(
     )
     val gridPaths = remember(gridSort.files) { gridSort.files.map { it.path } }
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
-    val context = LocalContext.current
     val view = LocalView.current
 
     BackHandler(enabled = st.selectionMode) { vm.exitSelectionMode() }
@@ -197,14 +196,7 @@ fun SortScreen(
             ToolsMenu(vm, onOpenCorrupt = onOpenCorrupt)
         }
 
-        Text(
-            text = context.resolveStatus(st.status),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        GridBatchFeedback(vm, st.status)
 
         if (st.selectionMode) {
             GridSelectionToolbar(
