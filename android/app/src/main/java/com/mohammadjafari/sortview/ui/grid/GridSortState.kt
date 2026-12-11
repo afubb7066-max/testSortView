@@ -9,9 +9,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.data.session.FolderSession
 import com.mohammadjafari.sortview.ui.feed.FeedSortMode
+import kotlinx.coroutines.flow.first
 
 internal data class GridSortUiState(
     val files: List<SortFile>,
@@ -101,6 +103,12 @@ internal fun rememberGridSortState(
             pendingAnchor = null
             return@LaunchedEffect
         }
+        snapshotFlow {
+            val visibleItems = gridState.layoutInfo.visibleItemsInfo
+            visibleItems.isNotEmpty() && visibleItems.all { item ->
+                displayedFiles.getOrNull(item.index)?.path == item.key
+            }
+        }.first { it }
         gridState.scrollToItem(index, anchor.scrollOffset)
         pendingAnchor = null
     }
