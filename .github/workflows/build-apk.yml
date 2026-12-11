@@ -79,7 +79,8 @@ jobs:
                       name = f"{case.get('classname', root.get('name', 'test'))}.{case.get('name', 'unknown')}"
                       message = failure.get("message", "").strip()
                       trace = (failure.text or "").strip()
-                      details = " — ".join(part for part in (message, trace.splitlines()[0] if trace else "") if part)
+                      frames = [line.strip() for line in trace.splitlines() if line.lstrip().startswith("at ")][:4]
+                      details = " — ".join(part for part in (message, *frames) if part)
                       failures.append((name, details or failure.get("type", "JUnit failure")))
 
           summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
@@ -122,6 +123,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           run_temp = Path(os.environ["RUNNER_TEMP"])
@@ -130,7 +132,7 @@ jobs:
               (log.name, line.rstrip())
               for log in logs if log.exists()
               for line in log.read_text(errors="replace").splitlines()
-              if line.lstrip().startswith("e:")
+              if re.match(r"e:\\s+.*\\.kt:\\d+:\\d+\\s+", line.lstrip())
           ]
           for log_name, line in diagnostics:
               escaped = (line.replace("%", "%25").replace("\r", "%0D")
