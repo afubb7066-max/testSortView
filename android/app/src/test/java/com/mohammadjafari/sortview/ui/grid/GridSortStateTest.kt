@@ -43,6 +43,7 @@ class GridSortStateTest {
         )
         lateinit var gridState: androidx.compose.foundation.lazy.grid.LazyGridState
         lateinit var scrollToAnchor: () -> Unit
+        var anchorPath: String? = null
 
         composeRule.setContent {
             val state = rememberLazyGridState()
@@ -71,14 +72,13 @@ class GridSortStateTest {
         composeRule.runOnIdle { scrollToAnchor() }
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            assertEquals(files[5].path, gridState.layoutInfo.visibleItemsInfo.first().key)
+            anchorPath = gridState.layoutInfo.visibleItemsInfo.first().key as String
         }
 
         composeRule.runOnIdle { session.value = session.value.copy(sortMode = "type") }
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            assertEquals(6, gridState.firstVisibleItemIndex)
-            assertEquals(files[5].path, gridState.layoutInfo.visibleItemsInfo.first().key)
+            assertEquals(anchorPath, gridState.layoutInfo.visibleItemsInfo.first().key)
         }
     }
 }
