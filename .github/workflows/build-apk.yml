@@ -58,6 +58,7 @@ jobs:
         if: always()
         env:
           TEST_OUTCOME: ${{ steps.jvm-tests.outcome }}
+          TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
           python3 - <<'PY'
           import os
@@ -90,8 +91,18 @@ jobs:
                   print(f"::error title=JUnit failure::{escaped}")
               summary.write_text("\n".join(lines) + "\n")
           elif os.environ["TEST_OUTCOME"] == "failure":
-              summary.write_text("JVM tests failed, but Gradle produced no JUnit failure XML. Check the compiler/build diagnostics above.\n")
-              print("::warning title=JUnit diagnostics::No JUnit XML failures were available.")
+              log = Path(os.environ["RUNNER_TEMP"]) / "test-debug-unit-test.log"
+              output = log.read_text(errors="replace") if log.exists() else "Gradle test log was not created."
+              excerpt = output[-6000:]
+              filter_name = os.environ.get("TEST_FILTER", "") or "all tests"
+              summary.write_text(
+                  f"JVM tests failed for `{filter_name}`, but Gradle produced no JUnit failure XML.\n\n"
+                  f"```text\n{excerpt}\n```\n"
+              )
+              details = f"Filter: {filter_name}. No JUnit XML was produced. Final Gradle output:\n{excerpt}"
+              escaped = (details.replace("%", "%25").replace("\r", "%0D")
+                         .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
+              print(f"::error title=JUnit diagnostics::{escaped}")
           else:
               summary.write_text(f"JVM test outcome: {os.environ['TEST_OUTCOME']}; no test failures reported.\n")
           PY
