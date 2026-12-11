@@ -5,6 +5,12 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      test_filter:
+        description: "Optional fully qualified JVM test name for focused CI diagnostics"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -38,10 +44,15 @@ jobs:
           gradle -p android --no-daemon assembleDebug --console=plain 2>&1 \
             | tee "$RUNNER_TEMP/assemble-debug.log"
       - name: JVM unit tests
+        env:
+          TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
           set -o pipefail
-          gradle -p android --no-daemon testDebugUnitTest --console=plain 2>&1 \
-            | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+          args=(-p android --no-daemon testDebugUnitTest --console=plain)
+          if [[ -n "$TEST_FILTER" ]]; then
+            args+=(--tests "$TEST_FILTER")
+          fi
+          gradle "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/test-debug-unit-test.log"
       - name: Report Kotlin compiler diagnostics
         if: failure()
         run: |
