@@ -52,6 +52,7 @@ class FeedBatchSender(
         var enqueuedCount: Int = 0,
         var spaceCheck: TransferSpaceCheckResult? = null,
         var undoCommitted: Boolean = false,
+        var rejection: FeedBatchRejection? = null,
     )
 
     private val lock = Any()
@@ -83,6 +84,7 @@ class FeedBatchSender(
             val anotherBatchActive = batches.values.any { active ->
                 active.files.values.any { it.status.isInProgress() }
             }
+            if (anotherBatchActive && uniquePaths.isNotEmpty()) batch.rejection = FeedBatchRejection.ANOTHER_BATCH_ACTIVE
             uniquePaths.forEach { path ->
                 val file = when {
                     path.isBlank() -> MutableFileResult(path, FeedBatchFileStatus.FAILED, "Empty source path")
@@ -386,6 +388,7 @@ class FeedBatchSender(
         files = files.values.map { FeedBatchFileResult(it.path, it.status, it.message) },
         enqueuedCount = enqueuedCount,
         spaceCheck = spaceCheck,
+        rejection = rejection,
     )
 
     companion object {

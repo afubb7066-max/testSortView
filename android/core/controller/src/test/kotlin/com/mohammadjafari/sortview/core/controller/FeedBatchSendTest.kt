@@ -248,6 +248,8 @@ class FeedBatchSendTest {
 
             assertFalse(firstReport.isComplete)
             assertTrue(concurrent.isComplete)
+            assertEquals(FeedBatchRejection.ANOTHER_BATCH_ACTIVE, concurrent.rejection)
+            assertEquals(0, concurrent.enqueuedCount)
             assertEquals(FeedBatchFileStatus.SKIPPED, concurrent.files.single().status)
             assertEquals(1, fixture.transfer.requests.size)
 
