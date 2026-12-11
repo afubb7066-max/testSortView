@@ -34,7 +34,9 @@ class GridSortStateTest {
 
     @Test
     fun changingFolderSortKeepsTheFirstVisibleFileAsTheGridAnchor() {
-        val files = (0 until 12).map { index ->
+        // Keep the anchor far enough from either edge that it can stay at the viewport start
+        // after its index changes; end-of-content clamping otherwise makes that impossible.
+        val files = (0 until 24).map { index ->
             val name = index.toString().padStart(2, '0')
             SortFile("/grid/item-$name.bin", "item-$name.bin", MediaGroup.OTHER)
         }
@@ -49,7 +51,7 @@ class GridSortStateTest {
             val state = rememberLazyGridState()
             val scope = rememberCoroutineScope()
             gridState = state
-            scrollToAnchor = { scope.launch { state.scrollToItem(5) } }
+            scrollToAnchor = { scope.launch { state.scrollToItem(10) } }
             val sorted = rememberGridSortState(
                 sourceFiles = files,
                 session = session.value,
