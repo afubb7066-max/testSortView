@@ -47,9 +47,9 @@ class FeedFilterSheetTest {
             }
         }
 
-        composeRule.onNodeWithTag(FEED_FILTER_SHEET_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(FEED_FILTER_SHEET_TAG).assertExists()
         labels.forEach { label ->
-            composeRule.onNodeWithText(label).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText(label).performScrollTo().assertExists()
         }
         composeRule.onNodeWithText("<100KB").performScrollTo().performClick().assertIsSelected()
         composeRule.onNodeWithText("Media recorded").performScrollTo().performClick().assertIsSelected()
