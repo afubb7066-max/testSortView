@@ -347,18 +347,7 @@ class UndoRecovery(
     }
 
     private fun cleanupCreatedDirsIfUndone(roundId: String) {
-        val round = store.findRound(roundId) ?: return
-        if (round.entries.any { it.state !in setOf(JournalEntryState.UNDONE, JournalEntryState.FAILED) }) return
-        round.createdDirs.asReversed().forEach { path ->
-            try {
-                val dir = File(path)
-                if (!isStorageDirectoryAvailable(dir) ||
-                    !Files.isDirectory(dir.toPath(), LinkOption.NOFOLLOW_LINKS)
-                ) return@forEach
-                if (dir.list()?.isEmpty() == true) Files.deleteIfExists(dir.toPath())
-            } catch (_: Exception) {
-            }
-        }
+        UndoCreatedDirectoryCleanup.cleanup(store.findRound(roundId), isStorageDirectoryAvailable)
     }
 
     private fun sourceFingerprintMatches(entry: JournalEntry, file: File): Boolean =

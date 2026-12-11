@@ -42,6 +42,7 @@ class UndoController(
     private val undoJournalCoordinator: UndoJournalCoordinator? = null,
 ) {
     private val undo = undoCoordinator
+    private val preparedEnqueueValidator = PreparedEnqueueValidator(destinationValidator)
     val transferEvents: Flow<TransferEvent> get() = transfer.events
     private val restorer = UndoRestorer(
         scope, state, scan, undo, scanMediaPaths, mainDispatcher, undoJournalCoordinator, destinationValidator,
@@ -99,8 +100,6 @@ class UndoController(
         }
     }
 
-    // ---------------- accessors for the sibling controllers ----------------
-
     /** Engine queue idle (the facade's `engine.isIdle()` reads). */
     val engineIdle: Boolean get() = transfer.isIdle()
 
@@ -130,54 +129,51 @@ class UndoController(
         }
     }
 
-    /** setBusy + refreshUndoState, the inseparable pair of both undo paths. */
     fun setBusyAndRefresh(busy: Boolean) {
         undo.setBusy(busy)
         refreshUndoState()
     }
 
-    /** v1.3.0: pop the newest sealed round that actually contains [src]. */
     fun popRoundContaining(src: String): UndoBatch? = undo.popBatchContaining(src)
 
-    /** True only when the destination is a valid, absolute mounted-storage child. */
     fun isValidDestination(dst: String): Boolean =
         dst.isNotBlank() && destinationValidator.isValidDestination(File(dst))
 
-    /** The shared enqueue tail — grid sends and feed sends both land here. */
     fun doEnqueue(
         srcList: List<String>,
         dst: String,
         onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit = { _, _, _ -> },
     ): Boolean = doEnqueueValidated(srcList, dst, onEnqueueResult, isValidDestination(dst), true)
 
-    /** Feed preflight has already inspected the batch; repeat path checks on IO, not Main. */
     suspend fun doEnqueuePrepared(
         srcList: List<String>,
         dst: String,
-        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit = { _, _, _ -> },
+        resolveDestination: (sourcePath: String, categoryPath: String) -> String = { _, category -> category },
     ): Boolean {
-        val (destinationValid, sameFolderPaths) = withContext(Dispatchers.IO) {
-            val valid = try {
-                isValidDestination(dst)
-            } catch (_: Exception) {
-                false
-            }
-            val sameFolder = if (valid) {
-                val destination = File(dst)
-                srcList.filter { Paths.samePath(File(it).parentFile, destination) }.toSet()
-            } else {
-                emptySet()
-            }
-            valid to sameFolder
+        val requests = withContext(Dispatchers.IO) {
+            srcList.map { TransferEnqueueRequest(it, resolveDestination(it, dst)) }
         }
+        return doEnqueuePrepared(requests, onEnqueueResult)
+    }
+
+    suspend fun doEnqueuePrepared(
+        requests: List<TransferEnqueueRequest>,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit = { _, _, _ -> },
+    ): Boolean {
+        val checked = preparedEnqueueValidator.validate(requests)
         return withContext(mainDispatcher) {
-            if (!destinationValid) return@withContext doEnqueueValidated(
-                srcList, dst, onEnqueueResult, false, false,
-            )
-            sameFolderPaths.forEach { onEnqueueResult(it, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null) }
-            val queuePaths = srcList.filterNot { it in sameFolderPaths }
-            if (queuePaths.isEmpty()) false
-            else doEnqueueValidated(queuePaths, dst, onEnqueueResult, true, false)
+            if (checked.invalidPaths.isNotEmpty()) {
+                checked.invalidPaths.forEach {
+                    onEnqueueResult(it, FeedEnqueueDisposition.INVALID_DESTINATION, null)
+                }
+                state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
+            }
+            checked.sameFolderPaths.forEach {
+                onEnqueueResult(it, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null)
+            }
+            if (checked.queueable.isEmpty()) false
+            else enqueuePreparedRequests(checked.queueable, checked.sameFolderPaths.size, onEnqueueResult)
         }
     }
 
@@ -193,32 +189,37 @@ class UndoController(
             state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
             return false
         }
-        if (srcList.isNotEmpty()) {
-            try {
-                startTransferService()
-            } catch (_: Exception) {
+        var skipped = 0
+        val destination = File(dst)
+        val requests = srcList.filterNot { src ->
+            (checkSameFolder && Paths.samePath(File(src).parentFile, destination)).also { sameFolder ->
+                if (sameFolder) {
+                    skipped++
+                    onEnqueueResult(src, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null)
+                }
             }
-        }
+        }.map { TransferEnqueueRequest(it, dst) }
+        return enqueuePreparedRequests(requests, skipped, onEnqueueResult)
+    }
+
+    private fun enqueuePreparedRequests(
+        requests: List<TransferEnqueueRequest>,
+        skippedCount: Int,
+        onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit,
+    ): Boolean {
+        if (requests.isNotEmpty()) runCatching { startTransferService() }
         undo.openBatchIfClosed()
         val journalRoundId = undoJournalCoordinator?.let { coordinator ->
             activeJournalRoundId ?: coordinator.newRoundId().also { activeJournalRoundId = it }
         }
-        var skipped = 0
-        val destination = File(dst)
-        val requests = srcList.mapNotNull { src ->
-            if (checkSameFolder && Paths.samePath(File(src).parentFile, destination)) {
-                skipped++
-                onEnqueueResult(src, FeedEnqueueDisposition.SKIPPED_SAME_FOLDER, null)
-                null
-            } else {
-                val ticket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
-                onEnqueueResult(src, FeedEnqueueDisposition.PENDING, ticket)
-                TransferEnqueueRequest(src, dst, ticket)
-            }
+        val ticketedRequests = requests.map { request ->
+            val ticket = journalRoundId?.let { undoJournalCoordinator?.newTicket(it) }
+            onEnqueueResult(request.src, FeedEnqueueDisposition.PENDING, ticket)
+            request.copy(journalTicket = ticket)
         }
-        val results = transfer.enqueueBatch(requests)
+        val results = transfer.enqueueBatch(ticketedRequests)
         results.forEachIndexed { index, accepted ->
-            val request = requests[index]
+            val request = ticketedRequests[index]
             onEnqueueResult(
                 request.src,
                 if (accepted) FeedEnqueueDisposition.QUEUED else FeedEnqueueDisposition.ALREADY_QUEUED,
@@ -226,7 +227,7 @@ class UndoController(
             )
         }
         val queued = results.count { it }
-        skipped += results.count { !it }
+        val skipped = skippedCount + results.count { !it }
         if (queued > 0) {
             undo.expect(queued)
             var message = statusOf(MsgKey.MSG_QUEUED_N, "n" to queued)

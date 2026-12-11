@@ -29,6 +29,14 @@ internal class TransferJournalCheckpoint(
     fun recoveryMarkerPath(destination: File): String =
         TransferRecoveryMarkerCodec.markerFile(destination, ticket.entryId).absolutePath
 
+    fun recordCreatedDirectory(directory: File) {
+        try {
+            port.recordCreatedDirectory(ticket.roundId, directory.absolutePath)
+        } catch (error: Exception) {
+            throw error.asUndoJournalWriteFailure(writeFailureMessage)
+        }
+    }
+
     fun record(
         milestone: TransferJournalMilestone,
         destination: File? = null,

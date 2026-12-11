@@ -4,6 +4,7 @@ import com.mohammadjafari.sortview.core.model.MsgKey
 import com.mohammadjafari.sortview.core.model.CategoryMenuAction
 import com.mohammadjafari.sortview.core.model.SortConstants
 import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
 import com.mohammadjafari.sortview.core.model.statusOf
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.normalizeCategories
@@ -15,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -40,6 +42,7 @@ class CategoryController(
     private val onAvatarSaved: (categoryPath: String, avatarFile: String) -> Unit,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
     private val onCategoryPathEdited: (oldPath: String, newPath: String) -> Unit = { _, _ -> },
+    private val resolveDestinationPath: (sourcePath: String, categoryPath: String) -> String = { _, category -> category },
 ) {
 
     // One-shot: ignore hold/repeat and a second press while enqueueing.
@@ -323,9 +326,19 @@ class CategoryController(
         val srcList = st.selection.toList()
         if (st.previewPath != null) closePreview()
         scope.launch {
-            kotlinx.coroutines.delay(200)
-            undo.doEnqueue(srcList, dst)
-            moveEnqueuePending = false
+            try {
+                kotlinx.coroutines.delay(200)
+                val requests = withContext(Dispatchers.IO) {
+                    srcList.map { TransferEnqueueRequest(it, resolveDestinationPath(it, dst)) }
+                }
+                undo.doEnqueuePrepared(requests)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                state.update { it.copy(status = statusOf(MsgKey.ERR_INVALID_CATEGORY_DESTINATION)) }
+            } finally {
+                moveEnqueuePending = false
+            }
         }
     }
 

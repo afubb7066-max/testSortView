@@ -55,6 +55,28 @@ class TransferSpaceCheckTest {
     }
 
     @Test
+    fun perSourceDateDestinationOverridesTheCategoryRootForSameFolderChecks() = runBlocking {
+        val destination = tmp.newFolder("date-category")
+        val source = File(destination, "already-in-category.jpg").apply { writeText("x") }
+        val dateFolder = File(destination, "2024")
+        var inspectedDestination: File? = null
+
+        val check = TransferSpaceCheck(
+            ioDispatcher = Dispatchers.Unconfined,
+            sameVolume = { _, target -> inspectedDestination = target; true },
+        ).check(
+            listOf(source.path),
+            destination,
+            mapOf(source.path to dateFolder),
+        )
+
+        assertEquals(TransferSpaceDecision.READY, check.decision)
+        assertTrue(check.sameFolderPaths.isEmpty())
+        assertEquals(listOf(source.path), check.sameVolumePaths)
+        assertEquals(dateFolder, inspectedDestination)
+    }
+
+    @Test
     fun sameFolderFilesAreSkippedBeforeVolumeOrCapacityChecks() = runBlocking {
         val destination = tmp.newFolder("destination")
         val source = File(destination, "already.jpg").apply { writeText("x") }

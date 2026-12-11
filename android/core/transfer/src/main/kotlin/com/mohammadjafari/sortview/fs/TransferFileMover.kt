@@ -43,7 +43,7 @@ internal class TransferFileMover(
         if (!srcF.exists() || !srcF.isFile) throw TransferException(msgSourceMissing)
         destinationValidator.requireValidDestination(dstDir, msgInvalidDestination)
         if (Paths.samePath(srcF.parentFile, dstDir)) throw TransferException(msgAlreadyInDestination)
-        val dst = reserveDestination(srcF, dstDir)
+        val dst = reserveDestination(srcF, dstDir, spec)
         try {
             val sourceFingerprint = srcF.journalFingerprint()
             spec.journal?.record(
@@ -84,8 +84,12 @@ internal class TransferFileMover(
     }
 
     /** Reserve a unique destination name for src in dstDir (desktop L1597). */
-    private fun reserveDestination(src: File, dstDir: File): File {
-        dstDir.ensureWritableDestinationDirectory(msgInvalidDestination)
+    private fun reserveDestination(src: File, dstDir: File, spec: TransferSpec): File {
+        TransferDestinationDirectoryCreator.ensureWritable(
+            destination = dstDir,
+            message = msgInvalidDestination,
+            journal = spec.journal,
+        )
         val wanted = File(dstDir, src.name)
         return synchronized(reservationLock) {
             val dst = Paths.uniqueDestination(wanted, reservedDestinations)

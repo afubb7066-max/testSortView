@@ -96,6 +96,15 @@
     <string name="feed_quick_dock">دسته‌های مقصد (حداکثر ۶)</string>
     <string name="feed_auto_quick_scan">اسکن سریع خودکار</string>
     <string name="feed_auto_quick_scan_hint">در صورت روشن‌بودن، پس از آماده‌شدن فهرست پوشه اسکن سریع و سبکی آغاز می‌شود. نتیجه‌ها فید را معطل نمی‌کنند؛ زیر ۱۵٪ باتری هنگام شارژ نشدن یا با گرمای متوسط مکث می‌کند. اسکن عمیق فقط دستی است.</string>
+    <string name="feed_date_subfolder_title">پوشه‌های انتقال بر پایهٔ تاریخ</string>
+    <string name="feed_date_subfolder_hint">تاریخ رسانه، سپس تاریخ نام فایل و در آخر تاریخ تغییر فایل استفاده می‌شود. پوشهٔ جدید فقط هنگام ارسال فایل ساخته می‌شود.</string>
+    <string name="feed_date_subfolder_default">پیش‌فرض دسته‌ها</string>
+    <string name="feed_date_subfolder_use_default">استفاده از پیش‌فرض · %1$s</string>
+    <string name="feed_date_format_off">خاموش</string>
+    <string name="feed_date_format_year">سال (2024)</string>
+    <string name="feed_date_format_year_month">سال و ماه (2024_03)</string>
+    <string name="feed_date_format_year_slash_month">پوشه‌های سال / ماه (2024/03)</string>
+    <string name="feed_date_format_year_month_day">سال، ماه و روز (2024_03_05)</string>
     <string name="feed_auto_scan_running">اسکن سریع خودکار · بررسی %1$d از %2$d</string>
     <string name="feed_auto_scan_paused">اسکن سریع خودکار مکث شده · بررسی %1$d از %2$d</string>
     <string name="feed_auto_scan_complete">اسکن سریع کامل شد · %1$d نتیجه</string>

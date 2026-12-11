@@ -352,6 +352,11 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAutoQuickScanEnabled(on: Boolean) = feed.setAutoQuickScanEnabled(on)
 
+    fun setDefaultDateSubfolderFormat(format: String) = feed.setDefaultDateSubfolderFormat(format)
+
+    fun setCategoryDateSubfolderFormat(categoryPath: String, format: String?) =
+        feed.setCategoryDateSubfolderFormat(categoryPath, format)
+
     fun setSwipeGuideSeen() = feed.setSwipeGuideSeen()
 
     fun sendPathToCategory(path: String, categoryPath: String): Boolean =

@@ -146,6 +146,8 @@ internal fun FeedSettingsDialog(
     onSetRailPosition: (String) -> Unit,
     onCustomizeShortcuts: () -> Unit,
     onSetTypeFilter: (List<String>) -> Unit,
+    onSetDefaultDateSubfolderFormat: (String) -> Unit,
+    onSetCategoryDateSubfolderFormat: (String, String?) -> Unit,
     onToggleQuickCategory: (String) -> Unit,
     onSetSwipeLeft: (String?) -> Unit,
     onSetSwipeRight: (String?) -> Unit,
@@ -255,6 +257,13 @@ internal fun FeedSettingsDialog(
                         )
                     }
                 }
+                Spacer(Modifier.height(12.dp))
+                FeedDateSubfolderSettings(
+                    prefs = prefs,
+                    categories = categories,
+                    onSetDefaultFormat = onSetDefaultDateSubfolderFormat,
+                    onSetCategoryFormat = onSetCategoryDateSubfolderFormat,
+                )
                 Spacer(Modifier.height(12.dp))
                 SwipeTargetRow(
                     label = stringResource(R.string.feed_swipe_left),
