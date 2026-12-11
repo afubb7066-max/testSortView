@@ -214,7 +214,9 @@ class FeedBatchSendTest {
                 selectionMode = true,
             )
 
-            val sending = async {
+            // The test waits on a blocking latch below, so dispatch outside runBlocking's
+            // event loop or this child cannot start until after the timeout expires.
+            val sending = async(Dispatchers.IO) {
                 fixture.sender.sendPathsToCategory(listOf(source.path), destination.path)
             }
             assertTrue("destination resolution did not start", resolverEntered.await(3, TimeUnit.SECONDS))
