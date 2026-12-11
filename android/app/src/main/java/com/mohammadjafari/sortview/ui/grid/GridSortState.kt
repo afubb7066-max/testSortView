@@ -24,6 +24,7 @@ internal data class GridSortUiState(
 private data class GridFilesSnapshot(
     val sourceFiles: List<SortFile>,
     val sortedFiles: List<SortFile>,
+    val pendingAnchor: GridScrollAnchor?,
 )
 
 private data class GridScrollAnchor(
@@ -48,7 +49,6 @@ internal fun rememberGridSortState(
     val sessionKey = session?.let { it.volumeId to it.folderPath }
     var snapshot by remember { mutableStateOf<GridFilesSnapshot?>(null) }
     var appliedSessionKey by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var pendingAnchor by remember { mutableStateOf<GridScrollAnchor?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     val displayedFiles = snapshot
         ?.takeIf { it.sourceFiles == sourceFiles }
@@ -59,7 +59,7 @@ internal fun rememberGridSortState(
     val latestSortFiles by rememberUpdatedState(sortFiles)
 
     LaunchedEffect(sourceFiles, sessionKey, mode, seed, refreshGeneration) {
-        val carriedAnchor = pendingAnchor?.takeIf { it.sessionKey == sessionKey }
+        val carriedAnchor = snapshot?.pendingAnchor?.takeIf { it.sessionKey == sessionKey }
         val anchor = carriedAnchor ?: if (appliedSessionKey == sessionKey) {
             captureGridScrollAnchor(
                 gridState,
@@ -71,8 +71,7 @@ internal fun rememberGridSortState(
         }
 
         if (sourceFiles.isEmpty() && latestIsScanning) {
-            snapshot = GridFilesSnapshot(sourceFiles, emptyList())
-            pendingAnchor = anchor
+            snapshot = GridFilesSnapshot(sourceFiles, emptyList(), anchor)
             isLoading = false
             return@LaunchedEffect
         }
@@ -80,27 +79,26 @@ internal fun rememberGridSortState(
         isLoading = sourceFiles.size > 1
         try {
             val sorted = latestSortFiles(sourceFiles, mode, seed)
-            snapshot = GridFilesSnapshot(sourceFiles, sorted)
-            pendingAnchor = anchor?.takeIf { target -> sorted.any { it.path == target.path } }
+            val resolvedAnchor = anchor?.takeIf { target -> sorted.any { it.path == target.path } }
+            snapshot = GridFilesSnapshot(sourceFiles, sorted, resolvedAnchor)
             appliedSessionKey = sessionKey
         } finally {
             isLoading = false
         }
     }
 
-    LaunchedEffect(displayedFiles, pendingAnchor, sessionKey, sourceFiles, isScanning, snapshot) {
-        val anchor = pendingAnchor ?: return@LaunchedEffect
+    LaunchedEffect(displayedFiles, snapshot?.pendingAnchor, sessionKey, sourceFiles, isScanning, snapshot) {
+        val currentSnapshot = snapshot ?: return@LaunchedEffect
+        val anchor = currentSnapshot.pendingAnchor ?: return@LaunchedEffect
         if (anchor.sessionKey != sessionKey) {
-            pendingAnchor = null
+            snapshot = currentSnapshot.copy(pendingAnchor = null)
             return@LaunchedEffect
         }
-        if (isScanning) return@LaunchedEffect
-        val currentSnapshot = snapshot ?: return@LaunchedEffect
-        if (currentSnapshot.sourceFiles != sourceFiles) return@LaunchedEffect
+        if (isScanning || currentSnapshot.sourceFiles != sourceFiles) return@LaunchedEffect
 
         val index = displayedFiles.indexOfFirst { it.path == anchor.path }
         if (index < 0) {
-            pendingAnchor = null
+            snapshot = currentSnapshot.copy(pendingAnchor = null)
             return@LaunchedEffect
         }
         snapshotFlow {
@@ -110,7 +108,9 @@ internal fun rememberGridSortState(
             }
         }.first { it }
         gridState.scrollToItem(index, anchor.scrollOffset)
-        pendingAnchor = null
+        if (snapshot === currentSnapshot) {
+            snapshot = currentSnapshot.copy(pendingAnchor = null)
+        }
     }
 
     return GridSortUiState(files = displayedFiles, mode = mode, isLoading = isLoading)
