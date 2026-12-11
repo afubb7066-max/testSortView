@@ -47,8 +47,8 @@ import com.mohammadjafari.sortview.ui.feed.nextFeedPathAfterRange
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
+import com.mohammadjafari.sortview.ui.feed.rememberFeedQualityFilterState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedSortState
-import com.mohammadjafari.sortview.ui.feed.rememberFeedSourceFiles
 import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.shouldResetFeedUiMode
 import com.mohammadjafari.sortview.ui.feed.showForPaths
@@ -79,11 +79,10 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         val returned = hidden intersect st.errorPaths
         if (returned.isNotEmpty()) hidden = hidden - returned
     }
-    val sourceFeedFiles = rememberFeedSourceFiles(st.files, hidden, prefs.typeFilter, feedTools.showReviewed,
-        st.reviewedPaths, st.checkedReviewedPaths)
+    val feedQualityFilter = rememberFeedQualityFilterState(vm, st.files, hidden, prefs.typeFilter, feedTools.showReviewed, st.reviewedPaths, st.checkedReviewedPaths, session?.activeFilter, session?.volumeId, st.scanning, st.thumbGeneration)
     var feedFiles by remember { mutableStateOf(emptyList<SortFile>()) }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
-    val feedSort = rememberFeedSortState(vm, sourceFeedFiles, feedFiles, session, pagerState, st.thumbGeneration) { feedFiles = it }
+    val feedSort = rememberFeedSortState(vm, feedQualityFilter.filteredFiles, feedFiles, session, pagerState, st.thumbGeneration) { feedFiles = it }
     val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
     var zoomed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -103,7 +102,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
 
     val modalOpen = overlay.showSendSheet || overlay.showSettings || overlay.showShortcutManager ||
         overlay.confirmExecutablePath != null || overlay.selectedCategory != null || overlay.showSwipeGuide ||
-        feedTools.showToolsSheet || feedTools.showSortSheet || rangeUi.showSheet || st.previewPath != null
+        feedTools.showToolsSheet || feedTools.showSortSheet || feedTools.showFilterSheet || rangeUi.showSheet || st.previewPath != null
     LaunchedEffect(modalOpen, rangeUi.anchor, rangeUi.feedChangedNotice) {
         val rangeBannerActive = rangeUi.anchor != null || rangeUi.feedChangedNotice
         if (shouldResetFeedUiMode(modalOpen, rangeBannerActive)) {
@@ -315,6 +314,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
             appState = st,
             prefs = prefs,
             autoQuickScanState = autoQuickScanState,
+            qualityFilter = feedQualityFilter,
             feedFiles = feedFiles,
             feedPaths = feedPaths,
             pagerState = pagerState,

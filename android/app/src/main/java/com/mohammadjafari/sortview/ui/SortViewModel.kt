@@ -27,8 +27,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Thin UI facade delegating domain logic to the five controllers wired in
- * `SortViewModelWiring.kt` while hosting pure tile selection/preview state and
+ * Thin UI facade delegating domain logic to focused controllers wired in
+ * `SortViewModelWiring.kt` while hosting tile selection/preview state and
  * Android SAF pick entry points.
  */
 class SortViewModel(app: Application) : AndroidViewModel(app) {
@@ -55,6 +55,8 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
     val feedBatchReports get() = feed.feedBatchReports
 
     val autoQuickScanState get() = controllers.autoQuickScan.scanState
+
+    internal val feedQuality get() = controllers.feedQuality
 
     fun removeAutoQuickScanFindings(paths: Set<String>) = controllers.autoQuickScan.removePaths(paths)
 

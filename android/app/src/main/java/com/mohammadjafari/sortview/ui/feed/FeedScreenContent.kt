@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.SortFile
@@ -29,6 +30,7 @@ internal data class FeedScreenContentState(
     val appState: SortUiState,
     val prefs: FeedPrefs,
     val autoQuickScanState: IntegrityScanState,
+    val qualityFilter: FeedQualityFilterUiState,
     val feedFiles: List<SortFile>,
     val feedPaths: List<String>,
     val pagerState: PagerState,
@@ -110,6 +112,13 @@ internal fun FeedScreenContent(
         enabled = screen.prefs.autoQuickScanEnabled,
     )
     val chromeVisible = feedChromeVisible(screen.uiMode, screen.peeking, screen.modalOpen)
+    val autoScanIndicatorVisible = screen.prefs.autoQuickScanEnabled &&
+        (screen.autoQuickScanState.running || screen.autoQuickScanState.done)
+    val filterProbeStatusVisible = screen.qualityFilter.selection.needsProbeData &&
+        (screen.qualityFilter.probeState.running || screen.qualityFilter.probeState.failed ||
+            screen.qualityFilter.probeState.cancelled || screen.qualityFilter.pendingProbeCount > 0)
+    val filterBannerTop = if (autoScanIndicatorVisible) 104.dp else 58.dp
+    val activeFilterTop = if (filterProbeStatusVisible) filterBannerTop + 48.dp else 104.dp
     FeedImmersiveSystemBars(screen.uiMode == FeedUiMode.Immersive)
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -127,6 +136,10 @@ internal fun FeedScreenContent(
                         actions.onBack,
                         if (screen.appState.scanning) R.string.feed_loading_folder else R.string.feed_sort_loading,
                     )
+                screen.feedFiles.isEmpty() && screen.qualityFilter.selection.isActive ->
+                    FeedQualityFilterEmptyState {
+                        screen.vm.feedQuality.setFilter(FeedQualityFilterSelection())
+                    }
                 screen.feedFiles.isEmpty() ->
                     FeedEmptyState(screen.appState.canUndo, { screen.vm.undoLastMove() }, actions.onBack)
                 else -> {
@@ -176,6 +189,28 @@ internal fun FeedScreenContent(
                         enabled = screen.prefs.autoQuickScanEnabled,
                         state = screen.autoQuickScanState,
                         onClick = actions.onOpenCorrupt,
+                    )
+                    FeedQualityProbeBanner(
+                        running = screen.qualityFilter.probeState.running,
+                        paused = screen.qualityFilter.probeState.paused,
+                        failed = screen.qualityFilter.probeState.failed,
+                        cancelled = screen.qualityFilter.probeState.cancelled,
+                        scanned = screen.qualityFilter.probeState.scanned,
+                        total = screen.qualityFilter.probeState.total,
+                        pendingCount = screen.qualityFilter.pendingProbeCount,
+                        retryEnabled = screen.qualityFilter.probeCanRetry,
+                        topPadding = filterBannerTop,
+                        onRetry = {
+                            screen.qualityFilter.volumeId?.let { volume ->
+                                screen.vm.feedQuality.requestProbe(screen.qualityFilter.probeFiles, volume)
+                            }
+                        },
+                    )
+                    FeedQualityFilterActiveBar(
+                        selection = screen.qualityFilter.selection,
+                        topPadding = activeFilterTop,
+                        onOpen = { screen.feedTools.showFilterSheet = true },
+                        onClear = { screen.vm.feedQuality.setFilter(FeedQualityFilterSelection()) },
                     )
                     FeedCenterIndicators(
                         pausedNow = screen.playerState.pausedNow,
@@ -271,6 +306,13 @@ internal fun FeedScreenContent(
             onSelectMode = actions.onSelectSortMode,
             onReshuffle = actions.onReshuffle,
             onDismiss = { screen.feedTools.showSortSheet = false },
+        )
+    }
+    if (screen.feedTools.showFilterSheet) {
+        FeedFilterSheet(
+            selection = screen.qualityFilter.selection,
+            onApply = screen.vm.feedQuality::setFilter,
+            onDismiss = { screen.feedTools.showFilterSheet = false },
         )
     }
     FeedScreenOverlays(
