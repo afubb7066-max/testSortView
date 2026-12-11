@@ -390,10 +390,11 @@
   - **کار:** جداسازی درست منابع: **حجم و تاریخ تغییر فایل از `FileMeta`/`ScanCache`** (بدون وابستگی به Probe!)؛ **رزولوشن و مدت ویدیو از `ProbeCache`**؛ مشخص بودن صریح منبع تاریخ (تاریخ تغییر فایل یا تاریخ ثبت رسانه)؛ سیاست شفاف مقادیر نامشخص حین تکمیل Probe.
   - **انجام/اعتبارسنجی:** فیلتر خالص با مرزهای صریح حجم/تاریخ و منبع انتخابی تاریخ (بدون fallback بین mtime و تاریخ رسانه) اضافه شد؛ ابعاد/مدت از نتایج cache با کلید volume/path/size/mtime/depth از طریق lookup adapter خوانده می‌شوند، بدون import مستقیم concrete `ProbeCache` در UI. cache miss حین probe موقتاً در نتایج می‌ماند و شمارندهٔ pending می‌گیرد؛ پس از اتمام، مقدار ناشناخته/نامعتبر fail-closed است. شش تست JVM مرزها، منبع تاریخ، lookup دقیق cache، و رفتار pending/completed را می‌پوشانند. گاردهای محلی و CI مربوط به PR #72، run [48701133430](https://github.com/afubb7066-max/testSortView/actions/runs/48701133430)، شامل `assembleDebug`، `testDebugUnitTest` و آپلود APK سبز شدند.
 
-- [ ] **S38 — رابط کاربری فیلتر (`FeedFilterSheet`) + ذخیره در نشست**
+- [x] **S38 — رابط کاربری فیلتر (`FeedFilterSheet`) + ذخیره در نشست**
   - **پیش‌نیاز:** `S10`، `S37`.
-  - **فایل‌ها:** `ui/feed/FeedFilterSheet.kt`، `strings.xml` (`en`/`fa`).
-  - **کار:** چیپ‌های آماده حجم (`<100KB`, `<1MB`, `>10MB`, `>50MB`, `>200MB`)، رزولوشن، مدت ویدیو (`<5s`, `<30s`, `>5m`) و بازه تاریخ؛ بنر تدریجی هنگام تکمیل Probe؛ چیپ فیلتر فعال بالای فید + «پاک کردن همه فیلترها»؛ ذخیره در `FolderSessionStore`.
+  - **فایل‌ها:** `ui/feed/FeedFilterSheet.kt`، `FeedQualityFilterSelection.kt`، `FeedQualityFilterState.kt`، bridge اپ و `strings.xml` (`en`/`fa`)؛ persistence در `FeedSessionCoordinator`.
+  - **کار:** چیپ‌های آماده حجم (`<100KB`, `<1MB`, `>10MB`, `>50MB`, `>200MB`)، رزولوشن، مدت ویدیو (`<5s`, `<30s`, `>5m`) و بازهٔ تاریخ؛ بنر تدریجی هنگام تکمیل Probe؛ چیپ فیلتر فعال بالای فید + «پاک کردن همه فیلترها»؛ ذخیرهٔ انتخاب versioned در `FolderSession.activeFilter`.
+  - **انجام/اعتبارسنجی:** شیت فیلتر با چیپ‌های 720p/1080p/4K، بازهٔ تاریخ inclusive و منبع صریح «تغییر فایل/ثبت رسانه» به Tools وصل شد؛ تغییرات از مسیر metadata/Probe در IO و پیش از مرتب‌سازی روی فید اعمال می‌شوند. `FeedQualityProbeCoordinator` اسکن Quick جداگانه‌ای را فقط برای رسانهٔ مرتبط راه می‌اندازد؛ بنر پیشرفت/مکث/خطا تعداد pending را نشان می‌دهد، مقدارهای در حال انتظار موقتاً می‌مانند و miss پس از پایان موفق fail-closed است. انتخاب با codec نسخه‌دار در نشست هر پوشه ذخیره می‌شود و flush نشست منتظر write فیلتر می‌ماند. تست‌های انتخاب/مرزها، Compose برای presetها و بنر/پاک‌سازی، probe cache و round-trip نشست اضافه شدند. guardهای حجم/مرز/backup و XML دو زبان سبز بودند؛ CI مربوط به PR #73، run [48798007289](https://github.com/afubb7066-max/testSortView/actions/runs/48798007289)، `assembleDebug`، `testDebugUnitTest` و آپلود APK را گذراند.
 
 - [ ] **S39 — انتشار نسخه `v1.9.0`**
   - **پیش‌نیاز:** `S32`–`S38`.
