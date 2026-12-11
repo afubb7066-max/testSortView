@@ -14,6 +14,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.SortFile
 import com.mohammadjafari.sortview.core.model.SortUiState
@@ -36,6 +37,8 @@ internal data class FeedScreenContentState(
     val feedTools: FeedToolsUiState,
     val rangeUi: FeedRangeUiState,
     val overlay: FeedScreenOverlayState,
+    val sortMode: FeedSortMode,
+    val isSorting: Boolean,
     val currentFile: SortFile?,
     val currentPage: Int,
     val currentIsMedia: Boolean,
@@ -73,6 +76,8 @@ internal data class FeedScreenContentActions(
     val onGoToLast: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onOpenTools: () -> Unit,
+    val onSelectSortMode: (FeedSortMode) -> Unit,
+    val onReshuffle: () -> Unit,
     val onOpenSend: () -> Unit,
     val onCustomizeShortcuts: () -> Unit,
     val onToggleSound: () -> Unit,
@@ -116,8 +121,12 @@ internal fun FeedScreenContent(
                 .onSizeChanged { actions.onBoxWidthChanged(it.width) },
         ) {
             when {
-                screen.feedFiles.isEmpty() && screen.appState.scanning ->
-                    FeedLoadingState(screen.appState.foundCount, actions.onBack)
+                screen.feedFiles.isEmpty() && (screen.appState.scanning || screen.isSorting) ->
+                    FeedLoadingState(
+                        screen.appState.foundCount,
+                        actions.onBack,
+                        if (screen.appState.scanning) R.string.feed_loading_folder else R.string.feed_sort_loading,
+                    )
                 screen.feedFiles.isEmpty() ->
                     FeedEmptyState(screen.appState.canUndo, { screen.vm.undoLastMove() }, actions.onBack)
                 else -> {
@@ -256,6 +265,14 @@ internal fun FeedScreenContent(
         onOpenWith = actions.onOpenWith,
         onOpenCorrupt = actions.onOpenCorrupt,
     )
+    if (screen.feedTools.showSortSheet) {
+        FeedSortSheet(
+            selectedMode = screen.sortMode,
+            onSelectMode = actions.onSelectSortMode,
+            onReshuffle = actions.onReshuffle,
+            onDismiss = { screen.feedTools.showSortSheet = false },
+        )
+    }
     FeedScreenOverlays(
         vm = screen.vm,
         state = screen.appState,

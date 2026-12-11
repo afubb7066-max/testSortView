@@ -8,6 +8,7 @@ import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -43,6 +44,7 @@ class FeedSessionCoordinator(
     private var requestGeneration = 0L
     private var writeVersion = 0L
     private val pendingWrites = LinkedHashMap<SessionKey, PendingWrite>()
+    private val sortWriteJobs = LinkedHashMap<SessionKey, Job>()
     private val saveJobs = LinkedHashMap<SessionKey, Job>()
     private val scheduledVersions = HashMap<SessionKey, Long>()
 
@@ -56,6 +58,57 @@ class FeedSessionCoordinator(
     /** Explicit volume ID overload, useful for callers that already resolved the mount. */
     fun openFolder(folderPath: String, volumeId: String) =
         requestOpen(folderPath, suppliedVolumeId = volumeId)
+
+    /** Update the active folder's sort mode and seed, publishing immediately and persisting on IO. */
+    fun updateSort(session: FolderSession, sortMode: String, randomSeed: Long) {
+        require(sortMode.isNotBlank()) { "sortMode must not be blank" }
+        val key = session.key()
+        synchronized(lock) {
+            val current = activeSession?.takeIf { it.key() == key } ?: return
+            if (current.sortMode == sortMode && current.randomSeed == randomSeed) return
+            val updated = current.copy(sortMode = sortMode, randomSeed = randomSeed)
+            activeSession = updated
+            _session.value = updated
+
+            sortWriteJobs[key]?.cancel()
+            lateinit var scheduled: Job
+            scheduled = scope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
+                var saved: FolderSession? = null
+                try {
+                    storeMutex.withLock {
+                        synchronized(lock) {
+                            if (sortWriteJobs[key] !== scheduled) return@withLock
+                        }
+                        saved = store.update(updated.folderPath, updated.volumeId) {
+                            it.copy(sortMode = updated.sortMode, randomSeed = updated.randomSeed)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Session persistence is best effort; the active UI keeps its in-memory choice.
+                } finally {
+                    synchronized(lock) {
+                        if (sortWriteJobs[key] === scheduled) {
+                            sortWriteJobs.remove(key)
+                            val current = activeSession
+                            val persisted = saved
+                            if (current?.key() == key && persisted != null) {
+                                val reconciled = current.copy(
+                                    sortMode = persisted.sortMode,
+                                    randomSeed = persisted.randomSeed,
+                                )
+                                activeSession = reconciled
+                                _session.value = reconciled
+                            }
+                        }
+                    }
+                }
+            }
+            sortWriteJobs[key] = scheduled
+            scheduled.start()
+        }
+    }
 
     private fun requestOpen(folderPath: String, suppliedVolumeId: String?) {
         val path = folderPath.trim()
@@ -141,10 +194,16 @@ class FeedSessionCoordinator(
             scheduledVersions.clear()
             pendingWrites.keys.toList()
         }
-        if (keys.isEmpty()) return true
 
         return try {
             runBlocking(ioDispatcher) {
+                // Sort changes are debounced by job replacement; wait for the latest write too.
+                while (true) {
+                    val jobs = synchronized(lock) { sortWriteJobs.values.toList() }
+                    if (jobs.isEmpty()) break
+                    jobs.forEach { it.join() }
+                }
+                if (keys.isEmpty()) return@runBlocking true
                 storeMutex.withLock {
                     var allSaved = true
                     for (key in keys) {
@@ -191,8 +250,13 @@ class FeedSessionCoordinator(
             pendingWrites.remove(key)
             val current = activeSession
             if (current?.key() == key) {
-                activeSession = saved
-                _session.value = saved
+                val merged = saved.copy(
+                    sortMode = current.sortMode,
+                    randomSeed = current.randomSeed,
+                    activeFilter = current.activeFilter,
+                )
+                activeSession = merged
+                _session.value = merged
             }
         }
     }

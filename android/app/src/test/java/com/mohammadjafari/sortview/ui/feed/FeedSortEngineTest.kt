@@ -10,6 +10,13 @@ import org.junit.Test
 class FeedSortEngineTest {
 
     @Test
+    fun persistedModeKeysAreStableAndUnknownKeysFallBackToName() {
+        assertEquals("random", FeedSortMode.RANDOM.storageKey)
+        assertEquals(FeedSortMode.NEWEST, FeedSortMode.fromStorageKey("NEWEST"))
+        assertEquals(FeedSortMode.NAME, FeedSortMode.fromStorageKey("unsupported"))
+    }
+
+    @Test
     fun nameAndTypeModesKeepExistingNaturalSortRules() {
         val files = listOf(file("frame10.jpg"), file("clip2.mp4"), file("frame2.jpg"), file("readme.txt"))
 

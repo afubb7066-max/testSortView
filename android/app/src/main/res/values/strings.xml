@@ -168,6 +168,17 @@
     <string name="feed_clear_reviewed_body">This clears review marks for this folder only. Files are not changed.</string>
     <string name="feed_clear_reviewed_confirm">Clear marks</string>
     <string name="feed_tools_sort">Sort order</string>
+    <string name="feed_sort_title">Sort feed</string>
+    <string name="feed_sort_hint">Date and size details are read in the background when needed.</string>
+    <string name="feed_sort_name">Name</string>
+    <string name="feed_sort_type">Type</string>
+    <string name="feed_sort_newest">Newest first</string>
+    <string name="feed_sort_oldest">Oldest first</string>
+    <string name="feed_sort_largest">Largest first</string>
+    <string name="feed_sort_smallest">Smallest first</string>
+    <string name="feed_sort_random">Random</string>
+    <string name="feed_sort_shuffle_again">Shuffle again</string>
+    <string name="feed_sort_loading">Preparing sorted feed…</string>
     <string name="feed_tools_filter">Filters</string>
     <string name="feed_tools_range">Select a range</string>
     <string name="feed_tools_corrupt">Find corrupt files</string>

@@ -16,6 +16,7 @@ import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.media.groupForExtension
 import com.mohammadjafari.sortview.media.probe.IntegrityFinding
+import com.mohammadjafari.sortview.ui.feed.FeedSortMode
 import com.mohammadjafari.sortview.ui.grid.GridSelectionController
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -302,6 +303,16 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
 
     fun recordFeedPosition(session: FolderSession, path: String, index: Int) =
         controllers.feedSession.recordPosition(session, path, index)
+
+    internal fun setFeedSortMode(mode: FeedSortMode, randomSeed: Long) {
+        controllers.feedSession.session.value?.let { session ->
+            controllers.feedSession.updateSort(session, mode.storageKey, randomSeed)
+        }
+    }
+
+    internal suspend fun fileMetadataForSort(files: List<SortFile>) = scan.fileMetadataForSort(files)
+
+    internal suspend fun canonicalPathsForSort(files: List<SortFile>) = scan.canonicalPathsForSort(files)
 
     fun flushFeedSession(): Boolean = controllers.feedSession.flush()
 

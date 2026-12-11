@@ -1,0 +1,128 @@
+package com.mohammadjafari.sortview.ui.feed
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import com.mohammadjafari.sortview.core.model.SortFile
+import com.mohammadjafari.sortview.core.model.typeAllowed
+import com.mohammadjafari.sortview.data.session.FolderSession
+import com.mohammadjafari.sortview.scan.FileMeta
+import com.mohammadjafari.sortview.ui.SortViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal data class FeedSortUiState(
+    val mode: FeedSortMode,
+    val isLoading: Boolean,
+)
+
+@Composable
+internal fun rememberFeedSourceFiles(
+    files: List<SortFile>,
+    hidden: Set<String>,
+    typeFilter: List<String>,
+    showReviewed: Boolean,
+    reviewedPaths: Set<String>,
+    checkedReviewedPaths: Set<String>,
+): List<SortFile> {
+    val source by remember(files, hidden, typeFilter, showReviewed, reviewedPaths, checkedReviewedPaths) {
+        derivedStateOf {
+            files.filter { file ->
+                file.path !in hidden && typeAllowed(file.group, typeFilter) &&
+                    (showReviewed || file.path !in reviewedPaths || file.path !in checkedReviewedPaths)
+            }
+        }
+    }
+    return source
+}
+
+/** Loads only the filesystem inputs required by the selected mode, then publishes one sorted snapshot. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun rememberFeedSortState(
+    vm: SortViewModel,
+    sourceFiles: List<SortFile>,
+    visibleFiles: List<SortFile>,
+    session: FolderSession?,
+    pagerState: PagerState,
+    onSortedFiles: (List<SortFile>) -> Unit,
+): FeedSortUiState {
+    val mode = FeedSortMode.fromStorageKey(session?.sortMode)
+    val seed = session?.randomSeed ?: 0L
+    val sessionKey = session?.let { it.volumeId to it.folderPath }
+    var appliedSessionKey by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pendingAnchorPath by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
+    val latestVisibleFiles by rememberUpdatedState(visibleFiles)
+    val publishFiles by rememberUpdatedState(onSortedFiles)
+
+    LaunchedEffect(sourceFiles, sessionKey, mode, seed) {
+        val anchorPath = if (appliedSessionKey == sessionKey) {
+            latestVisibleFiles.getOrNull(pagerState.currentPage)?.path
+        } else {
+            session?.lastViewedPath
+        }
+        isLoading = sourceFiles.isNotEmpty()
+        try {
+            val metadata: Map<String, FileMeta> = if (mode.needsMetadata) {
+                try {
+                    vm.fileMetadataForSort(sourceFiles)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            } else {
+                emptyMap()
+            }
+            val canonicalPaths = if (mode == FeedSortMode.RANDOM) {
+                try {
+                    vm.canonicalPathsForSort(sourceFiles)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            } else {
+                emptyMap()
+            }
+            val sorted = withContext(Dispatchers.Default) {
+                FeedSortEngine.sort(
+                    files = sourceFiles,
+                    mode = mode,
+                    fileMetadata = metadata,
+                    randomSeed = seed,
+                    canonicalPaths = canonicalPaths,
+                )
+            }
+            pendingAnchorPath = anchorPath?.takeIf { path -> sorted.any { it.path == path } }
+            publishFiles(sorted)
+            appliedSessionKey = sessionKey
+        } finally {
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(visibleFiles, pendingAnchorPath) {
+        val path = pendingAnchorPath ?: return@LaunchedEffect
+        val index = visibleFiles.indexOfFirst { it.path == path }
+        if (index < 0) {
+            pendingAnchorPath = null
+            return@LaunchedEffect
+        }
+        if (index < pagerState.pageCount) {
+            pagerState.scrollToPage(index)
+            pendingAnchorPath = null
+        }
+    }
+
+    return FeedSortUiState(mode = mode, isLoading = isLoading)
+}

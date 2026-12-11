@@ -168,6 +168,17 @@
     <string name="feed_clear_reviewed_body">فقط نشان‌های این پوشه پاک می‌شوند؛ فایل‌ها تغییری نمی‌کنند.</string>
     <string name="feed_clear_reviewed_confirm">پاک‌کردن نشان‌ها</string>
     <string name="feed_tools_sort">ترتیب مرتب‌سازی</string>
+    <string name="feed_sort_title">مرتب‌سازی فید</string>
+    <string name="feed_sort_hint">اطلاعات تاریخ و اندازه فقط هنگام نیاز و در پس‌زمینه خوانده می‌شود.</string>
+    <string name="feed_sort_name">نام</string>
+    <string name="feed_sort_type">نوع</string>
+    <string name="feed_sort_newest">جدیدترین اول</string>
+    <string name="feed_sort_oldest">قدیمی‌ترین اول</string>
+    <string name="feed_sort_largest">بزرگ‌ترین اول</string>
+    <string name="feed_sort_smallest">کوچک‌ترین اول</string>
+    <string name="feed_sort_random">تصادفی</string>
+    <string name="feed_sort_shuffle_again">درهم‌ریزی دوباره</string>
+    <string name="feed_sort_loading">در حال آماده‌سازی ترتیب فید…</string>
     <string name="feed_tools_filter">فیلترها</string>
     <string name="feed_tools_range">انتخاب بازه</string>
     <string name="feed_tools_corrupt">یافتن فایل‌های خراب</string>

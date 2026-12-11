@@ -7,7 +7,7 @@ import com.mohammadjafari.sortview.scan.FileMeta
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
-/** Sort modes for the feed. UI/session persistence is wired in S33. */
+/** Sort modes stored per folder in [com.mohammadjafari.sortview.data.session.FolderSession]. */
 internal enum class FeedSortMode {
     NAME,
     TYPE,
@@ -15,7 +15,18 @@ internal enum class FeedSortMode {
     OLDEST,
     LARGEST,
     SMALLEST,
-    RANDOM,
+    RANDOM;
+
+    val storageKey: String get() = name.lowercase(java.util.Locale.ROOT)
+    val needsMetadata: Boolean get() = when (this) {
+        NEWEST, OLDEST, LARGEST, SMALLEST -> true
+        else -> false
+    }
+
+    companion object {
+        fun fromStorageKey(value: String?): FeedSortMode =
+            values().firstOrNull { it.storageKey == value?.lowercase(java.util.Locale.ROOT) } ?: NAME
+    }
 }
 
 /** Pure sorter: callers resolve file metadata on I/O and provide the cache. */
