@@ -205,10 +205,11 @@ class FeedControllerTest {
         val f = File(src, "a.mp4"); f.writeText("v")
         val state = MutableStateFlow(SortUiState())
         val prefs = FakePrefs()
+        val destination = tmp.newFolder("recents-destination")
         val feed = feed(state, RecordingEngine(), prefs)
         prefs.current = prefs.current.copy(recentPickerPaths = listOf("/picked/one"))
-        feed.sendPathToCategory(f.path, "/x/movies")
-        await { prefs.current.categoryUsage["/x/movies"] == 1 && state.value.feedSentTotal == 1 }
+        feed.sendPathToCategory(f.path, destination.path)
+        await { prefs.current.categoryUsage[destination.path] == 1 && state.value.feedSentTotal == 1 }
         assertEquals(listOf("/picked/one"), prefs.current.recentPickerPaths)
         assertEquals(1, state.value.feedSentTotal)
     }
@@ -312,11 +313,12 @@ class FeedControllerTest {
         val state = MutableStateFlow(SortUiState())
         val prefs = FakePrefs()
         val engine = RecordingEngine()
+        val destination = tmp.newFolder("send-destination")
         val feed = feed(state, engine, prefs)
-        feed.sendPathToCategory(f.path, "/x/movies")
-        await { prefs.current.categoryUsage["/x/movies"] == 1 && state.value.feedSentTotal == 1 }
+        feed.sendPathToCategory(f.path, destination.path)
+        await { prefs.current.categoryUsage[destination.path] == 1 && state.value.feedSentTotal == 1 }
         assertEquals(1, state.value.feedSentTotal)
-        await { engine.enqueued == listOf(f.path to "/x/movies") }
+        await { engine.enqueued == listOf(f.path to destination.path) }
         // A pending request is not an Undo action until its move is confirmed successful.
         assertEquals(0, state.value.feedUndoDepth)
     }

@@ -156,7 +156,8 @@ class UndoControllerTest {
         engine.finish(f.path, moved.path)
         awaitUndoTestCondition { state.value.done == 1 && undo.canUndoNow }
         assertTrue(state.value.files.isEmpty())
-        assertTrue(scan.fingerprintUpdates >= 1)
+        // Media refresh is coalesced on IO after the transfer event reaches the controller.
+        awaitUndoTestCondition { scan.fingerprintUpdates >= 1 }
         // Undo: the restored file lands back in the source list via
         // FeedRestoreMerger, the move is physically reversed.
         undo.undoLastMove()
