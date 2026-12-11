@@ -51,7 +51,7 @@
 
 ## ۰.۵) خلاصهٔ وضعیت جاری
 
-- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S10`، `S11`، `S12`، `S19`–`S28`، `S29a`، `S29b`، `S30`، `S32` و پیاده‌سازی S48. `S28` و `S30` در PR #66 و `S32` در PR #67 با build، JVM/Compose tests و CI سبز تأیید شدند؛ گیت دستگاهی و انتشار `S31b` همچنان باز است. UI/session wiring مربوط به مرتب‌سازی در S33 باقی مانده است. پیاده‌سازی `S12b` در سورس هست، اما گیت Android 15 باز است؛ پیاده‌سازی S13 و اعتبارسنجی مستقل/CI آن سبز است، ولی checkbox S13 تا بسته‌شدن همان گیت دستگاهی باز می‌ماند. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
+- **تکمیل‌شده در سورس:** `S00`، `S01`، `S02`، `S03`، `S03b`، `S04`، `S05`، `S06`، `S07`، `S08`، `S09`، `S10`، `S11`، `S12`، `S19`–`S28`، `S29a`، `S29b`، `S30`، `S32` و پیاده‌سازی S48. `S28` و `S30` در PR #66 و `S32` در PR #67 (run [48678404153](https://github.com/afubb7066-max/testSortView/actions/runs/48678404153)) با build، JVM/Compose tests و CI سبز تأیید شدند؛ گیت دستگاهی و انتشار `S31b` همچنان باز است. مرتب‌سازی فید و گرید به session/ScanController وصل شده و هر دو مسیر برای حفظ فایل جاری هنگام بازمرتب‌سازی anchor دارند؛ اعتبارسنجی نهایی S33 در CI در انتظار است. پیاده‌سازی `S12b` در سورس هست، اما گیت Android 15 باز است؛ پیاده‌سازی S13 و اعتبارسنجی مستقل/CI آن سبز است، ولی checkbox S13 تا بسته‌شدن همان گیت دستگاهی باز می‌ماند. جزئیات هر مورد در بخش‌های زیر آمده‌اند.
 - **S04–S05:** شیت ارسال در `ui/feed/FeedSendSheet.kt` و دیالوگ‌های تنظیمات/راهنما در `ui/feed/FeedDialogs.kt` جدا شده‌اند؛ آزمون Compose موجود شیت را با ۳۰ دسته می‌پیماید. فایل `FeedSettingsDialog.kt` مستقلِ طرح اولیه ساخته نشده؛ وضعیت واقعی در [ممیزی جاری](docs/audits/CURRENT-CODE-AUDIT-FA.md) ثبت شده است.
 - **S48:** تست‌های JVM و CI سبز بوده‌اند؛ دستگاه/نمونهٔ واقعی هنوز بررسی نشده و هیچ بهبود دقت میدانی ادعا نمی‌شود. Release امضاشدهٔ `v1.7.2` منتشر شده، اما گیت `[DEVICE]` همچنان باز است.
 - **نسخه/انتشار:** Release امضاشدهٔ `v1.7.8` / `versionCode 32` پس از PR #64 منتشر شد. metadata سورس `1.7.9` / `versionCode 33` و تگ متناظر انتشار هنگام انتشار `v1.7.9` خواهد بود. tagهای نامنطبق `v1.7.0` و `v1.7.1` هر دو روی commit `3719ada` با metadata `1.6.5/24` هستند و بدون APK asset باقی می‌مانند؛ حفظ شوند و تکرار نشوند. پذیرش دستگاهی جداگانه باز است.
@@ -356,12 +356,13 @@
   - **پیش‌نیاز:** `S07`.
   - **فایل‌ها:** `ui/feed/FeedSortEngine.kt`، `scan/FileMeta.kt`، `scan/ScanCache.kt` (ارتقای نسخه کش)، `FeedSortEngineTest.kt`.
   - **کار:** `enum FeedSortMode { NAME, TYPE, NEWEST, OLDEST, LARGEST, SMALLEST, RANDOM }`. خواندن `size`/`mtime` فقط هنگام نیاز (روی `IO`) و کش در `ScanCache`. برای `RANDOM` ترتیب قطعی با **`hash(seed + canonicalPath)`** (`stableFileId = canonicalPath`، کاملاً مستقل از ترتیب اولیه ورودی) و تساوی با نام طبیعی.
-  - **انجام/اعتبارسنجی:** `FeedSortEngine` هفت حالت را به‌صورت pure مرتب می‌کند؛ `FileMeta.read` برای اجرا روی I/O dispatcher مستند شده و `ScanCache` نسخهٔ ۲ را با سازگاری خواندن ورودی‌های نسخهٔ ۱ ذخیره می‌کند. تست‌های sorter، metadata و سازگاری cache در PR #67، run [48676305253](https://github.com/afubb7066-max/testSortView/actions/runs/48676305253)، همراه با guardها، `assembleDebug`، `testDebugUnitTest` و آپلود APK سبز شدند. اتصال UI/session در `S33` است.
+  - **انجام/اعتبارسنجی:** `FeedSortEngine` هفت حالت را به‌صورت pure مرتب می‌کند؛ `FileMeta` برای خواندن روی IO و ذخیرهٔ تنبل metadata در ScanCache v2 (با سازگاری خواندن v1) به مسیرهای `ScanController` وصل است. Feed و گرید mode/seed مشترک `FolderSession` را استفاده می‌کنند؛ ترتیب گرید نیز فایل اولِ قابل‌مشاهده را هنگام تغییر sort حفظ می‌کند. CI پیشین S32 در PR #67، run [48678404153](https://github.com/afubb7066-max/testSortView/actions/runs/48678404153)، guardها، `assembleDebug`، `testDebugUnitTest` و آپلود APK را سبز کرد؛ اعتبارسنجی اضافه‌شدن اتصال گرید در S33 در انتظار CI است.
 
 - [ ] **S33 — اتصال مرتب‌سازی به فید و گرید + حفظ فایل جاری**
   - **پیش‌نیاز:** `S32`.
   - **فایل‌ها:** `ui/feed/FeedSortSheet.kt`، اتصال در `ScanController`/`FeedScreen`/`SortGridContent`، `strings.xml` (`en`/`fa`).
   - **کار:** ذخیره `sortMode` و `randomSeed` در `FolderSessionStore`، دکمه «بُر زدن مجدد»، حفظ لنگر Pager روی همان فایل فعلی هنگام تغییر مرتب‌سازی.
+  - **انجام/اعتبارسنجی:** UI و persistence مرتب‌سازی به Feed و `SortGridContent` وصل شدند؛ هر دو از mode/seed پوشه استفاده می‌کنند، و anchor فایل جاری هنگام تغییر ترتیب حفظ می‌شود. پنل هفت‌حالته، «Shuffle again»، تست Compose پنل ابزار و تست Compose حفظ anchor گرید اضافه شدند؛ کنترل‌های قدیمی Name/Type در گرید و صفحهٔ راه‌اندازی با انتخاب‌گر هفت‌حالته جایگزین شدند. تست Compose حفظ anchor گرید اضافه شد؛ تغییرات گرید/راه‌اندازی هنوز منتظر build/JVM/Compose CI هستند.
 
 - [ ] **S34 — استخراج‌کننده تاریخ فایل (`DateExtractor`)**
   - **پیش‌نیاز:** `S01`.

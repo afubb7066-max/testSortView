@@ -53,6 +53,23 @@ class SortGridContentTest {
     }
 
     @Test
+    fun rendersSortedDisplaySnapshotInsteadOfScannerOrder() {
+        val displayed = SortFile("/storage/emulated/0/after-sort.txt", "after-sort.txt", MediaGroup.OTHER)
+        val previews = CopyOnWriteArrayList<String>()
+        showGrid(
+            state = SortUiState(files = listOf(file)),
+            displayFiles = listOf(displayed),
+            previews = previews,
+            selections = CopyOnWriteArrayList(),
+            longPresses = CopyOnWriteArrayList(),
+        )
+
+        composeRule.onAllNodes(hasClickAction()).assertCountEquals(1)
+        composeRule.onNode(hasClickAction()).performClick()
+        composeRule.runOnIdle { assertEquals(listOf(displayed.path), previews.toList()) }
+    }
+
+    @Test
     fun clickInSelectionModeTogglesSelectionThroughCallback() {
         val previews = CopyOnWriteArrayList<String>()
         val selections = CopyOnWriteArrayList<String>()
@@ -110,6 +127,7 @@ class SortGridContentTest {
 
     private fun showGrid(
         state: SortUiState,
+        displayFiles: List<SortFile> = state.files,
         previews: MutableList<String>,
         selections: MutableList<String>,
         longPresses: MutableList<String>,
@@ -119,6 +137,7 @@ class SortGridContentTest {
             MaterialTheme {
                 SortGridContent(
                     state = state,
+                    displayFiles = displayFiles,
                     thumbSize = 120.dp,
                     thumbPx = 120,
                     modifier = Modifier.fillMaxSize(),

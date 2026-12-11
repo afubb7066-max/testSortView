@@ -169,6 +169,8 @@
     <string name="feed_clear_reviewed_confirm">Clear marks</string>
     <string name="feed_tools_sort">Sort order</string>
     <string name="feed_sort_title">Sort feed</string>
+    <string name="sort_grid_title">Sort files</string>
+    <string name="sort_order_current">Sort: %1$s</string>
     <string name="feed_sort_hint">Date and size details are read in the background when needed.</string>
     <string name="feed_sort_name">Name</string>
     <string name="feed_sort_type">Type</string>

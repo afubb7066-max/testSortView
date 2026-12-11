@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -49,8 +49,13 @@ import androidx.compose.ui.unit.dp
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.media.groupForExtension
+import com.mohammadjafari.sortview.ui.feed.FeedSortMode
+import com.mohammadjafari.sortview.ui.feed.FeedSortSheet
+import com.mohammadjafari.sortview.ui.feed.labelResource
+import com.mohammadjafari.sortview.ui.feed.sortFilesForMode
 import com.mohammadjafari.sortview.ui.grid.GridSelectionToolbar
 import com.mohammadjafari.sortview.ui.grid.SortGridContent
+import com.mohammadjafari.sortview.ui.grid.rememberGridSortState
 import com.mohammadjafari.sortview.ui.sort.CategoryChip
 import com.mohammadjafari.sortview.ui.sort.SortHeaderBar
 import com.mohammadjafari.sortview.ui.sort.SortSharedDialogs
@@ -59,6 +64,7 @@ import com.mohammadjafari.sortview.ui.sort.ToolsMenu
 import com.mohammadjafari.sortview.ui.sort.confirmHaptic
 import java.io.File
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 /**
@@ -80,6 +86,18 @@ fun SortScreen(
     onOpenCorrupt: () -> Unit = {},
 ) {
     val st by vm.state.collectAsState()
+    val feedSession by vm.feedSession.collectAsState()
+    val gridState = rememberLazyGridState()
+    val gridSort = rememberGridSortState(
+        sourceFiles = st.files,
+        session = feedSession,
+        gridState = gridState,
+        isScanning = st.scanning,
+        refreshGeneration = st.thumbGeneration,
+        sortFiles = { files, mode, seed -> sortFilesForMode(vm, files, mode, seed) },
+    )
+    val gridPaths = remember(gridSort.files) { gridSort.files.map { it.path } }
+    var showSortSheet by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val view = LocalView.current
 
@@ -116,7 +134,7 @@ fun SortScreen(
     ) {
         SortHeaderBar(vm = vm, st = st, onOpenFeed = onOpenFeed, onBackToSetup = onBackToSetup)
 
-        if (st.scanning) {
+        if (st.scanning || gridSort.isLoading) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
         }
 
@@ -140,16 +158,19 @@ fun SortScreen(
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodySmall,
             )
-            FilterChip(
-                selected = st.sortByName,
-                onClick = { vm.setSortByName(true) },
-                label = { Text(stringResource(R.string.sort_name)) },
-            )
-            FilterChip(
-                selected = !st.sortByName,
-                onClick = { vm.setSortByName(false) },
-                label = { Text(stringResource(R.string.sort_type)) },
-            )
+            TextButton(
+                onClick = { showSortSheet = true },
+                enabled = feedSession != null,
+            ) {
+                Text(
+                    stringResource(
+                        R.string.sort_order_current,
+                        stringResource(gridSort.mode.labelResource()),
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         LaunchedEffect(filterUi) {
             delay(350)
@@ -199,6 +220,8 @@ fun SortScreen(
 
         SortGridContent(
             state = st,
+            displayFiles = gridSort.files,
+            gridState = gridState,
             thumbSize = thumbDp,
             thumbPx = thumbPx,
             modifier = Modifier.fillMaxWidth().weight(1f),
@@ -207,7 +230,7 @@ fun SortScreen(
             onOpenPreview = vm::openPreview,
             onTileTap = vm::onTileTap,
             onTileLongPress = vm::onTileLongPress,
-            onSelectThroughHere = vm::selectThroughHere,
+            onSelectThroughHere = { path -> vm.selectThroughHere(path, gridPaths) },
         )
 
         Surface(tonalElevation = 2.dp) {
@@ -274,6 +297,22 @@ fun SortScreen(
     }
 
     SortSharedDialogs(vm = vm, st = st)
+
+    if (showSortSheet) {
+        FeedSortSheet(
+            selectedMode = gridSort.mode,
+            titleResource = R.string.sort_grid_title,
+            onSelectMode = { mode ->
+                vm.setFeedSortMode(mode, feedSession?.randomSeed ?: 0L)
+                showSortSheet = false
+            },
+            onReshuffle = {
+                vm.setFeedSortMode(FeedSortMode.RANDOM, Random.nextLong())
+                showSortSheet = false
+            },
+            onDismiss = { showSortSheet = false },
+        )
+    }
 
     st.previewPath?.let { p ->
         val pf = st.files.firstOrNull { it.path == p } ?: run {

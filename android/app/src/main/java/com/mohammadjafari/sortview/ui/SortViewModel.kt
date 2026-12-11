@@ -248,9 +248,12 @@ class SortViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { GridSelectionController.toggleRangeSelection(it) }
     }
 
-    fun selectThroughHere(path: String) {
+    fun selectThroughHere(path: String) =
+        selectThroughHere(path, _state.value.files.map { it.path })
+
+    fun selectThroughHere(path: String, orderedPaths: List<String>) {
         _state.update { current ->
-            GridSelectionController.selectThroughHere(current, current.files.map { it.path }, path)
+            GridSelectionController.selectThroughHere(current, orderedPaths, path)
         }
     }
 

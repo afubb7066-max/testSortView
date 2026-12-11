@@ -53,6 +53,7 @@ internal fun rememberFeedSortState(
     visibleFiles: List<SortFile>,
     session: FolderSession?,
     pagerState: PagerState,
+    refreshGeneration: Int = 0,
     onSortedFiles: (List<SortFile>) -> Unit,
 ): FeedSortUiState {
     val mode = FeedSortMode.fromStorageKey(session?.sortMode)
@@ -64,7 +65,7 @@ internal fun rememberFeedSortState(
     val latestVisibleFiles by rememberUpdatedState(visibleFiles)
     val publishFiles by rememberUpdatedState(onSortedFiles)
 
-    LaunchedEffect(sourceFiles, sessionKey, mode, seed) {
+    LaunchedEffect(sourceFiles, sessionKey, mode, seed, refreshGeneration) {
         val anchorPath = if (appliedSessionKey == sessionKey) {
             latestVisibleFiles.getOrNull(pagerState.currentPage)?.path
         } else {
@@ -72,37 +73,7 @@ internal fun rememberFeedSortState(
         }
         isLoading = sourceFiles.isNotEmpty()
         try {
-            val metadata: Map<String, FileMeta> = if (mode.needsMetadata) {
-                try {
-                    vm.fileMetadataForSort(sourceFiles)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    emptyMap()
-                }
-            } else {
-                emptyMap()
-            }
-            val canonicalPaths = if (mode == FeedSortMode.RANDOM) {
-                try {
-                    vm.canonicalPathsForSort(sourceFiles)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    emptyMap()
-                }
-            } else {
-                emptyMap()
-            }
-            val sorted = withContext(Dispatchers.Default) {
-                FeedSortEngine.sort(
-                    files = sourceFiles,
-                    mode = mode,
-                    fileMetadata = metadata,
-                    randomSeed = seed,
-                    canonicalPaths = canonicalPaths,
-                )
-            }
+            val sorted = sortFilesForMode(vm, sourceFiles, mode, seed)
             pendingAnchorPath = anchorPath?.takeIf { path -> sorted.any { it.path == path } }
             publishFiles(sorted)
             appliedSessionKey = sessionKey
@@ -125,4 +96,44 @@ internal fun rememberFeedSortState(
     }
 
     return FeedSortUiState(mode = mode, isLoading = isLoading)
+}
+
+/** Resolves only the filesystem inputs needed by [mode], then sorts off the UI dispatcher. */
+internal suspend fun sortFilesForMode(
+    vm: SortViewModel,
+    files: List<SortFile>,
+    mode: FeedSortMode,
+    seed: Long,
+): List<SortFile> {
+    val metadata: Map<String, FileMeta> = if (mode.needsMetadata) {
+        try {
+            vm.fileMetadataForSort(files)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    } else {
+        emptyMap()
+    }
+    val canonicalPaths = if (mode == FeedSortMode.RANDOM) {
+        try {
+            vm.canonicalPathsForSort(files)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    } else {
+        emptyMap()
+    }
+    return withContext(Dispatchers.Default) {
+        FeedSortEngine.sort(
+            files = files,
+            mode = mode,
+            fileMetadata = metadata,
+            randomSeed = seed,
+            canonicalPaths = canonicalPaths,
+        )
+    }
 }

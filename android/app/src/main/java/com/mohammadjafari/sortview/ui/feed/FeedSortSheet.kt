@@ -29,6 +29,7 @@ import com.mohammadjafari.sortview.R
 @Composable
 internal fun FeedSortSheet(
     selectedMode: FeedSortMode,
+    titleResource: Int = R.string.feed_sort_title,
     onSelectMode: (FeedSortMode) -> Unit,
     onReshuffle: () -> Unit,
     onDismiss: () -> Unit,
@@ -40,7 +41,7 @@ internal fun FeedSortSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
         ) {
-            Text(stringResource(R.string.feed_sort_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(titleResource), style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.feed_sort_hint),
@@ -76,7 +77,7 @@ internal fun FeedSortSheet(
     }
 }
 
-private fun FeedSortMode.labelResource(): Int = when (this) {
+internal fun FeedSortMode.labelResource(): Int = when (this) {
     FeedSortMode.NAME -> R.string.feed_sort_name
     FeedSortMode.TYPE -> R.string.feed_sort_type
     FeedSortMode.NEWEST -> R.string.feed_sort_newest

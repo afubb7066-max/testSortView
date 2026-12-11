@@ -169,6 +169,8 @@
     <string name="feed_clear_reviewed_confirm">پاک‌کردن نشان‌ها</string>
     <string name="feed_tools_sort">ترتیب مرتب‌سازی</string>
     <string name="feed_sort_title">مرتب‌سازی فید</string>
+    <string name="sort_grid_title">مرتب‌سازی فایل‌ها</string>
+    <string name="sort_order_current">ترتیب: %1$s</string>
     <string name="feed_sort_hint">اطلاعات تاریخ و اندازه فقط هنگام نیاز و در پس‌زمینه خوانده می‌شود.</string>
     <string name="feed_sort_name">نام</string>
     <string name="feed_sort_type">نوع</string>

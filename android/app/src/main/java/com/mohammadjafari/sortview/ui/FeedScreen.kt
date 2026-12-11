@@ -83,7 +83,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         st.reviewedPaths, st.checkedReviewedPaths)
     var feedFiles by remember { mutableStateOf(emptyList<SortFile>()) }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
-    val feedSort = rememberFeedSortState(vm, sourceFeedFiles, feedFiles, session, pagerState) { feedFiles = it }
+    val feedSort = rememberFeedSortState(vm, sourceFeedFiles, feedFiles, session, pagerState, st.thumbGeneration) { feedFiles = it }
     val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
     var zoomed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
