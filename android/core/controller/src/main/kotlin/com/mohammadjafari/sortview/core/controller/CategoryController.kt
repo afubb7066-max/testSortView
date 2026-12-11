@@ -9,6 +9,7 @@ import com.mohammadjafari.sortview.core.model.Category
 import com.mohammadjafari.sortview.core.model.normalizeCategories
 import com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator
 import com.mohammadjafari.sortview.fs.DestinationPathValidator
+import com.mohammadjafari.sortview.fs.Paths
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,7 @@ class CategoryController(
     private val forgetCategory: (String) -> Unit,
     private val onAvatarSaved: (categoryPath: String, avatarFile: String) -> Unit,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    private val onCategoryPathEdited: (oldPath: String, newPath: String) -> Unit = { _, _ -> },
 ) {
 
     // One-shot: ignore hold/repeat and a second press while enqueueing.
@@ -119,11 +121,8 @@ class CategoryController(
             }
             return
         }
-        val normalizedPath = try {
-            File(p).canonicalPath
-        } catch (_: Exception) {
-            File(p).absolutePath
-        }
+        val normalizedPath = Paths.normalizedPath(p)
+        val oldPath = st.categories.getOrNull(idx)?.path
         val cat = Category(n, normalizedPath)
         val newCats: List<Category> = if (idx == SortConstants.ADD_CATEGORY) {
             normalizeCategories(st.categories + cat)
@@ -142,6 +141,9 @@ class CategoryController(
                 categoryDialogPath = null,
                 status = statusOf(if (idx == SortConstants.ADD_CATEGORY) MsgKey.MSG_CATEGORY_ADDED else MsgKey.MSG_CATEGORY_EDITED),
             )
+        }
+        if (oldPath != null && Paths.normalizedPath(oldPath) != normalizedPath) {
+            onCategoryPathEdited(oldPath, normalizedPath)
         }
         config.saveConfig()
     }

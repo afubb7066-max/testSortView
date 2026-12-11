@@ -2,13 +2,18 @@ package com.mohammadjafari.sortview
 
 import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
+import com.mohammadjafari.sortview.data.AndroidPrefs
 import com.mohammadjafari.sortview.data.FeedPrefs
+import com.mohammadjafari.sortview.fs.Paths
+import java.io.File
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 /**
  * JVM tests for the v1.2.0 android_prefs.json schema — the feed playback
@@ -18,6 +23,8 @@ import org.junit.Test
  * user's feed behaviour on every update.
  */
 class FeedPrefsTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -42,6 +49,8 @@ class FeedPrefsTest {
         assertTrue(p.categoryUsage.isEmpty())
         assertTrue(p.showQuickDock)
         assertFalse(p.swipeGuideSeen)
+        assertEquals("OFF", p.defaultDateSubfolderFormat)
+        assertTrue(p.categoryDateSubfolderFormats.isEmpty())
     }
 
     @Test
@@ -62,6 +71,11 @@ class FeedPrefsTest {
             ),
             feedRailPosition = FeedRailPosition.LEFT,
             autoQuickScanEnabled = true,
+            defaultDateSubfolderFormat = "YYYY_MM",
+            categoryDateSubfolderFormats = mapOf(
+                "/storage/emulated/0/Archive" to "YYYY_SLASH_MM",
+                "/storage/emulated/0/Photos" to "OFF",
+            ),
         )
         val text = json.encodeToString(FeedPrefs.serializer(), p)
         val back = json.decodeFromString(FeedPrefs.serializer(), text)
@@ -72,8 +86,12 @@ class FeedPrefsTest {
         assertTrue(text.contains("\"pinnedFeedActions\""))
         assertTrue(text.contains("\"feedRailPosition\""))
         assertTrue(text.contains("\"autoQuickScanEnabled\""))
+        assertTrue(text.contains("\"defaultDateSubfolderFormat\""))
+        assertTrue(text.contains("\"categoryDateSubfolderFormats\""))
         assertEquals(FeedRailPosition.LEFT, back.feedRailPosition)
         assertTrue(back.autoQuickScanEnabled)
+        assertEquals("YYYY_MM", back.defaultDateSubfolderFormat)
+        assertEquals(p.categoryDateSubfolderFormats, back.categoryDateSubfolderFormats)
     }
 
     @Test
@@ -107,6 +125,8 @@ class FeedPrefsTest {
         assertEquals(FeedRailPosition.RIGHT, decoded.feedRailPosition)
         assertFalse(decoded.soundOn)
         assertFalse(decoded.autoQuickScanEnabled)
+        assertEquals("OFF", decoded.defaultDateSubfolderFormat)
+        assertTrue(decoded.categoryDateSubfolderFormats.isEmpty())
     }
 
     @Test
@@ -133,6 +153,28 @@ class FeedPrefsTest {
             Json.parseToJsonElement(broken)
         }
         assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `android prefs persist normalized date-subfolder keys and valid formats`() {
+        val category = tmp.newFolder("date-category")
+        val prefs = AndroidPrefs(tmp.root)
+        prefs.save(
+            FeedPrefs(
+                defaultDateSubfolderFormat = "yyyy_mm",
+                categoryDateSubfolderFormats = mapOf(
+                    File(category, ".").path to "yyyy_mm_dd",
+                    " " to "YYYY",
+                ),
+            ),
+        )
+
+        val loaded = prefs.load()
+        assertEquals("YYYY_MM", loaded.defaultDateSubfolderFormat)
+        assertEquals(
+            mapOf(Paths.normalizedPath(category.path) to "YYYY_MM_DD"),
+            loaded.categoryDateSubfolderFormats,
+        )
     }
 
     @Test

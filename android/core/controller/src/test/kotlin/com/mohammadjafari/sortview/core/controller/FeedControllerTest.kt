@@ -357,7 +357,6 @@ class FeedControllerTest {
     }
 
     // ---------------- category-removal cleanup + avatars ----------------
-
     @Test
     fun forgetCategoryIfPresent_dropsEveryReference() {
         val state = MutableStateFlow(SortUiState())
@@ -367,6 +366,7 @@ class FeedControllerTest {
             swipeLeftPath = "/x/gone",
             swipeRightPath = "/x/kept",
             categoryAvatars = mapOf("/x/gone" to "/avatars/gone.jpg", "/x/kept" to "/avatars/kept.jpg"),
+            categoryDateSubfolderFormats = mapOf("/x/gone" to "YYYY_MM", "/x/kept" to "YYYY"),
         )
         val feed = feed(state, RecordingEngine(), prefs)
         feed.forgetCategoryIfPresent("/x/gone")
@@ -376,6 +376,7 @@ class FeedControllerTest {
         assertNull(p.swipeLeftPath)
         assertEquals("/x/kept", p.swipeRightPath)
         assertEquals(setOf("/x/kept"), p.categoryAvatars.keys)
+        assertEquals(mapOf("/x/kept" to "YYYY"), p.categoryDateSubfolderFormats)
     }
 
     @Test

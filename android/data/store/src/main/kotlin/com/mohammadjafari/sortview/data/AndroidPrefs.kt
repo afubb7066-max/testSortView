@@ -1,8 +1,10 @@
 package com.mohammadjafari.sortview.data
 
 import java.io.File
+import com.mohammadjafari.sortview.core.model.DateSubfolderFormat
 import com.mohammadjafari.sortview.core.model.FeedRailPosition
 import com.mohammadjafari.sortview.core.model.FeedShortcutPreferences
+import com.mohammadjafari.sortview.fs.Paths
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -46,6 +48,10 @@ data class FeedPrefs(
     val feedRailPosition: String = FeedRailPosition.RIGHT,
     /** S28: opt-in lightweight background Quick Scan after each folder listing. */
     val autoQuickScanEnabled: Boolean = false,
+    /** S35: global date-subfolder layout (OFF, YYYY, YYYY_MM, YYYY_SLASH_MM, or YYYY_MM_DD). */
+    val defaultDateSubfolderFormat: String = "OFF",
+    /** S35: date-subfolder overrides keyed by normalized category path. */
+    val categoryDateSubfolderFormats: Map<String, String> = emptyMap(),
 )
 
 class AndroidPrefs(filesDir: File) {
@@ -57,6 +63,7 @@ class AndroidPrefs(filesDir: File) {
         try {
             if (file.isFile) {
                 json.decodeFromString(FeedPrefs.serializer(), file.readText())
+                    .normalizedDateSubfolderPreferences()
             } else {
                 FeedPrefs()
             }
@@ -70,7 +77,7 @@ class AndroidPrefs(filesDir: File) {
             try {
                 file.parentFile?.mkdirs()
                 val tmp = File(file.parentFile, file.name + ".tmp")
-                tmp.writeText(json.encodeToString(FeedPrefs.serializer(), prefs))
+                tmp.writeText(json.encodeToString(FeedPrefs.serializer(), prefs.normalizedDateSubfolderPreferences()))
                 if (!tmp.renameTo(file)) {
                     tmp.copyTo(file, overwrite = true)
                     tmp.delete()
@@ -116,4 +123,17 @@ class AndroidPrefs(filesDir: File) {
             return AppConfigStore.peekLanguage(filesDir)
         }
     }
+}
+
+/** Canonicalizes category preference keys and falls back safely for unknown format values. */
+fun FeedPrefs.normalizedDateSubfolderPreferences(): FeedPrefs {
+    val formats = linkedMapOf<String, String>()
+    categoryDateSubfolderFormats.forEach { (path, format) ->
+        val key = Paths.normalizedPath(path)
+        if (key.isNotEmpty()) formats[key] = DateSubfolderFormat.fromStorageKey(format).name
+    }
+    return copy(
+        defaultDateSubfolderFormat = DateSubfolderFormat.fromStorageKey(defaultDateSubfolderFormat).name,
+        categoryDateSubfolderFormats = formats,
+    )
 }

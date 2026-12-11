@@ -65,6 +65,7 @@ class CategoryControllerTest {
         engine: RecordingEngine,
         destinationValidator: com.mohammadjafari.sortview.fs.DestinationPathValidator =
             com.mohammadjafari.sortview.fs.AbsoluteDestinationPathValidator,
+        onCategoryPathEdited: (String, String) -> Unit = { _, _ -> },
     ): Pair<CategoryController, UndoController> {
         val undo = UndoController(
             scope = CoroutineScope(Dispatchers.Unconfined + Job()),
@@ -88,6 +89,7 @@ class CategoryControllerTest {
             forgetCategory = { forgotten.add(it) },
             onAvatarSaved = { _, _ -> },
             destinationValidator = destinationValidator,
+            onCategoryPathEdited = onCategoryPathEdited,
         )
         return category to undo
     }
@@ -151,6 +153,24 @@ class CategoryControllerTest {
         category.submitCategoryDialog("B2", "/x/b2")
         assertEquals(listOf("A", "B2"), state.value.categories.map { it.name })
         assertEquals(listOf("/x/a", "/x/b2"), state.value.categories.map { it.path })
+    }
+
+    @Test
+    fun submitEditNotifiesWhenTheCategoryPathChanges() {
+        val state = newState(Category("A", "/x/a"))
+        val changes = mutableListOf<Pair<String, String>>()
+        val (category, _) = controller(
+            state,
+            RecordingEngine(),
+            onCategoryPathEdited = { old, new -> changes += old to new },
+        )
+        val newPath = tmp.newFolder("edited-category").path
+
+        category.startEditCategory(0)
+        category.submitCategoryDialog("A", newPath)
+
+        assertEquals(listOf("/x/a" to File(newPath).canonicalPath), changes)
+        assertEquals(File(newPath).canonicalPath, state.value.categories.single().path)
     }
 
     @Test

@@ -154,6 +154,7 @@ internal fun createSortControllerBundle(
         forgetCategory = { path -> feed.forgetCategoryIfPresent(path) },
         onAvatarSaved = { categoryPath, avatarFile -> feed.recordCategoryAvatar(categoryPath, avatarFile) },
         destinationValidator = graph.destinationValidator,
+        onCategoryPathEdited = feed::moveCategoryDateSubfolderFormat,
     )
 
     return SortControllerBundle(

@@ -71,6 +71,18 @@ object Paths {
         }
     }
 
+    /** Canonical path spelling used by category-keyed Android preferences. */
+    fun normalizedPath(path: String): String {
+        val trimmed = path.trim()
+        if (trimmed.isEmpty()) return ""
+        val file = File(trimmed)
+        return try {
+            file.canonicalPath
+        } catch (_: Exception) {
+            file.absoluteFile.toPath().normalize().toString()
+        }
+    }
+
     /**
      * v1.3.1: true when [file] belongs to [root] — a direct child, or at
      * any depth when [recursive]. Pure parent-chain walking (no stat), so
