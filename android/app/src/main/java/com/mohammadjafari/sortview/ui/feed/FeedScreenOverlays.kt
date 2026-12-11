@@ -122,6 +122,8 @@ internal fun FeedScreenOverlays(
                 overlay.showShortcutManager = true
             },
             onSetTypeFilter = { vm.setFeedTypeFilter(it) },
+            onSetDefaultDateSubfolderFormat = { vm.setDefaultDateSubfolderFormat(it) },
+            onSetCategoryDateSubfolderFormat = { path, format -> vm.setCategoryDateSubfolderFormat(path, format) },
             onToggleQuickCategory = { vm.toggleQuickCategory(it) },
             onSetSwipeLeft = { vm.setSwipeLeftCategory(it) },
             onSetSwipeRight = { vm.setSwipeRightCategory(it) },

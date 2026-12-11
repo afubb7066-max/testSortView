@@ -121,7 +121,7 @@ internal class UndoRestorer(
                     // durable UNDOING intent and finish it without moving the file twice.
                     if (ticket != null) {
                         try {
-                            journal?.completeUndo(ticket)
+                            journal?.completeUndoAndCleanupCreatedDirectories(ticket)
                             cleanupUndoMarker(target, ticket, fileKey(target))
                         } catch (_: Exception) {
                         }

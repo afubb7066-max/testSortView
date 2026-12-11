@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.fs
 
 import com.mohammadjafari.sortview.core.model.DateSubfolderFormat
+import java.io.File
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,6 +40,25 @@ class DateSubfolderResolverTest {
         assertEquals("2024_04_05", DateSubfolderResolver.resolve(
             candidates(modified = modified), DateSubfolderFormat.YYYY_MM_DD,
         ))
+    }
+
+    @Test
+    fun destinationResolverUsesPerFileDateSegmentsAndSkipsReadsWhenOff() {
+        var metadataReads = 0
+        val resolver = DateSubfolderDestinationResolver {
+            metadataReads++
+            candidates(exif = date)
+        }
+        val source = File("source.jpg")
+        val category = File("category")
+
+        assertEquals(
+            File(category, "2024/03").path,
+            resolver.resolveDestinationPath(source.path, category.path, "YYYY_SLASH_MM"),
+        )
+        assertEquals(1, metadataReads)
+        assertEquals(category.path, resolver.resolveDestinationPath(source.path, category.path, "OFF"))
+        assertEquals("OFF must avoid EXIF/metadata reads", 1, metadataReads)
     }
 
     @Test

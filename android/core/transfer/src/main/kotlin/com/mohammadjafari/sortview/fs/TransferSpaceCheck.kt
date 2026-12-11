@@ -55,8 +55,13 @@ class TransferSpaceCheck(
     private val totalSpace: (File) -> Long = { it.totalSpace },
     private val usableSpace: (File) -> Long = { it.usableSpace },
 ) {
-    suspend fun check(sourcePaths: List<String>, destination: File): TransferSpaceCheckResult =
-        withContext(ioDispatcher) { checkOnIo(sourcePaths, destination) }
+    suspend fun check(
+        sourcePaths: List<String>,
+        destination: File,
+        destinationBySource: Map<String, File> = emptyMap(),
+    ): TransferSpaceCheckResult = withContext(ioDispatcher) {
+        checkOnIo(sourcePaths, destination, destinationBySource)
+    }
 
     private fun capacityDirectory(destination: File): File? {
         if (!destination.isAbsolute) return null
@@ -66,7 +71,11 @@ class TransferSpaceCheck(
         return candidate.takeIf { it.isDirectory }
     }
 
-    private fun checkOnIo(sourcePaths: List<String>, destination: File): TransferSpaceCheckResult {
+    private fun checkOnIo(
+        sourcePaths: List<String>,
+        destination: File,
+        destinationBySource: Map<String, File>,
+    ): TransferSpaceCheckResult {
         val uniquePaths = sourcePaths.filter(String::isNotBlank).distinct()
         if (uniquePaths.isEmpty()) {
             return TransferSpaceCheckResult(
@@ -110,12 +119,13 @@ class TransferSpaceCheck(
                 missingPaths += path
                 continue
             }
-            if (Paths.samePath(file.parentFile, destination)) {
+            val fileDestination = destinationBySource[path] ?: destination
+            if (Paths.samePath(file.parentFile, fileDestination)) {
                 sameFolderPaths += path
                 continue
             }
             val same = try {
-                sameVolume(file, destination)
+                sameVolume(file, fileDestination)
             } catch (_: Exception) {
                 false // conservative: require copy space when the volume identity is uncertain
             }

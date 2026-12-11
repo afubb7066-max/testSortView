@@ -97,6 +97,9 @@ fun interface TransferJournalPort {
         }
         updates.forEach(::record)
     }
+
+    /** Persist a directory created for this round so Undo can remove it if it stays empty. */
+    fun recordCreatedDirectory(roundId: String, path: String) = Unit
 }
 
 object NoOpTransferJournalPort : TransferJournalPort {

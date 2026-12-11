@@ -35,6 +35,17 @@ class UndoJournalCoordinator(
     fun completeUndo(ticket: TransferJournalTicket): JournalEntry =
         store.completeUndo(ticket.roundId, ticket.entryId)
 
+    /** Complete one in-app Undo and remove its now-empty, journal-owned directories. */
+    fun completeUndoAndCleanupCreatedDirectories(ticket: TransferJournalTicket): JournalEntry {
+        val entry = store.completeUndo(ticket.roundId, ticket.entryId)
+        cleanupCreatedDirectoriesIfUndone(ticket.roundId)
+        return entry
+    }
+
+    /** Must run on IO; pre-existing and non-empty directories are never removed. */
+    fun cleanupCreatedDirectoriesIfUndone(roundId: String): Int =
+        UndoCreatedDirectoryCleanup.cleanup(store.findRound(roundId))
+
     fun revertUndo(ticket: TransferJournalTicket): JournalEntry =
         store.revertUndo(ticket.roundId, ticket.entryId)
 
@@ -50,6 +61,10 @@ class UndoJournalCoordinator(
         updates.groupBy { it.ticket.roundId }.forEach { (roundId, batch) ->
             store.recordPreparedBatch(roundId, batch.map(::preparedEntry))
         }
+    }
+
+    override fun recordCreatedDirectory(roundId: String, path: String) {
+        store.recordCreatedDir(roundId, path)
     }
 
     override fun record(update: TransferJournalUpdate) {

@@ -100,6 +100,45 @@ class TransferEngineBatchTest {
     }
 
     @Test
+    fun `date directories are created lazily and recorded in transfer round`() = runBlocking {
+        val srcDir = tmp.newFolder("dated-source")
+        val dstDir = tmp.newFolder("dated-category")
+        val source = File(srcDir, "photo.jpg").apply { writeText("payload") }
+        val ticket = TransferJournalTicket("dated-round", "dated-entry")
+        val created = java.util.Collections.synchronizedList(mutableListOf<Pair<String, String>>())
+        val port = object : TransferJournalPort {
+            override fun record(update: TransferJournalUpdate) = Unit
+            override fun recordCreatedDirectory(roundId: String, path: String) {
+                created += roundId to path
+            }
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val engine = newEngine(scope, port)
+        val events = java.util.Collections.synchronizedList(mutableListOf<TransferEvent>())
+        val subscribed = CompletableDeferred<Unit>()
+        val collector = launch(Dispatchers.IO) {
+            engine.events.onSubscription { subscribed.complete(Unit) }.collect { events += it }
+        }
+        try {
+            subscribed.await()
+            assertFalse(File(dstDir, "2024").exists())
+            assertTrue(engine.enqueue(source.absolutePath, File(dstDir, "2024/03").absolutePath, ticket))
+            awaitIdle(engine)
+
+            assertFalse(source.exists())
+            assertEquals("payload", File(dstDir, "2024/03/photo.jpg").readText())
+            assertEquals(
+                listOf(File(dstDir, "2024").absolutePath, File(dstDir, "2024/03").absolutePath),
+                created.filter { it.first == ticket.roundId }.map { it.second },
+            )
+            assertTrue(events.any { it is TransferEvent.Finished && it.journalTicket == ticket })
+        } finally {
+            collector.cancelAndJoin()
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun `cancel counts items in a batch held by the journal dispatcher`() = runBlocking {
         val srcDir = tmp.newFolder("cancel-batch-src")
         val dstDir = tmp.newFolder("cancel-batch-dst")

@@ -96,6 +96,15 @@
     <string name="feed_quick_dock">Destination categories (up to 6)</string>
     <string name="feed_auto_quick_scan">Automatic Quick Scan</string>
     <string name="feed_auto_quick_scan_hint">When enabled, a lightweight Quick Scan starts after the folder listing is ready. Results do not delay the feed; it pauses below 15% battery when not charging or at moderate heat. Deep Scan is manual only.</string>
+    <string name="feed_date_subfolder_title">Date-based transfer folders</string>
+    <string name="feed_date_subfolder_hint">Transfers use the media date, then filename date, then modified date. New folders are created only for files being sent.</string>
+    <string name="feed_date_subfolder_default">Default for categories</string>
+    <string name="feed_date_subfolder_use_default">Use default · %1$s</string>
+    <string name="feed_date_format_off">Off</string>
+    <string name="feed_date_format_year">Year (2024)</string>
+    <string name="feed_date_format_year_month">Year and month (2024_03)</string>
+    <string name="feed_date_format_year_slash_month">Year / month folders (2024/03)</string>
+    <string name="feed_date_format_year_month_day">Year, month, and day (2024_03_05)</string>
     <string name="feed_auto_scan_running">Automatic Quick Scan · %1$d / %2$d checked</string>
     <string name="feed_auto_scan_paused">Automatic Quick Scan paused · %1$d / %2$d checked</string>
     <string name="feed_auto_scan_complete">Quick Scan complete · %1$d findings</string>

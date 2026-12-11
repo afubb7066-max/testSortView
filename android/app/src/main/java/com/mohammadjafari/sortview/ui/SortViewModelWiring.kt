@@ -9,6 +9,7 @@ import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.integrity.AutoQuickScanCoordinator
 import com.mohammadjafari.sortview.fs.TreeUriResolver
+import com.mohammadjafari.sortview.fs.DateSubfolderDestinationResolver
 import com.mohammadjafari.sortview.transfer.TransferService
 import com.mohammadjafari.sortview.core.controller.AppSettings
 import com.mohammadjafari.sortview.core.controller.CategoryController
@@ -56,6 +57,7 @@ internal fun createSortControllerBundle(
     closePreview: () -> Unit,
 ): SortControllerBundle {
     val graph = app.appGraph
+    val dateDestinationResolver = DateSubfolderDestinationResolver()
     lateinit var undoCtl: UndoController
 
     val thumbs = ThumbEnginePort(graph.thumbnailEngine)
@@ -119,6 +121,7 @@ internal fun createSortControllerBundle(
         config = settings,
         undo = undoCtl,
         destinationValidator = graph.destinationValidator,
+        destinationResolver = dateDestinationResolver,
     )
     autoQuickScanCoordinator = AutoQuickScanCoordinator(scope, state, feed.feedPrefs, autoScanner)
     val autoQuickScan = checkNotNull(autoQuickScanCoordinator)
@@ -155,6 +158,11 @@ internal fun createSortControllerBundle(
         onAvatarSaved = { categoryPath, avatarFile -> feed.recordCategoryAvatar(categoryPath, avatarFile) },
         destinationValidator = graph.destinationValidator,
         onCategoryPathEdited = feed::moveCategoryDateSubfolderFormat,
+        resolveDestinationPath = { sourcePath, categoryPath ->
+            dateDestinationResolver.resolveDestinationPath(
+                sourcePath, categoryPath, feed.effectiveDateSubfolderFormat(categoryPath),
+            )
+        },
     )
 
     return SortControllerBundle(

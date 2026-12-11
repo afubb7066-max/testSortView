@@ -1,6 +1,7 @@
 package com.mohammadjafari.sortview.core.controller
 
 import com.mohammadjafari.sortview.core.model.SortUiState
+import com.mohammadjafari.sortview.core.model.TransferEnqueueRequest
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
 import com.mohammadjafari.sortview.data.FeedUndoStack
 import com.mohammadjafari.sortview.fs.TransferEvent
@@ -10,12 +11,15 @@ import com.mohammadjafari.sortview.fs.TransferSpaceDecision
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.update
 
 /**
@@ -29,11 +33,14 @@ class FeedBatchSender(
     private val feedUndoStack: FeedUndoStack,
     private val spaceCheck: TransferSpaceCheck = TransferSpaceCheck(),
     private val onQueued: suspend (destinationPath: String, count: Int, countAsFeed: Boolean) -> Unit = { _, _, _ -> },
+    private val destinationResolver: FeedDestinationPathResolver = CategoryRootDestinationPathResolver,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private data class MutableFileResult(
         val path: String,
         var status: FeedBatchFileStatus,
         var message: String? = null,
+        var destinationPath: String? = null,
         var ticket: TransferJournalTicket? = null,
         var enqueueReported: Boolean = false,
     )
@@ -64,6 +71,7 @@ class FeedBatchSender(
         paths: List<String>,
         destinationPath: String,
         countAsFeed: Boolean = true,
+        dateSubfolderFormat: String = "OFF",
     ): FeedBatchSendReport {
         val uniquePaths = paths.distinct()
         val batch = MutableBatch(
@@ -98,8 +106,23 @@ class FeedBatchSender(
         }
         if (pathsToCheck.isEmpty()) return report(batch.id)
 
-        val preflight = try {
-            spaceCheck.check(pathsToCheck, File(destinationPath))
+        val resolution = try {
+            withContext(ioDispatcher) {
+                val resolved = LinkedHashMap<String, String>()
+                val failures = LinkedHashMap<String, String>()
+                pathsToCheck.forEach { path ->
+                    try {
+                        val target = destinationResolver.resolveDestinationPath(path, destinationPath, dateSubfolderFormat)
+                        require(target.isNotBlank()) { "Destination path is empty" }
+                        resolved[path] = target
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failures[path] = error.message ?: "Could not resolve destination"
+                    }
+                }
+                resolved to failures
+            }
         } catch (cancelled: CancellationException) {
             markCancelled(batch.id, pathsToCheck)
             throw cancelled
@@ -107,11 +130,32 @@ class FeedBatchSender(
             blockAfterPreflightError(batch.id, pathsToCheck, error.message)
             return report(batch.id)
         }
+        val pathsWithDestinations = applyDestinationResolution(batch.id, resolution.first, resolution.second)
+        if (pathsWithDestinations.isEmpty()) return report(batch.id)
+        val destinationBySource = synchronized(lock) {
+            pathsWithDestinations.associateWith { path ->
+                File(requireNotNull(batch.files[path]?.destinationPath))
+            }
+        }
+        val preflight = try {
+            spaceCheck.check(pathsWithDestinations, File(destinationPath), destinationBySource)
+        } catch (cancelled: CancellationException) {
+            markCancelled(batch.id, pathsWithDestinations)
+            throw cancelled
+        } catch (error: Exception) {
+            blockAfterPreflightError(batch.id, pathsWithDestinations, error.message)
+            return report(batch.id)
+        }
         val queuePaths = applyPreflight(batch.id, preflight)
         if (queuePaths.isEmpty()) return report(batch.id)
 
         try {
-            undo.doEnqueuePrepared(queuePaths, destinationPath) { path, disposition, ticket ->
+            val requests = synchronized(lock) {
+                queuePaths.map { path ->
+                    TransferEnqueueRequest(path, requireNotNull(batch.files[path]?.destinationPath))
+                }
+            }
+            undo.doEnqueuePrepared(requests) { path, disposition, ticket ->
                 onEnqueueDisposition(batch.id, path, disposition, ticket)
             }
         } catch (cancelled: CancellationException) {
@@ -124,6 +168,24 @@ class FeedBatchSender(
         val accepted = synchronized(lock) { batch.enqueuedCount }
         if (accepted > 0) onQueued(destinationPath, accepted, countAsFeed)
         return report(batch.id)
+    }
+
+    private fun applyDestinationResolution(
+        batchId: Long,
+        resolved: Map<String, String>,
+        failures: Map<String, String>,
+    ): List<String> = synchronized(lock) {
+        val batch = batches[batchId] ?: return@synchronized emptyList()
+        resolved.forEach { (path, destination) -> batch.files[path]?.destinationPath = destination }
+        failures.forEach { (path, message) ->
+            setStatusLocked(batch, path, FeedBatchFileStatus.FAILED, "Could not resolve destination: $message")
+        }
+        batch.files.values.filter {
+            it.status == FeedBatchFileStatus.CHECKING_SPACE && it.destinationPath == null
+        }.forEach { setStatusLocked(batch, it.path, FeedBatchFileStatus.FAILED, "Could not resolve destination") }
+        finishIfCompleteLocked(batch)
+        publishLocked()
+        batch.files.values.filter { it.status == FeedBatchFileStatus.CHECKING_SPACE }.map { it.path }
     }
 
     private fun applyPreflight(batchId: Long, result: TransferSpaceCheckResult): List<String> = synchronized(lock) {

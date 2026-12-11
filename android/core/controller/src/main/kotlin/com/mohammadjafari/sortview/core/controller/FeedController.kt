@@ -41,8 +41,8 @@ class FeedController(
     private val undo: UndoController,
     private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val destinationResolver: FeedDestinationPathResolver = CategoryRootDestinationPathResolver,
 ) {
-
     private val _feedPrefs = MutableStateFlow(
         loadPrefs().normalizedDateSubfolderPreferences().let { prefs ->
             prefs.copy(
@@ -71,6 +71,7 @@ class FeedController(
         state = state,
         undo = undo,
         feedUndoStack = feedUndoStack,
+        destinationResolver = destinationResolver,
         onQueued = { destination, count, countAsFeed ->
             bumpCategoryUsage(destination, count)
             if (countAsFeed) state.update { it.copy(feedSentTotal = it.feedSentTotal + count) }
@@ -230,20 +231,9 @@ class FeedController(
     // ---------------- feed sends (v1.1.0) ----------------
 
     suspend fun sendPathsToCategory(paths: List<String>, categoryPath: String, countAsFeed: Boolean = true): FeedBatchSendReport =
-        feedBatchSender.sendPathsToCategory(paths, categoryPath, countAsFeed)
+        feedBatchSender.sendPathsToCategory(paths, categoryPath, countAsFeed, effectiveDateSubfolderFormat(categoryPath))
 
-    /**
-     * Feed-mode single-file send (v1.1.0). The FeedScreen releases the
-     * shared player BEFORE calling this — the 200 ms settle matches
-     * moveSelectedToCategory (player stop/release is asynchronous; a
-     * locked file would fail the move) — then the standard enqueue runs:
-     * FGS start, same-folder skip, and the undo batch + expect with the
-     * v1.0.3 ordering (batch opens before the first enqueue).
-     *
-     * v1.2.0: the pre-enqueue job is REGISTERED in [pendingSends] so the
-     * Snackbar Undo can cancel it instantly (Gmail-style) instead of
-     * racing the 200 ms window with [undoFeedSend].
-     */
+    /** Feed single-file send; the registered settle/resolution job stays cancellable until enqueue. */
     fun sendPathToCategory(path: String, categoryPath: String): Boolean {
         val f = File(path)
         if (!f.isFile) return false
@@ -254,8 +244,18 @@ class FeedController(
         }
         val job = scope.launch {
             kotlinx.coroutines.delay(SortConstants.SEND_SETTLE_MS)
-            pendingSends.remove(path)
-            val queued = undo.doEnqueue(listOf(path), dst)
+            val queued = try {
+                val requests = destinationResolver.resolveRequests(
+                    listOf(path), dst, effectiveDateSubfolderFormat(dst),
+                )
+                undo.doEnqueuePrepared(requests)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            } finally {
+                pendingSends.remove(path)
+            }
             if (!queued) {
                 state.update { it.copy(errorPaths = it.errorPaths + path) }
                 return@launch
