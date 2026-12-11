@@ -107,7 +107,9 @@ internal fun rememberGridSortState(
                 displayedFiles.getOrNull(item.index)?.path == item.key
             }
         }.first { it }
-        gridState.scrollToItem(index, anchor.scrollOffset)
+        // Use the next remeasure, so the target wins over LazyGrid's stable-key
+        // correction when the reordered items change positions.
+        gridState.requestScrollToItem(index, anchor.scrollOffset)
         if (snapshot === currentSnapshot) {
             snapshot = currentSnapshot.copy(pendingAnchor = null)
         }
