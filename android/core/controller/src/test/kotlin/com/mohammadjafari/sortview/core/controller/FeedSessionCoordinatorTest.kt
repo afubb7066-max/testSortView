@@ -91,6 +91,33 @@ class FeedSessionCoordinatorTest {
     }
 
     @Test
+    fun filterSelectionPersistsAndSurvivesSortAndPagerWrites() {
+        val folder = tmp.newFolder("filter-session")
+        val store = FolderSessionStore(tmp.newFolder("files-filter-session"))
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val coordinator = coordinator(scope, store, debounceMillis = 5_000L)
+        val activeFilter = "q1;s=under1mb;r=1080p;f=2024-03-01;t=2024-03-15;b=media_recorded"
+        try {
+            coordinator.openFolder(folder.path, TEST_VOLUME)
+            val opened = awaitSession(coordinator)
+            coordinator.updateFilter(opened, activeFilter)
+            coordinator.updateSort(opened, "largest", 42L)
+            coordinator.recordPosition(coordinator.session.value!!, "/filter/current.jpg", 2)
+
+            assertTrue(coordinator.flush())
+
+            val saved = store.load(folder.path, TEST_VOLUME)
+            assertEquals(activeFilter, saved?.activeFilter)
+            assertEquals("largest", saved?.sortMode)
+            assertEquals(42L, saved?.randomSeed)
+            assertEquals("/filter/current.jpg", saved?.lastViewedPath)
+            assertEquals(2, saved?.lastViewedIndex)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun reopeningFolderPersistsItsPendingPositionBeforeLoadingSession() {
         val first = tmp.newFolder("first")
         val second = tmp.newFolder("second")

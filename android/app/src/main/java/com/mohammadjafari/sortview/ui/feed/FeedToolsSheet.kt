@@ -46,12 +46,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 internal const val FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG = "feed-tools-show-reviewed-switch"
+internal const val FEED_TOOLS_FILTER_BUTTON_TAG = "feed-tools-filter-button"
 
 @Stable
 internal class FeedToolsUiState {
     var showReviewed by mutableStateOf(false)
     var showToolsSheet by mutableStateOf(false)
     var showSortSheet by mutableStateOf(false)
+    var showFilterSheet by mutableStateOf(false)
 }
 
 @Composable
@@ -139,6 +141,10 @@ internal fun FeedToolsSheetHost(
             toolsState.showToolsSheet = false
             toolsState.showSortSheet = true
         },
+        onOpenFilter = {
+            toolsState.showToolsSheet = false
+            toolsState.showFilterSheet = true
+        },
         onDismiss = { toolsState.showToolsSheet = false },
     )
 }
@@ -209,6 +215,7 @@ internal fun FeedToolsSheet(
     onSelectRange: () -> Unit = {},
     onFindCorrupt: () -> Unit = {},
     onOpenSort: () -> Unit = {},
+    onOpenFilter: () -> Unit = {},
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -262,7 +269,10 @@ internal fun FeedToolsSheet(
             TextButton(onClick = onOpenSort, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_tools_sort))
             }
-            FeedToolsPlaceholder(R.string.feed_tools_filter)
+            TextButton(
+                onClick = onOpenFilter,
+                modifier = Modifier.fillMaxWidth().testTag(FEED_TOOLS_FILTER_BUTTON_TAG),
+            ) { Text(stringResource(R.string.feed_tools_filter)) }
             TextButton(onClick = onSelectRange, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.feed_tools_range))
             }
@@ -290,22 +300,6 @@ internal fun FeedToolsSheet(
                     Text(stringResource(R.string.action_cancel))
                 }
             },
-        )
-    }
-}
-
-@Composable
-private fun FeedToolsPlaceholder(label: Int) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            stringResource(R.string.feed_tools_coming_soon),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

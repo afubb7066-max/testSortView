@@ -23,6 +23,7 @@ import com.mohammadjafari.sortview.media.MediaGroup
 import com.mohammadjafari.sortview.ui.feed.FEED_SEND_CATEGORY_GRID_TEST_TAG
 import com.mohammadjafari.sortview.ui.feed.FeedSendSheet
 import com.mohammadjafari.sortview.ui.feed.FeedToolsSheet
+import com.mohammadjafari.sortview.ui.feed.FEED_TOOLS_FILTER_BUTTON_TAG
 import com.mohammadjafari.sortview.ui.feed.FEED_TOOLS_SHOW_REVIEWED_SWITCH_TAG
 import com.mohammadjafari.sortview.ui.picker.BrowsePage
 import com.mohammadjafari.sortview.ui.picker.PICKER_BROWSE_LIST_TEST_TAG
@@ -108,6 +109,7 @@ class ComposeUiRegressionTest {
         val clearCalls = mutableIntStateOf(0)
         val rangeCalls = mutableIntStateOf(0)
         val sortCalls = mutableIntStateOf(0)
+        val filterCalls = mutableIntStateOf(0)
         val currentFile = SortFile("/media/clip.mp4", "clip.mp4", MediaGroup.VIDEO)
         composeRule.setContent {
             MaterialTheme {
@@ -121,6 +123,7 @@ class ComposeUiRegressionTest {
                     onDismiss = {},
                     onSelectRange = { rangeCalls.intValue++ },
                     onOpenSort = { sortCalls.intValue++ },
+                    onOpenFilter = { filterCalls.intValue++ },
                 )
             }
         }
@@ -138,7 +141,11 @@ class ComposeUiRegressionTest {
         composeRule.runOnIdle { assertEquals(1, rangeCalls.intValue) }
 
         composeRule.onNodeWithText("Sort order").performClick()
-        composeRule.runOnIdle { assertEquals(1, sortCalls.intValue) }
+        composeRule.onNodeWithTag(FEED_TOOLS_FILTER_BUTTON_TAG).performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, sortCalls.intValue)
+            assertEquals(1, filterCalls.intValue)
+        }
     }
 
     @Test

@@ -45,6 +45,7 @@ class FeedSessionCoordinator(
     private var writeVersion = 0L
     private val pendingWrites = LinkedHashMap<SessionKey, PendingWrite>()
     private val sortWriteJobs = LinkedHashMap<SessionKey, Job>()
+    private val filterWriteJobs = LinkedHashMap<SessionKey, Job>()
     private val saveJobs = LinkedHashMap<SessionKey, Job>()
     private val scheduledVersions = HashMap<SessionKey, Long>()
 
@@ -106,6 +107,53 @@ class FeedSessionCoordinator(
                 }
             }
             sortWriteJobs[key] = scheduled
+            scheduled.start()
+        }
+    }
+
+    /** Update the active filter snapshot immediately and persist it on IO in the folder session. */
+    fun updateFilter(session: FolderSession, activeFilter: String) {
+        val key = session.key()
+        synchronized(lock) {
+            val current = activeSession?.takeIf { it.key() == key } ?: return
+            if (current.activeFilter == activeFilter) return
+            val updated = current.copy(activeFilter = activeFilter)
+            activeSession = updated
+            _session.value = updated
+
+            filterWriteJobs[key]?.cancel()
+            lateinit var scheduled: Job
+            scheduled = scope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
+                var saved: FolderSession? = null
+                try {
+                    storeMutex.withLock {
+                        synchronized(lock) {
+                            if (filterWriteJobs[key] !== scheduled) return@withLock
+                        }
+                        saved = store.update(updated.folderPath, updated.volumeId) {
+                            it.copy(activeFilter = updated.activeFilter)
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The feed keeps the selection in memory; a later update or lifecycle flush retries.
+                } finally {
+                    synchronized(lock) {
+                        if (filterWriteJobs[key] === scheduled) {
+                            filterWriteJobs.remove(key)
+                            val latest = activeSession
+                            val persisted = saved
+                            if (latest?.key() == key && persisted != null) {
+                                val reconciled = latest.copy(activeFilter = persisted.activeFilter)
+                                activeSession = reconciled
+                                _session.value = reconciled
+                            }
+                        }
+                    }
+                }
+            }
+            filterWriteJobs[key] = scheduled
             scheduled.start()
         }
     }
@@ -197,9 +245,11 @@ class FeedSessionCoordinator(
 
         return try {
             runBlocking(ioDispatcher) {
-                // Sort changes are debounced by job replacement; wait for the latest write too.
+                // Wait for the latest sort/filter snapshots before flushing pager positions.
                 while (true) {
-                    val jobs = synchronized(lock) { sortWriteJobs.values.toList() }
+                    val jobs = synchronized(lock) {
+                        (sortWriteJobs.values + filterWriteJobs.values).toList()
+                    }
                     if (jobs.isEmpty()) break
                     jobs.forEach { it.join() }
                 }

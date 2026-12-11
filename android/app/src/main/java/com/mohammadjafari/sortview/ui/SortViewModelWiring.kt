@@ -8,6 +8,7 @@ import android.net.Uri
 import com.mohammadjafari.sortview.R
 import com.mohammadjafari.sortview.appGraph
 import com.mohammadjafari.sortview.integrity.AutoQuickScanCoordinator
+import com.mohammadjafari.sortview.integrity.FeedQualityProbeCoordinator
 import com.mohammadjafari.sortview.fs.TreeUriResolver
 import com.mohammadjafari.sortview.fs.DateSubfolderDestinationResolver
 import com.mohammadjafari.sortview.transfer.TransferService
@@ -42,6 +43,7 @@ internal class SortControllerBundle(
     val feedSession: FeedSessionCoordinator,
     val feedReviewed: FeedReviewedCoordinator,
     val autoQuickScan: AutoQuickScanCoordinator,
+    val feedQuality: FeedQualityFilterBridge,
     val category: CategoryController,
     val categorySets: CategorySetController,
 )
@@ -63,7 +65,12 @@ internal fun createSortControllerBundle(
     val thumbs = ThumbEnginePort(graph.thumbnailEngine)
     val autoScanner = graph.createIntegrityScanner(parallelism = 1)
     val environmentSubscription = graph.observeIntegrityEnvironment(autoScanner)
-    scope.coroutineContext[Job]?.invokeOnCompletion { environmentSubscription.close() }
+    val qualityScanner = graph.createIntegrityScanner(parallelism = 1, respectIgnoreList = false)
+    val qualityEnvironmentSubscription = graph.observeIntegrityEnvironment(qualityScanner)
+    scope.coroutineContext[Job]?.invokeOnCompletion {
+        environmentSubscription.close()
+        qualityEnvironmentSubscription.close()
+    }
     var autoQuickScanCoordinator: AutoQuickScanCoordinator? = null
     val scan = ScanController(
         scope = scope,
@@ -125,10 +132,12 @@ internal fun createSortControllerBundle(
     )
     autoQuickScanCoordinator = AutoQuickScanCoordinator(scope, state, feed.feedPrefs, autoScanner)
     val autoQuickScan = checkNotNull(autoQuickScanCoordinator)
+    val feedQualityProbe = FeedQualityProbeCoordinator(scope, qualityScanner, graph.probeCache)
     val feedSession = FeedSessionCoordinator(
         scope = scope,
         store = graph.folderSessionStore,
     )
+    val feedQuality = FeedQualityFilterBridge(feedSession, feedQualityProbe)
     val feedReviewed = FeedReviewedCoordinator(
         scope = scope,
         state = state,
@@ -174,6 +183,7 @@ internal fun createSortControllerBundle(
         feedSession = feedSession,
         feedReviewed = feedReviewed,
         autoQuickScan = autoQuickScan,
+        feedQuality = feedQuality,
         category = category,
         categorySets = categorySets,
     )

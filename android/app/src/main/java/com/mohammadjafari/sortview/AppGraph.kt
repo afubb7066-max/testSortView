@@ -120,9 +120,12 @@ class AppGraph(private val app: Application) {
 
     private val integrityEnvironmentMonitor by lazy { AndroidIntegrityEnvironmentMonitor(app) }
 
-    fun createIntegrityScanner(parallelism: Int = 2): IntegrityScanner = IntegrityScanner(
+    fun createIntegrityScanner(
+        parallelism: Int = 2,
+        respectIgnoreList: Boolean = true,
+    ): IntegrityScanner = IntegrityScanner(
         fileProbe = FileProbe(platform = DefaultAndroidProbeDelegate, cache = probeCache),
-        ignoreStore = integrityIgnoreStore,
+        ignoreStore = if (respectIgnoreList) integrityIgnoreStore else null,
         cache = probeCache,
         parallelism = parallelism,
     )
