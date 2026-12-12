@@ -33,6 +33,7 @@ internal class FeedScreenActionHandlers(
     private val currentFile: () -> SortFile?,
     private val currentFeedPaths: () -> List<String>,
     private val hiddenPaths: () -> Set<String>,
+    private val activeTransferPaths: () -> Set<String>,
     private val setHiddenPaths: (Set<String>) -> Unit,
     private val isSending: () -> Boolean,
     private val setSending: (Boolean) -> Unit,
@@ -56,8 +57,8 @@ internal class FeedScreenActionHandlers(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
             else HapticFeedbackConstants.KEYBOARD_TAP,
         )
-        playerState.releasePath(file.path)
         setHiddenPaths(hiddenPaths() + file.path)
+        playerState.releasePath(file.path)
         if (!vm.sendPathToCategory(file.path, categoryPath)) {
             setHiddenPaths(hiddenPaths() - file.path)
             setSending(false)
@@ -84,40 +85,47 @@ internal class FeedScreenActionHandlers(
     }
 
     fun sendRange(paths: List<String>, category: Category) {
-        val uniquePaths = paths.distinct()
-        if (uniquePaths.isEmpty()) return
+        if (paths.isEmpty()) return
         val feedPaths = currentFeedPaths()
-        if (uniquePaths.any { it !in feedPaths }) {
+        val pathsToSend = FeedRangeSelector.pathsToSend(
+            selectedPaths = paths,
+            currentPaths = feedPaths,
+            hiddenPaths = hiddenPaths(),
+            pendingTransferPaths = activeTransferPaths(),
+        )
+        if (pathsToSend == null) {
             rangeUi.showSheet = false
             rangeUi.initialPaths = null
             rangeUi.feedChangedNotice = true
             return
         }
-        val nextPath = nextFeedPathAfterRange(feedPaths, uniquePaths)
         rangeUi.showSheet = false
         rangeUi.initialPaths = null
         rangeUi.anchor = null
         rangeUi.feedChangedNotice = false
-        uniquePaths.forEach(playerState::releasePath)
-        setHiddenPaths(hiddenPaths() + uniquePaths.toSet())
+        if (pathsToSend.isEmpty()) return
+
+        val nextPath = nextFeedPathAfterRange(feedPaths, pathsToSend)
+        setHiddenPaths(hiddenPaths() + pathsToSend.toSet())
+        pathsToSend.forEach(playerState::releasePath)
         setScrollBackTo(nextPath)
         scope.launch {
-            val report = try {
-                vm.sendPathsToCategory(uniquePaths, category.path)
+            try {
+                vm.sendPathsToCategory(pathsToSend, category.path)
             } catch (cancelled: CancellationException) {
-                setHiddenPaths(hiddenPaths() - uniquePaths.toSet())
+                revealPathsNoLongerInTransfer(pathsToSend)
                 throw cancelled
             } catch (_: Exception) {
-                setHiddenPaths(hiddenPaths() - uniquePaths.toSet())
+                revealPathsNoLongerInTransfer(pathsToSend)
                 snackbar.showSnackbar(context.getString(R.string.err_invalid_category_destination))
-                return@launch
-            }
-            if (report.isComplete) {
-                setHiddenPaths(hiddenPaths() - report.files.map { it.path }.toSet())
-            } else {
-                rangeUi.pendingBatchIds = rangeUi.pendingBatchIds + report.batchId
             }
         }
+    }
+
+    private fun revealPathsNoLongerInTransfer(paths: List<String>) {
+        val activePaths = activeTransferPaths()
+        val reveal = paths.filterNot { it in activePaths }.toSet()
+        if (reveal.isNotEmpty()) setHiddenPaths(hiddenPaths() - reveal)
     }
 
     fun openWithSystem(path: String, ext: String) {

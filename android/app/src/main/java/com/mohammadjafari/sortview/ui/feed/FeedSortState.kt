@@ -24,6 +24,38 @@ internal data class FeedSortUiState(
     val isLoading: Boolean,
 )
 
+/**
+ * Applies immediate feed visibility changes to the last sorted snapshot. Sorting is intentionally
+ * asynchronous, so relying on its next publication leaves just-sent or transferred files visible
+ * until that work finishes.
+ */
+internal fun visibleFeedFiles(
+    orderedFiles: List<SortFile>,
+    sourcePaths: Set<String>,
+    hiddenPaths: Set<String>,
+    pendingTransferPaths: Set<String>,
+): List<SortFile> = orderedFiles.filter { file ->
+        file.path in sourcePaths &&
+            file.path !in hiddenPaths &&
+            file.path !in pendingTransferPaths
+}
+
+/** Keeps optimistic hides through scans, then drops stale, failed, or completed paths. */
+internal fun retainFeedHiddenPaths(
+    hiddenPaths: Set<String>,
+    sourcePaths: Set<String>,
+    pendingTransferPaths: Set<String>,
+    errorPaths: Set<String>,
+    scanning: Boolean,
+): Set<String> {
+    val relevant = if (scanning) {
+        hiddenPaths
+    } else {
+        hiddenPaths.filterTo(HashSet()) { it in sourcePaths || it in pendingTransferPaths }
+    }
+    return relevant - errorPaths
+}
+
 @Composable
 internal fun rememberFeedSourceFiles(
     files: List<SortFile>,
