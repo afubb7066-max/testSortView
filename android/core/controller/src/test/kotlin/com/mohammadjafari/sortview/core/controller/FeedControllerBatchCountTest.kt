@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +27,7 @@ class FeedControllerBatchCountTest {
         override val events: Flow<TransferEvent> = emptyFlow()
         override fun enqueue(src: String, dst: String): Boolean = true
         override fun cancelAll(): Int = 0
-        override fun isIdle(): Boolean = false
+        override fun isIdle(): Boolean = true
     }
 
     @Test
@@ -70,11 +71,13 @@ class FeedControllerBatchCountTest {
         )
 
         try {
-            val report = controller.sendPathsToCategory(
-                listOf(file.path),
-                destination.path,
-                countAsFeed = false,
-            )
+            val report = withTimeout(5_000) {
+                controller.sendPathsToCategory(
+                    listOf(file.path),
+                    destination.path,
+                    countAsFeed = false,
+                )
+            }
             assertEquals(1, report.enqueuedCount)
             assertEquals(0, state.value.feedSentTotal)
         } finally {
