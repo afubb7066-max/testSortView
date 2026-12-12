@@ -18,7 +18,15 @@ subprojects {
                 suite: org.gradle.api.tasks.testing.TestDescriptor,
                 result: org.gradle.api.tasks.testing.TestResult,
             ) = Unit
-            override fun beforeTest(test: org.gradle.api.tasks.testing.TestDescriptor) = Unit
+            override fun beforeTest(test: org.gradle.api.tasks.testing.TestDescriptor) {
+                val runnerTemp = System.getenv("RUNNER_TEMP")?.takeIf { it.isNotBlank() } ?: return
+                val testLabel = "$testTaskPath ${test.className ?: "?"}.${test.name}"
+                runCatching {
+                    java.io.File(runnerTemp, "jvm-test-progress.log").appendText(
+                        "${java.time.Instant.now()} $testLabel${System.lineSeparator()}",
+                    )
+                }
+            }
             override fun afterTest(
                 test: org.gradle.api.tasks.testing.TestDescriptor,
                 result: org.gradle.api.tasks.testing.TestResult,

@@ -92,19 +92,35 @@ jobs:
                              .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
                   print(f"::error title=JUnit failure::{escaped}")
               summary.write_text("\n".join(lines) + "\n")
-          elif os.environ["TEST_OUTCOME"] == "failure":
-              log = Path(os.environ["RUNNER_TEMP"]) / "test-debug-unit-test.log"
+          elif os.environ["TEST_OUTCOME"] in {"failure", "cancelled"}:
+              run_temp = Path(os.environ["RUNNER_TEMP"])
+              log = run_temp / "test-debug-unit-test.log"
               output = log.read_text(errors="replace") if log.exists() else "Gradle test log was not created."
               excerpt = output[-6000:]
-              filter_name = os.environ.get("TEST_FILTER", "") or "all tests"
-              summary.write_text(
-                  f"JVM tests failed for `{filter_name}`, but Gradle produced no JUnit failure XML.\n\n"
-                  f"```text\n{excerpt}\n```\n"
+              progress_log = run_temp / "jvm-test-progress.log"
+              recent_tests = (
+                  progress_log.read_text(errors="replace").splitlines()[-12:]
+                  if progress_log.exists() else []
               )
-              details = f"Filter: {filter_name}. No JUnit XML was produced. Final Gradle output:\n{excerpt}"
+              filter_name = os.environ.get("TEST_FILTER", "") or "all tests"
+              outcome = os.environ["TEST_OUTCOME"]
+              progress = "\n".join(f"- {test}" for test in recent_tests) or "- No JVM test-start events were captured."
+              summary.write_text(
+                  f"### JVM test diagnostics\n\n"
+                  f"- Outcome: `{outcome}`\n"
+                  f"- Filter: `{filter_name}`\n"
+                  f"- Last test-start events (up to 12):\n{progress}\n\n"
+                  f"Final Gradle output:\n\n```text\n{excerpt}\n```\n"
+              )
+              details = (
+                  f"Outcome: {outcome}. Filter: {filter_name}. "
+                  f"Recent test starts: {progress}. "
+                  f"Final Gradle output:\n{excerpt}"
+              )
               escaped = (details.replace("%", "%25").replace("\r", "%0D")
                          .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
-              print(f"::error title=JUnit diagnostics::{escaped}")
+              level = "error" if outcome == "failure" else "warning"
+              print(f"::{level} title=JVM test diagnostics::{escaped}")
           else:
               summary.write_text(f"JVM test outcome: {os.environ['TEST_OUTCOME']}; no test failures reported.\n")
           PY
@@ -116,6 +132,7 @@ jobs:
           path: |
             android/**/build/test-results/**/*.xml
             ${{ runner.temp }}/test-debug-unit-test.log
+            ${{ runner.temp }}/jvm-test-progress.log
           if-no-files-found: warn
           retention-days: 7
       - name: Report Kotlin compiler diagnostics
