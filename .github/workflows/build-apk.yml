@@ -149,7 +149,7 @@ jobs:
               (log.name, line.rstrip())
               for log in logs if log.exists()
               for line in log.read_text(errors="replace").splitlines()
-              if re.match(r"e:\\s+.*\\.kt:\\d+:\\d+\\s+", line.lstrip())
+              if re.match(r"e:\s+.*\.kt:\d+:\d+\s+", line.lstrip())
           ]
           for log_name, line in diagnostics:
               escaped = (line.replace("%", "%25").replace("\r", "%0D")
