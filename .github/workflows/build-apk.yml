@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       test_filter:
-        description: "Optional fully qualified test class or method in :core:controller"
+        description: "Optional test class/method. Prefix app: for :app (comma-separated filters); otherwise :core:controller"
         type: string
         required: false
         default: ""
@@ -49,7 +49,18 @@ jobs:
           TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
           set -o pipefail
-          if [[ -n "$TEST_FILTER" ]]; then
+          if [[ "$TEST_FILTER" == app:* ]]; then
+            filters="${TEST_FILTER#app:}"
+            IFS=',' read -r -a patterns <<< "$filters"
+            args=(-p android --no-daemon :app:testDebugUnitTest)
+            for pattern in "${patterns[@]}"; do
+              args+=(--tests "$pattern")
+            done
+            args+=(--console=plain)
+          elif [[ "$TEST_FILTER" == controller:* ]]; then
+            pattern="${TEST_FILTER#controller:}"
+            args=(-p android --no-daemon :core:controller:test --tests "$pattern" --console=plain)
+          elif [[ -n "$TEST_FILTER" ]]; then
             args=(-p android --no-daemon :core:controller:test --tests "$TEST_FILTER" --console=plain)
           else
             args=(-p android --no-daemon testDebugUnitTest --console=plain)
