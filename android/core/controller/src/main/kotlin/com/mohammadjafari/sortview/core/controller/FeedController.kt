@@ -245,10 +245,7 @@ class FeedController(
         val job = scope.launch {
             kotlinx.coroutines.delay(SortConstants.SEND_SETTLE_MS)
             val queued = try {
-                val requests = destinationResolver.resolveRequests(
-                    listOf(path), dst, effectiveDateSubfolderFormat(dst),
-                )
-                undo.doEnqueuePrepared(requests)
+                sendPathsToCategory(listOf(path), dst).enqueuedCount > 0
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -256,19 +253,7 @@ class FeedController(
             } finally {
                 pendingSends.remove(path)
             }
-            if (!queued) {
-                state.update { it.copy(errorPaths = it.errorPaths + path) }
-                return@launch
-            }
-            // v1.3.0: record the send for the fixed rail Undo action (the stack behind
-            // [undoFeedLast]) and for the session counter + the send-sheet
-            // "most used" sort. Push AFTER doEnqueue so a cancelled settle
-            // never pollutes the stack.
-            feedUndoStack.push(path)
-            bumpCategoryUsage(dst)
-            state.update {
-                it.copy(feedUndoDepth = feedUndoStack.size, feedSentTotal = it.feedSentTotal + 1)
-            }
+            if (!queued) state.update { it.copy(errorPaths = it.errorPaths + path) }
         }
         pendingSends[path] = job
         return true
@@ -304,7 +289,21 @@ class FeedController(
      * Snackbar Undo and the fixed rail Undo action share it, so restoring a file
      * one way must make the other way forget it (no double restore).
      */
+    fun undoFeedBatch(paths: List<String>, journalRoundId: String? = null): Boolean {
+        val path = paths.firstOrNull() ?: return false
+        if (undo.isActive) return false
+        if (journalRoundId != null) {
+            return undo.undoJournalRound(journalRoundId, paths.toSet()) {
+                feedUndoStack.removeAction(journalRoundId)
+                state.update { it.copy(feedUndoDepth = feedUndoStack.size) }
+            }
+        }
+        undoFeedSend(path)
+        return true
+    }
+
     fun undoFeedSend(path: String) {
+        if (undo.isActive) return
         // v1.4.0: StateFlow conflation on sub-millisecond transfers can
         // leave a stale OPEN batch behind after the queue already drained
         // (the idle progress tick beat the last Finished event). Reconcile
@@ -368,6 +367,7 @@ class FeedController(
      * once the rescan re-adds the files to the feed list.
      */
     fun undoFeedLast(): List<String>? {
+        if (undo.isActive) return null
         val paths = feedUndoStack.pop()
         if (paths.isNullOrEmpty()) {
             state.update { it.copy(status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }

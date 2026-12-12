@@ -5,6 +5,12 @@ on:
     branches: [ main ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      test_filter:
+        description: "Optional fully qualified test class or method in :core:controller"
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -38,15 +44,103 @@ jobs:
           gradle -p android --no-daemon assembleDebug --console=plain 2>&1 \
             | tee "$RUNNER_TEMP/assemble-debug.log"
       - name: JVM unit tests
+        id: jvm-tests
+        env:
+          TEST_FILTER: ${{ inputs.test_filter || '' }}
         run: |
           set -o pipefail
-          gradle -p android --no-daemon testDebugUnitTest --console=plain 2>&1 \
-            | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+          if [[ -n "$TEST_FILTER" ]]; then
+            args=(-p android --no-daemon :core:controller:test --tests "$TEST_FILTER" --console=plain)
+          else
+            args=(-p android --no-daemon testDebugUnitTest --console=plain)
+          fi
+          gradle "${args[@]}" 2>&1 | tee "$RUNNER_TEMP/test-debug-unit-test.log"
+      - name: Report JVM test failures
+        if: always()
+        env:
+          TEST_OUTCOME: ${{ steps.jvm-tests.outcome }}
+          TEST_FILTER: ${{ inputs.test_filter || '' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          reports = sorted(Path("android").glob("**/build/test-results/*/TEST-*.xml"))
+          failures = []
+          for report in reports:
+              try:
+                  root = ET.parse(report).getroot()
+              except ET.ParseError as error:
+                  failures.append((report.name, f"Could not parse JUnit XML: {error}"))
+                  continue
+              for case in root.findall("testcase"):
+                  for failure in [*case.findall("failure"), *case.findall("error")]:
+                      name = f"{case.get('classname', root.get('name', 'test'))}.{case.get('name', 'unknown')}"
+                      message = failure.get("message", "").strip()
+                      trace = (failure.text or "").strip()
+                      frames = [line.strip() for line in trace.splitlines() if line.lstrip().startswith("at ")][:4]
+                      details = " — ".join(part for part in (message, *frames) if part)
+                      failures.append((name, details or failure.get("type", "JUnit failure")))
+
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          if failures:
+              lines = ["### JVM test failures", ""]
+              for name, details in failures:
+                  lines.extend([f"- `{name}`", f"  {details}"])
+                  escaped = (f"{name}: {details}".replace("%", "%25").replace("\r", "%0D")
+                             .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
+                  print(f"::error title=JUnit failure::{escaped}")
+              summary.write_text("\n".join(lines) + "\n")
+          elif os.environ["TEST_OUTCOME"] in {"failure", "cancelled"}:
+              run_temp = Path(os.environ["RUNNER_TEMP"])
+              log = run_temp / "test-debug-unit-test.log"
+              output = log.read_text(errors="replace") if log.exists() else "Gradle test log was not created."
+              excerpt = output[-6000:]
+              progress_log = run_temp / "jvm-test-progress.log"
+              recent_tests = (
+                  progress_log.read_text(errors="replace").splitlines()[-12:]
+                  if progress_log.exists() else []
+              )
+              filter_name = os.environ.get("TEST_FILTER", "") or "all tests"
+              outcome = os.environ["TEST_OUTCOME"]
+              progress = "\n".join(f"- {test}" for test in recent_tests) or "- No JVM test-start events were captured."
+              summary.write_text(
+                  f"### JVM test diagnostics\n\n"
+                  f"- Outcome: `{outcome}`\n"
+                  f"- Filter: `{filter_name}`\n"
+                  f"- Last test-start events (up to 12):\n{progress}\n\n"
+                  f"Final Gradle output:\n\n```text\n{excerpt}\n```\n"
+              )
+              details = (
+                  f"Outcome: {outcome}. Filter: {filter_name}. "
+                  f"Recent test starts: {progress}. "
+                  f"Final Gradle output:\n{excerpt}"
+              )
+              escaped = (details.replace("%", "%25").replace("\r", "%0D")
+                         .replace("\n", "%0A").replace(":", "%3A").replace(",", "%2C"))
+              level = "error" if outcome == "failure" else "warning"
+              print(f"::{level} title=JVM test diagnostics::{escaped}")
+          else:
+              summary.write_text(f"JVM test outcome: {os.environ['TEST_OUTCOME']}; no test failures reported.\n")
+          PY
+      - name: Upload JVM test reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jvm-test-reports-${{ github.run_id }}
+          path: |
+            android/**/build/test-results/**/*.xml
+            ${{ runner.temp }}/test-debug-unit-test.log
+            ${{ runner.temp }}/jvm-test-progress.log
+          if-no-files-found: warn
+          retention-days: 7
       - name: Report Kotlin compiler diagnostics
         if: failure()
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
 
           run_temp = Path(os.environ["RUNNER_TEMP"])
@@ -55,7 +149,7 @@ jobs:
               (log.name, line.rstrip())
               for log in logs if log.exists()
               for line in log.read_text(errors="replace").splitlines()
-              if line.lstrip().startswith("e:")
+              if re.match(r"e:\\s+.*\\.kt:\\d+:\\d+\\s+", line.lstrip())
           ]
           for log_name, line in diagnostics:
               escaped = (line.replace("%", "%25").replace("\r", "%0D")

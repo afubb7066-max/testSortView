@@ -9,10 +9,7 @@ enum class FeedEnqueueDisposition {
     SKIPPED_SAME_FOLDER,
     ALREADY_QUEUED,
     INVALID_DESTINATION,
-}
-
-enum class FeedBatchRejection {
-    ANOTHER_BATCH_ACTIVE,
+    CANCELLED,
 }
 
 enum class FeedBatchFileStatus {
@@ -39,7 +36,12 @@ data class FeedBatchSendReport(
     val files: List<FeedBatchFileResult>,
     val enqueuedCount: Int,
     val spaceCheck: TransferSpaceCheckResult?,
-    val rejection: FeedBatchRejection? = null,
+    /** Durable Undo round that owns this feed batch, when journaling is available. */
+    val undoRoundId: String? = null,
+    /** True once post-transfer Undo durability has been resolved, whether it succeeded or failed. */
+    val undoSettled: Boolean = true,
+    /** Only true after the round is sealed and safe to offer to the user. */
+    val undoAvailable: Boolean = false,
 ) {
     val totalCount: Int get() = files.size
     val movedCount: Int get() = files.count { it.status == FeedBatchFileStatus.MOVED }
@@ -50,7 +52,8 @@ data class FeedBatchSendReport(
     }
     val skippedCount: Int get() =
         files.count { it.status == FeedBatchFileStatus.SKIPPED || it.status == FeedBatchFileStatus.CANCELLED }
-    val isComplete: Boolean get() = files.none { it.status.isInProgress() }
+    val isComplete: Boolean get() =
+        files.none { it.status.isInProgress() } && (movedCount == 0 || undoSettled)
 }
 
 internal fun FeedBatchFileStatus.isInProgress(): Boolean =

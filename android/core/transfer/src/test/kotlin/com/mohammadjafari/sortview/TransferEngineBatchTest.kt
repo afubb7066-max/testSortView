@@ -13,6 +13,7 @@ import com.mohammadjafari.sortview.fs.TransferFailureKind
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,9 @@ class TransferEngineBatchTest {
     private fun newEngine(
         scope: CoroutineScope,
         journalPort: TransferJournalPort = TransferJournalPort { },
+        destinationValidator: DestinationPathValidator = object : DestinationPathValidator {
+            override fun isValidDestination(destination: File): Boolean = destination.isAbsolute
+        },
     ): TransferEngine = TransferEngine(
         scope = scope,
         msgCancelled = "cancelled",
@@ -46,9 +50,7 @@ class TransferEngineBatchTest {
         msgAlreadyInDestination = "already in destination",
         msgSizeMismatch = "size mismatch",
         msgInvalidDestination = "invalid destination",
-        destinationValidator = object : DestinationPathValidator {
-            override fun isValidDestination(destination: File): Boolean = destination.isAbsolute
-        },
+        destinationValidator = destinationValidator,
         journalPort = journalPort,
     )
 
@@ -184,17 +186,16 @@ class TransferEngineBatchTest {
                 )
                 assertEquals(sources.size, accepted.count { it })
                 assertTrue("journal dispatcher did not take the batch", enteredJournal.await(5, TimeUnit.SECONDS))
-                assertEquals(
-                    "all not-yet-started specs should be reported as dropped",
-                    sources.size,
-                    engine.cancelAll(),
-                )
+                val cancelled = engine.cancelAllPending()
+                assertEquals("all not-yet-started specs should be reported as dropped", sources.size, cancelled.droppedCount)
+                assertEquals(sources.map { it.absolutePath }.toSet(), cancelled.droppedSources.toSet())
                 assertFalse("a cancellation-blocked journal dispatch is still active", engine.isIdle())
             } finally {
                 releaseJournal.countDown()
             }
             assertTrue("journal dispatcher did not return", journalReturned.await(5, TimeUnit.SECONDS))
             awaitIdle(engine)
+            assertEquals(sources.size, events.filterIsInstance<TransferEvent.Cancelled>().size)
             assertTrue("cancelled batch must not start workers", events.none { it is TransferEvent.Started })
             sources.forEachIndexed { index, source ->
                 assertEquals("keep-$index", source.readText())

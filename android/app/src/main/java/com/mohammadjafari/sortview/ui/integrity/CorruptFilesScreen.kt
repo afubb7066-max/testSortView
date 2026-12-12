@@ -128,9 +128,9 @@ fun CorruptFilesScreen(
     }
 
     InvalidDestinationSnackbarEffect(appState.status, snackbarHost)
-    FeedBatchSummaryEffect(vm, snackbarHost) {
-        if (vm.undoFeedLast() != null) scope.launch {
-            vm.state.first { !it.busy }
+    FeedBatchSummaryEffect(vm, snackbarHost) { paths, roundId ->
+        if (vm.undoFeedBatch(paths, roundId)) scope.launch {
+            vm.state.first { !it.undoActive }
             scanner.reset()
             startScan(selectedDepth)
         }

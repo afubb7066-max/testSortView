@@ -29,6 +29,9 @@ internal class TransferJournalCheckpoint(
     fun recoveryMarkerPath(destination: File): String =
         TransferRecoveryMarkerCodec.markerFile(destination, ticket.entryId).absolutePath
 
+    fun deferRecoveryMarkerCleanupUntilCommitFlush(): Boolean =
+        port.deferRecoveryMarkerCleanupUntilCommitFlush()
+
     fun recordCreatedDirectory(directory: File) {
         try {
             port.recordCreatedDirectory(ticket.roundId, directory.absolutePath)

@@ -3,11 +3,14 @@ package com.mohammadjafari.sortview.ui.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.pager.PagerState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -246,7 +249,6 @@ internal fun FeedScreenContent(
                         onUndoLast = actions.onUndoLast,
                     )
                     FeedBottomOverlay(
-                        snackbar = screen.snackbar,
                         player = screen.playerState.player,
                         playerFailed = screen.playerState.playerFailed,
                         currentIsMedia = screen.currentIsMedia,
@@ -271,6 +273,16 @@ internal fun FeedScreenContent(
                 }
             }
 
+            SnackbarHost(
+                hostState = screen.snackbar,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 12.dp)
+                    .padding(
+                        bottom = if (screen.uiMode == FeedUiMode.Immersive) 24.dp else bottomStackHeight + 8.dp,
+                    ),
+            )
+
             FeedRangeOverlays(
                 state = screen.rangeUi,
                 feedPaths = screen.feedPaths,
@@ -289,7 +301,10 @@ internal fun FeedScreenContent(
         }
     }
 
-    FeedBatchSummaryEffect(screen.vm, screen.snackbar, actions.onUndoLast)
+    FeedUndoFeedbackEffect(screen.vm.state, screen.snackbar)
+    FeedBatchSummaryEffect(screen.vm, screen.snackbar) { paths, roundId ->
+        screen.vm.undoFeedBatch(paths, roundId)
+    }
     FeedToolsSheetHost(
         vm = screen.vm,
         state = screen.appState,

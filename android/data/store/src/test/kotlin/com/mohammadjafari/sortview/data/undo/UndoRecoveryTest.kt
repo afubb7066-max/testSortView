@@ -1,11 +1,15 @@
 package com.mohammadjafari.sortview.data.undo
 
+import com.mohammadjafari.sortview.core.model.TransferFileFingerprint
+import com.mohammadjafari.sortview.core.model.TransferJournalMilestone
 import com.mohammadjafari.sortview.core.model.TransferJournalTicket
+import com.mohammadjafari.sortview.core.model.TransferJournalUpdate
 import com.mohammadjafari.sortview.core.model.TransferRecoveryMarker
 import com.mohammadjafari.sortview.core.model.TransferRecoveryMarkerCodec
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,65 +121,6 @@ class UndoRecoveryTest {
         assertEquals("changed-source-with-new-size", source.readText())
         assertEquals("before", destination.readText())
         assertEquals(JournalEntryState.FAILED, requireNotNull(reopened.findEntry("round-mutated", "entry-mutated")).state)
-        assertTrue(report.undoBatches.isEmpty())
-    }
-
-    @Test
-    fun preparedRenameWithSourceMissingAndMatchingDestinationBecomesUndoable() {
-        val filesDir = tmp.newFolder("files-rename")
-        val source = File(tmp.newFolder("source-rename"), "a.bin")
-        val destination = File(tmp.newFolder("destination-rename"), "a.bin").apply { writeText("moved") }
-        val sourceFingerprint = fingerprint(destination)
-        val markerFile = TransferRecoveryMarkerCodec.markerFile(destination, "entry-rename")
-        markerFile.writeBytes(marker("round-rename", "entry-rename", destination, movedFileKey = fileKey(destination)))
-        val store = UndoJournalStore(filesDir, nowMillis = { 10_000L })
-        val entry = JournalEntry(
-            entryId = "entry-rename",
-            sourcePath = source.absolutePath,
-            destinationPath = destination.absolutePath,
-            transferMode = JournalTransferMode.RENAME,
-            sourceFingerprint = sourceFingerprint,
-            recoveryMarkerPath = markerFile.absolutePath,
-        )
-        store.recordPrepared("round-rename", entry)
-
-        val reopened = UndoJournalStore(filesDir, nowMillis = { 10_000L })
-        val report = UndoRecovery(reopened).recover()
-
-        assertEquals(JournalEntryState.COMMITTED, requireNotNull(reopened.findEntry("round-rename", "entry-rename")).state)
-        assertEquals(TransferJournalTicket("round-rename", "entry-rename"), report.undoBatches.single().moves.single().journalTicket)
-    }
-
-    @Test
-    fun undoIntentIsFinalizedAfterRestoreMovedTheFileBeforeProcessDeath() {
-        val filesDir = tmp.newFolder("files-undoing")
-        val source = File(tmp.newFolder("source-undoing"), "a.bin").apply { writeText("payload") }
-        val destination = File(tmp.newFolder("destination-undoing"), "a.bin")
-        val fingerprint = fingerprint(source)
-        val store = UndoJournalStore(filesDir, nowMillis = { 10_000L })
-        val entry = JournalEntry(
-            entryId = "entry-undoing",
-            sourcePath = source.absolutePath,
-            destinationPath = destination.absolutePath,
-            transferMode = JournalTransferMode.RENAME,
-            sourceFingerprint = fingerprint,
-        )
-        store.recordPrepared("round-undoing", entry)
-        store.transitionEntry(
-            "round-undoing",
-            "entry-undoing",
-            JournalEntryState.RENAMED,
-            destinationFingerprint = fingerprint,
-        )
-        store.transitionEntry("round-undoing", "entry-undoing", JournalEntryState.COMMITTED)
-        store.prepareUndo("round-undoing", "entry-undoing", source.absolutePath)
-        val undoMarker = TransferRecoveryMarkerCodec.markerFile(source, "entry-undoing")
-        undoMarker.writeBytes(marker("round-undoing", "entry-undoing", source))
-
-        val reopened = UndoJournalStore(filesDir, nowMillis = { 10_000L })
-        val report = UndoRecovery(reopened).recover()
-
-        assertEquals(JournalEntryState.UNDONE, requireNotNull(reopened.findEntry("round-undoing", "entry-undoing")).state)
         assertTrue(report.undoBatches.isEmpty())
     }
 

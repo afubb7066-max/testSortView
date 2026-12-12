@@ -54,6 +54,7 @@ import com.mohammadjafari.sortview.ui.feed.labelResource
 import com.mohammadjafari.sortview.ui.feed.sortFilesForMode
 import com.mohammadjafari.sortview.ui.grid.GridBatchFeedback
 import com.mohammadjafari.sortview.ui.grid.GridSelectionToolbar
+import com.mohammadjafari.sortview.ui.grid.gridFilesVisibleDuringTransfer
 import com.mohammadjafari.sortview.ui.grid.SortGridContent
 import com.mohammadjafari.sortview.ui.grid.rememberGridSortState
 import com.mohammadjafari.sortview.ui.sort.CategoryChip
@@ -96,7 +97,10 @@ fun SortScreen(
         refreshGeneration = st.thumbGeneration,
         sortFiles = { files, mode, seed -> sortFilesForMode(vm, files, mode, seed) },
     )
-    val gridPaths = remember(gridSort.files) { gridSort.files.map { it.path } }
+    val visibleGridFiles = remember(gridSort.files, st.pendingTransferPaths, st.movingPaths) {
+        gridFilesVisibleDuringTransfer(gridSort.files, st.pendingTransferPaths, st.movingPaths)
+    }
+    val gridPaths = remember(visibleGridFiles) { visibleGridFiles.map { it.path } }
     var showSortSheet by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
 
@@ -196,7 +200,7 @@ fun SortScreen(
             ToolsMenu(vm, onOpenCorrupt = onOpenCorrupt)
         }
 
-        GridBatchFeedback(vm, st.status)
+        GridBatchFeedback(vm, st.status, st.undoActive)
 
         if (st.selectionMode) {
             GridSelectionToolbar(
@@ -212,7 +216,7 @@ fun SortScreen(
 
         SortGridContent(
             state = st,
-            displayFiles = gridSort.files,
+            displayFiles = visibleGridFiles,
             gridState = gridState,
             thumbSize = thumbDp,
             thumbPx = thumbPx,
@@ -238,7 +242,7 @@ fun SortScreen(
                             confirmHaptic(view)
                             vm.undoLastMove()
                         },
-                        enabled = st.canUndo,
+                        enabled = st.canUndo && !st.undoActive,
                     ) { Text(stringResource(R.string.btn_undo_move)) }
                     if (st.busy) {
                         TextButton(onClick = { vm.cancelTransfers() }) {

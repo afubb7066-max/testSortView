@@ -167,6 +167,27 @@ class UndoCoordinatorTest {
     }
 
     @Test
+    fun `journal round undo extracts only the requested sources and keeps unrelated moves`() {
+        val undo = UndoCoordinator()
+        undo.openBatchIfClosed()
+        undo.expect(3)
+        assertTrue(undo.record("/feed-a.jpg", "/category/feed-a.jpg", TransferJournalTicket("feed-round", "a")))
+        assertTrue(undo.record("/feed-b.jpg", "/category/feed-b.jpg", TransferJournalTicket("feed-round", "b")))
+        assertTrue(undo.record("/grid.jpg", "/category/grid.jpg", TransferJournalTicket("grid-round", "c")))
+        assertTrue(undo.sealIfQueueIdle())
+
+        val feedAction = undo.popBatchForJournalRound("feed-round", setOf("/feed-a.jpg"))
+        assertEquals(listOf("/feed-a.jpg"), feedAction?.moves?.map { it.sourcePath })
+
+        // A retry/rail Undo for the other feed source and another journal round remain untouched.
+        val remainingFeed = undo.popBatchForJournalRound("feed-round")
+        assertEquals(listOf("/feed-b.jpg"), remainingFeed?.moves?.map { it.sourcePath })
+        val gridAction = undo.popBatchForJournalRound("grid-round")
+        assertEquals(listOf("/grid.jpg"), gridAction?.moves?.map { it.sourcePath })
+        assertFalse(undo.hasRounds)
+    }
+
+    @Test
     fun `popRoundContaining returns null and pops nothing for an unknown path`() {
         val undo = UndoCoordinator()
         undo.openBatchIfClosed()

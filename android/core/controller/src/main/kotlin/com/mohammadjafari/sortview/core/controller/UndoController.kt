@@ -14,14 +14,16 @@ import com.mohammadjafari.sortview.fs.DestinationPathValidator
 import com.mohammadjafari.sortview.fs.NoOpTransferHubPort
 import com.mohammadjafari.sortview.fs.Paths
 import com.mohammadjafari.sortview.fs.TransferEvent
-import com.mohammadjafari.sortview.fs.TransferFailureKind
 import com.mohammadjafari.sortview.fs.TransferHubPort
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,25 +31,37 @@ import java.io.File
 
 /** Transfer queue lifecycle, journal reporting and undo restoration for grid/feed operations. */
 class UndoController(
-    private val scope: CoroutineScope,
-    private val state: MutableStateFlow<SortUiState>,
-    private val transfer: TransferPort,
-    private val scan: ScanPort,
-    private val scanMediaPaths: (List<String>) -> Unit,
+    internal val scope: CoroutineScope,
+    internal val state: MutableStateFlow<SortUiState>,
+    internal val transfer: TransferPort,
+    internal val scan: ScanPort,
+    internal val scanMediaPaths: (List<String>) -> Unit,
     private val startTransferService: () -> Unit,
     private val undoCoordinator: UndoCoordinator = UndoCoordinator(),
-    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
-    private val hub: TransferHubPort = NoOpTransferHubPort,
-    private val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
-    private val undoJournalCoordinator: UndoJournalCoordinator? = null,
+    internal val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    internal val hub: TransferHubPort = NoOpTransferHubPort,
+    internal val destinationValidator: DestinationPathValidator = AbsoluteDestinationPathValidator,
+    internal val undoJournalCoordinator: UndoJournalCoordinator? = null,
 ) {
-    private val undo = undoCoordinator
+    internal val undo = undoCoordinator
     private val preparedEnqueueValidator = PreparedEnqueueValidator(destinationValidator)
     val transferEvents: Flow<TransferEvent> get() = transfer.events
     private val restorer = UndoRestorer(
         scope, state, scan, undo, scanMediaPaths, mainDispatcher, undoJournalCoordinator, destinationValidator,
     )
-    private var activeJournalRoundId: String? = null
+    internal val changedPaths = Channel<String>(Channel.UNLIMITED)
+    internal val cancellationGenerationLock = Any()
+    internal val _transferCancellationGeneration = MutableStateFlow(0L)
+    val transferCancellationGeneration: StateFlow<Long> = _transferCancellationGeneration.asStateFlow()
+    internal var transferCancellationGenerationValue = 0L
+    internal var observedHubDroppedVersion = hub.droppedVersion.value
+    val currentTransferCancellationGeneration: Long
+        get() = syncHubCancellationGeneration()
+    internal var activeJournalRoundId: String? = null
+    internal val journalCommitFlushLock = Any()
+    internal var journalCommitFlushJob: kotlinx.coroutines.Job? = null
+    /** A failed durable commit batch must not be exposed as Undoable in this process. */
+    internal var journalCommitFlushFailed = false
 
     /** Run before the initial folder scan so repaired paths cannot race cached listings. */
     suspend fun recoverJournalAtStartup(): Boolean {
@@ -62,43 +76,7 @@ class UndoController(
         refreshUndoState()
         return report.unresolvedEntries > 0
     }
-    private fun sealUndoBatchIfIdle(): Boolean {
-        val sealed = undo.sealIfQueueIdle()
-        if (sealed) activeJournalRoundId = null
-        return sealed
-    }
-
-    fun attach() {
-        scope.launch {
-            transfer.events.collect { ev ->
-                if (ev is TransferEvent.Finished) {
-                    hub.acknowledge(ev.src, ev.newPath)
-                }
-                onEngineEvent(ev)
-            }
-        }
-        scope.launch {
-            hub.progress.collect { p ->
-                state.update {
-                    it.copy(queued = p.queued, active = p.active, busy = !p.idle)
-                }
-                if (p.idle) {
-                    reconcileOrphanedTransfers()
-                    if (sealUndoBatchIfIdle()) refreshUndoState()
-                }
-            }
-        }
-        scope.launch {
-            hub.droppedVersion.collect {
-                val dropped = hub.takeDropped()
-                if (dropped > 0) {
-                    undo.openBatchIfClosed()
-                    undo.adjustDropped(dropped)
-                    if (transfer.isIdle() && sealUndoBatchIfIdle()) refreshUndoState()
-                }
-            }
-        }
-    }
+    fun attach() = attachTransferObservers()
 
     /** Engine queue idle (the facade's `engine.isIdle()` reads). */
     val engineIdle: Boolean get() = transfer.isIdle()
@@ -122,6 +100,8 @@ class UndoController(
      * seal BEFORE the fast path, so a ready round never waits behind the
      * 15 s deadline (the v1.4.0 StateFlow-conflation fix).
      */
+    fun reconcileOrphanedTransfers() = reconcileControllerOrphans()
+
     fun reconcileAndSealIfIdle() {
         if (transfer.isIdle()) {
             reconcileOrphanedTransfers()
@@ -129,12 +109,41 @@ class UndoController(
         }
     }
 
+    /** Wait until this accepted batch has closed its undo round before admitting the next one. */
+    internal suspend fun awaitQueueIdleAndSeal(): Boolean {
+        while (true) {
+            val outcome = withContext(mainDispatcher) {
+                reconcileAndSealIfIdle()
+                when {
+                    transfer.isIdle() && !undo.isActive &&
+                        undoJournalCoordinator?.hasPendingCommittedEntries == true &&
+                        hasJournalCommitFlushFailed() -> false
+                    transfer.isIdle() && !undo.hasOpenBatch && !undo.isActive -> true
+                    else -> null
+                }
+            }
+            if (outcome != null) return outcome
+            delay(25)
+        }
+    }
+
     fun setBusyAndRefresh(busy: Boolean) {
         undo.setBusy(busy)
+        state.update {
+            it.copy(
+                undoActive = busy,
+                status = if (busy) statusOf(MsgKey.MSG_UNDOING_LAST_MOVE) else it.status,
+            )
+        }
         refreshUndoState()
     }
 
     fun popRoundContaining(src: String): UndoBatch? = undo.popBatchContaining(src)
+
+    fun popBatchForJournalRound(
+        roundId: String,
+        sourcePaths: Set<String>? = null,
+    ): UndoBatch? = undo.popBatchForJournalRound(roundId, sourcePaths)
 
     fun isValidDestination(dst: String): Boolean =
         dst.isNotBlank() && destinationValidator.isValidDestination(File(dst))
@@ -160,9 +169,16 @@ class UndoController(
     suspend fun doEnqueuePrepared(
         requests: List<TransferEnqueueRequest>,
         onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit = { _, _, _ -> },
+        expectedCancellationGeneration: Long? = null,
     ): Boolean {
         val checked = preparedEnqueueValidator.validate(requests)
         return withContext(mainDispatcher) {
+            if (expectedCancellationGeneration != null &&
+                expectedCancellationGeneration != currentTransferCancellationGeneration
+            ) {
+                requests.forEach { onEnqueueResult(it.src, FeedEnqueueDisposition.CANCELLED, null) }
+                return@withContext false
+            }
             if (checked.invalidPaths.isNotEmpty()) {
                 checked.invalidPaths.forEach {
                     onEnqueueResult(it, FeedEnqueueDisposition.INVALID_DESTINATION, null)
@@ -208,7 +224,7 @@ class UndoController(
         onEnqueueResult: (String, FeedEnqueueDisposition, TransferJournalTicket?) -> Unit,
     ): Boolean {
         if (requests.isNotEmpty()) runCatching { startTransferService() }
-        undo.openBatchIfClosed()
+        openUndoBatchIfClosed()
         val journalRoundId = undoJournalCoordinator?.let { coordinator ->
             activeJournalRoundId ?: coordinator.newRoundId().also { activeJournalRoundId = it }
         }
@@ -220,6 +236,16 @@ class UndoController(
         val results = transfer.enqueueBatch(ticketedRequests)
         results.forEachIndexed { index, accepted ->
             val request = ticketedRequests[index]
+            if (accepted) {
+                state.update {
+                    val selection = it.selection - request.src
+                    it.copy(
+                        pendingTransferPaths = it.pendingTransferPaths + request.src,
+                        selection = selection,
+                        selectionMode = it.selectionMode && selection.isNotEmpty(),
+                    )
+                }
+            }
             onEnqueueResult(
                 request.src,
                 if (accepted) FeedEnqueueDisposition.QUEUED else FeedEnqueueDisposition.ALREADY_QUEUED,
@@ -242,138 +268,9 @@ class UndoController(
         return queued > 0
     }
 
-    /** Seal hub-buffered completions and account for notification-side drops. */
-    fun reconcileOrphanedTransfers() {
-        val orphans = hub.drainCompleted()
-        val dropped = hub.takeDropped()
-        if (orphans.isEmpty() && dropped == 0) return
-        val batchWasOpen = undo.hasOpenBatch
-        undo.openBatchIfClosed()
-        // Pairs the live event collector already recorded (drain-vs-event
-        // race) must not re-enter the bookkeeping — expect() counts only
-        // the fresh ones or the batch could never seal (v1.0.2 dedup).
-        val fresh = orphans.filterNot { undo.alreadyRecorded(it.src, it.newPath) }
-        if (!batchWasOpen) undo.expect(fresh.size)
-        for (event in fresh) onTransferFinished(event.src, event.newPath, event.journalTicket)
-        if (dropped > 0) undo.adjustDropped(dropped)
-        if (sealUndoBatchIfIdle()) refreshUndoState()
-    }
-
-    private fun onEngineEvent(e: TransferEvent) {
-        when (e) {
-            is TransferEvent.Started -> state.update {
-                it.copy(
-                    movingPaths = it.movingPaths + e.src,
-                    status = statusOf(MsgKey.MSG_MOVING_NAME, "name" to File(e.src).name),
-                )
-            }
-            is TransferEvent.Finished -> onTransferFinished(e.src, e.newPath, e.journalTicket)
-            is TransferEvent.Error -> onTransferError(e.src, e.message, e.kind)
-        }
-    }
-
-    private fun onTransferFinished(
-        src: String,
-        newPath: String,
-        ticket: TransferJournalTicket? = null,
-    ) {
-        // record() returns false for a duplicate pair (backlog drain vs
-        // live event, v1.0.2) or when no batch is open at all.
-        if (!undo.record(src, newPath, ticket)) {
-            if (!undo.hasOpenBatch) {
-                // v1.0.3: a Finished for a move THIS session never expected —
-                // an in-flight round left over from the previous ViewModel
-                // attach — must not be dropped silently. Book it as its own
-                // single-file round so the move stays undoable.
-                undo.openBatchIfClosed()
-                undo.expect(1)
-                if (!undo.record(src, newPath, ticket)) return
-            } else {
-                // Duplicate (already booked) — skip the counters so a file
-                // is accounted exactly once.
-                return
-            }
-        }
-        val oldName = File(src).name
-        val newName = File(newPath).name
-        state.update {
-            val sel = it.selection - src
-            it.copy(
-                done = it.done + 1,
-                files = it.files.filterNot { f -> f.path == src },
-                selection = sel,
-                selectionMode = it.selectionMode && sel.isNotEmpty(),
-                movingPaths = it.movingPaths - src,
-                status = if (newName != oldName) {
-                    statusOf(MsgKey.MSG_MOVED_AS_NAME, "name" to newName)
-                } else {
-                    statusOf(MsgKey.MSG_TRANSFER_FINISHED)
-                },
-            )
-        }
-        // v1.0.2: tell MediaStore/launcher gallery about BOTH folders so the
-        // moved file shows up in the destination and disappears from the
-        // source immediately (the engine moves raw files, so the media index
-        // otherwise holds stale entries for a while).
-        scanMedia(listOf(src, newPath))
-        // v1.3.1: the source folder's contents just changed in-app — keep
-        // the ON_RESUME fingerprint baseline fresh so the app's own sends
-        // never look like "external changes".
-        scan.updateFolderFingerprint()
-        // v1.4.0: a sub-millisecond send (a pure rename) can drain the
-        // whole queue between two progress ticks — the batch must seal at
-        // the LAST report-back instead of waiting for an idle progress
-        // tick that already fired (the rail Undo action otherwise sat behind the
-        // 15 s deadline for a round that was ready all along).
-        sealIfIdleAndRefresh()
-    }
-
-    private fun onTransferError(src: String, errmsg: String, kind: TransferFailureKind) {
-        undo.reportBackWithoutPair()
-        state.update {
-            it.copy(
-                failed = it.failed + 1,
-                movingPaths = it.movingPaths - src,
-                errorPaths = it.errorPaths + src,
-                status = when (kind) {
-                    TransferFailureKind.INVALID_DESTINATION ->
-                        statusOf(MsgKey.MSG_INVALID_DESTINATION_TRANSFER, "name" to File(src).name)
-                    TransferFailureKind.JOURNAL_WRITE ->
-                        statusOf(MsgKey.MSG_UNDO_JOURNAL_WRITE_FAILED)
-                    TransferFailureKind.GENERAL ->
-                        statusOf(MsgKey.MSG_ERROR_MOVING, "name" to File(src).name, "err" to errmsg)
-                },
-            )
-        }
-        // v1.4.0: a failed file has reported back too — seal the round once
-        // the queue drained (rename failures report back instantly).
-        sealIfIdleAndRefresh()
-    }
-
-    /** Best-effort MediaStore refresh (v1.0.2); never fatal. */
-    private fun scanMedia(paths: List<String>) {
-        if (paths.isEmpty()) return
-        try {
-            scanMediaPaths(paths)
-        } catch (_: Exception) {
-        }
-    }
-
-    fun cancelTransfers() {
-        val dropped = transfer.cancelAll() + hub.takeDropped()
-        // Dropped files never started and will never report back.
-        undo.adjustDropped(dropped)
-        // cancel_all() emitted queue_updated(0, 0) before the expected count
-        // was fixed up — re-run the seal check now (desktop L3747-3763).
-        sealIfIdleAndRefresh()
-        state.update { it.copy(status = statusOf(MsgKey.MSG_CANCELLATION_REQUESTED)) }
-    }
+    fun cancelTransfers() = cancelQueuedTransfers()
 
     // ---------------- undo (main.py L3766-3884) ----------------
-
-    private fun refreshUndoState() {
-        state.update { it.copy(canUndo = undo.hasRounds && !undo.isActive) }
-    }
 
     fun undoLastMove() {
         if (undo.isActive) return
@@ -386,14 +283,71 @@ class UndoController(
         runUndoBatch(batch)
     }
 
+    /**
+     * Undo only the report-backed sources from a durable round, waiting briefly if its final event
+     * is settling. [sourcePaths] prevents a mixed in-memory bucket from restoring unrelated files.
+     */
+    fun undoJournalRound(
+        roundId: String,
+        sourcePaths: Set<String>? = null,
+        onStarted: () -> Unit = {},
+    ): Boolean {
+        if (roundId.isBlank() || sourcePaths?.isEmpty() == true || undo.isActive) return false
+        reconcileAndSealIfIdle()
+        undo.popBatchForJournalRound(roundId, sourcePaths)?.let { batch ->
+            onStarted()
+            runUndoBatch(batch)
+            return true
+        }
+        if (transfer.isIdle() && !undo.hasOpenBatch) return false
+
+        setBusyAndRefresh(true)
+        scope.launch(Dispatchers.IO) {
+            val deadline = System.currentTimeMillis() + UNDO_WAIT_MS
+            while (System.currentTimeMillis() < deadline) {
+                val ready = withContext(mainDispatcher) {
+                    reconcileAndSealIfIdle()
+                    transfer.isIdle() && !undo.hasOpenBatch
+                }
+                if (ready) {
+                    withContext(mainDispatcher) {
+                        val batch = undo.popBatchForJournalRound(roundId, sourcePaths)
+                        if (batch == null) {
+                            undo.setBusy(false)
+                            state.update { it.copy(undoActive = false, status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
+                            refreshUndoState()
+                        } else {
+                            onStarted()
+                            runUndoBatch(batch)
+                        }
+                    }
+                    return@launch
+                }
+                delay(50)
+            }
+            withContext(mainDispatcher) {
+                undo.setBusy(false)
+                state.update { it.copy(undoActive = false, status = statusOf(MsgKey.MSG_NOTHING_TO_UNDO)) }
+                refreshUndoState()
+            }
+        }
+        return true
+    }
+
     /** Runs the shared filesystem restore and state reconciliation workflow. */
-    fun runUndoBatch(batch: UndoBatch) = restorer.run(batch)
+    fun runUndoBatch(batch: UndoBatch) {
+        state.update { it.copy(undoActive = true, status = statusOf(MsgKey.MSG_UNDOING_LAST_MOVE)) }
+        restorer.run(batch)
+    }
 
     /** Compatibility entry point for non-journal controller tests and older callers. */
-    fun runUndoBatch(batch: List<Pair<String, String>>) = restorer.run(
+    fun runUndoBatch(batch: List<Pair<String, String>>) = runUndoBatch(
         UndoBatch(batch.map { (src, dst) -> com.mohammadjafari.sortview.data.UndoMove(src, dst) }),
     )
     companion object {
+        /** Coalesce MediaStore/fingerprint refreshes for files completed close together. */
+        internal const val MEDIA_REFRESH_DEBOUNCE_MS = 250L
+
         /** How long the feed undo waits for an in-flight send to seal (ms). */
         const val UNDO_WAIT_MS = 15_000L
     }

@@ -145,16 +145,19 @@ class TransferCoordinatorTest {
             val coordinator = TransferCoordinator(TransferMessages(), scope)
             assertEquals(0, coordinator.droppedVersion.value)
             assertEquals(0, coordinator.takeDropped())
+            assertEquals(emptyList<String>(), coordinator.takeDroppedSources())
 
-            // Cancelling while idle drops 0 items and must not bump droppedVersion.
+            // Even an idle cancel publishes a queue-cancel signal for app-level batches not yet
+            // admitted to the engine; the dropped count itself remains zero.
             assertEquals(0, coordinator.cancelFromService())
-            assertEquals(0, coordinator.droppedVersion.value)
+            assertEquals(1, coordinator.droppedVersion.value)
             assertEquals(0, coordinator.takeDropped())
+            assertEquals(emptyList<String>(), coordinator.takeDroppedSources())
 
             val srcDir = tmp.newFolder("src_cancel")
             val dstDir = tmp.newFolder("dst_cancel")
             // Enqueue a tight burst of 300 files so cancelFromService deterministically
-            // catches pending entries in the channel before the 2 IO workers drain them.
+            // catches pending entries in the channel before the four IO workers drain them.
             val files = (1..300).map { i ->
                 File(srcDir, "c$i.bin").apply { writeText("p$i") }
             }
@@ -165,11 +168,13 @@ class TransferCoordinatorTest {
 
             val dropped = coordinator.cancelFromService()
             assertTrue("Expected cancelFromService to drop queued items, got $dropped", dropped > 0)
-            assertEquals(1, coordinator.droppedVersion.value)
+            assertEquals(2, coordinator.droppedVersion.value)
 
-            // takeDropped() returns the buffered count once and resets to 0.
+            // Count and source paths are buffered exactly once for ViewModel reconciliation.
             assertEquals(dropped, coordinator.takeDropped())
+            assertEquals(dropped, coordinator.takeDroppedSources().size)
             assertEquals(0, coordinator.takeDropped())
+            assertEquals(emptyList<String>(), coordinator.takeDroppedSources())
 
             val deadline = System.currentTimeMillis() + 5_000L
             while (!coordinator.isIdle() && System.currentTimeMillis() < deadline) {

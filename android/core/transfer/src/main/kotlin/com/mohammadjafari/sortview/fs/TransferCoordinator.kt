@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Queue snapshot rendered by the foreground service notification and UI status. */
@@ -46,6 +47,7 @@ interface TransferHubPort {
     fun acknowledge(src: String, dst: String)
     fun drainCompleted(): List<TransferEvent.Finished>
     fun takeDropped(): Int
+    fun takeDroppedSources(): List<String> = emptyList()
     fun isIdle(): Boolean
 }
 
@@ -68,7 +70,8 @@ object NoOpTransferHubPort : TransferHubPort {
  *  - mirrors [TransferEngine.queueState] losslessly into [progress];
  *  - buffers finished `(src, dst)` pairs that no live UI collector acknowledged
  *    so moves survive backgrounding and stay undoable via [drainCompleted];
- *  - tracks drops from [cancelFromService] and notifies observers via [droppedVersion].
+ *  - buffers paths/counts from [cancelFromService] and publishes every cancellation request via
+ *    [droppedVersion], including idle cancels with zero engine-side drops.
  */
 class TransferCoordinator(
     messages: TransferMessages = TransferMessages(),
@@ -88,6 +91,7 @@ class TransferCoordinator(
 
     @Volatile
     private var droppedPending = 0
+    private val droppedSourcesPending = LinkedHashSet<String>()
 
     val engine: TransferEngine = TransferEngine(
         scope = scope,
@@ -148,17 +152,25 @@ class TransferCoordinator(
         n
     }
 
-    /** UI-side cancel: no backlog bookkeeping, the caller reconciles undo. */
-    fun cancelAll(): Int = engine.cancelAll()
+    override fun takeDroppedSources(): List<String> = synchronized(this) {
+        droppedSourcesPending.toList().also { droppedSourcesPending.clear() }
+    }
 
-    /** Notification cancel action: buffer the dropped count for reconciliation. */
+    /** UI-side cancel: no backlog bookkeeping, the caller reconciles undo. */
+    fun cancelAll(): Int = engine.cancelAllPending().droppedCount
+
+    /** Notification cancel action: buffer the dropped count and paths for reconciliation. */
     fun cancelFromService(): Int {
-        val dropped = engine.cancelAll()
-        if (dropped > 0) {
-            synchronized(this) { droppedPending += dropped }
-            _droppedVersion.value += 1
+        val cancelled = engine.cancelAllPending()
+        if (cancelled.droppedCount > 0) {
+            synchronized(this) {
+                droppedPending += cancelled.droppedCount
+                droppedSourcesPending.addAll(cancelled.droppedSources)
+            }
         }
-        return dropped
+        // This version is also the service-cancel signal for batches queued above the engine.
+        _droppedVersion.update { it + 1 }
+        return cancelled.droppedCount
     }
 
     override fun isIdle(): Boolean = engine.isIdle()

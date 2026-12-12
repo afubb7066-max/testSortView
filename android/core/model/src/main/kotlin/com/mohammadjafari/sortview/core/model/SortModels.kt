@@ -35,8 +35,9 @@ data class SortUiState(
     val selectionAnchorPath: String? = null,
     /** One-shot gesture mode: the next grid tap extends selection through that tile. */
     val selectionRangeArmed: Boolean = false,
-    // tile tints
+    // tile tints / accepted files temporarily hidden while their transfer is pending
     val movingPaths: Set<String> = emptySet(),
+    val pendingTransferPaths: Set<String> = emptySet(),
     val errorPaths: Set<String> = emptySet(),
     // transfer counters
     val done: Int = 0,
@@ -45,6 +46,8 @@ data class SortUiState(
     val active: Int = 0,
     val busy: Boolean = false,
     val canUndo: Boolean = false,
+    /** An Undo request is resolving or actively restoring files. */
+    val undoActive: Boolean = false,
     // dialogs / menus
     val categoryDialogFor: Int? = null, // -1 = add, >= 0 = edit index
     val categoryDialogName: String? = null,

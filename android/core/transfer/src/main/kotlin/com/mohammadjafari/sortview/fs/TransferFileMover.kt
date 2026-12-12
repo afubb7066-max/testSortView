@@ -33,73 +33,61 @@ internal class TransferFileMover(
     private val destinationValidator: DestinationPathValidator,
     private val isCancelled: (Int) -> Boolean,
 ) {
-    private val reservationLock = Any()
-    private val reservedDestinations = HashSet<String>()
+    private val destinationReservations = TransferDestinationReservations()
+    private val destinationValidation = TransferDestinationValidationCache(destinationValidator, msgInvalidDestination)
 
     fun move(spec: TransferSpec): String {
         if (isCancelled(spec.generation)) throw TransferCancelled(msgCancelled)
         val srcF = File(spec.src)
         val dstDir = File(spec.dstDir)
-        if (!srcF.exists() || !srcF.isFile) throw TransferException(msgSourceMissing)
-        destinationValidator.requireValidDestination(dstDir, msgInvalidDestination)
-        if (Paths.samePath(srcF.parentFile, dstDir)) throw TransferException(msgAlreadyInDestination)
-        val dst = reserveDestination(srcF, dstDir, spec)
         try {
-            val sourceFingerprint = srcF.journalFingerprint()
-            spec.journal?.record(
-                milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.DESTINATION_RESERVED,
-                destination = dst,
-                sourceFingerprint = sourceFingerprint,
-            )
-            if (isCancelled(spec.generation)) throw TransferCancelled(msgCancelled)
-            spec.journal?.let { journal ->
-                journal.record(
-                    milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.RENAME_PREPARED,
+            if (!srcF.exists() || !srcF.isFile) throw TransferException(msgSourceMissing)
+            destinationValidation.ensureReady(dstDir, spec.journal)
+            if (Paths.samePath(srcF.parentFile, dstDir)) throw TransferException(msgAlreadyInDestination)
+            val dst = destinationReservations.reserve(srcF, dstDir)
+            try {
+                val sourceFingerprint = srcF.journalFingerprint()
+                spec.journal?.record(
+                    milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.DESTINATION_RESERVED,
                     destination = dst,
                     sourceFingerprint = sourceFingerprint,
-                    recoveryMarkerPath = journal.recoveryMarkerPath(dst),
                 )
-            }
-            if (tryHardlinkThenRemove(srcF, dst, spec.generation, spec, sourceFingerprint) ||
-                tryRenameSameVolume(srcF, dst, spec.generation, spec, sourceFingerprint)) {
-                spec.journal?.record(
-                    milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.RENAMED,
+                if (isCancelled(spec.generation)) throw TransferCancelled(msgCancelled)
+                spec.journal?.let { journal ->
+                    journal.record(
+                        milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.RENAME_PREPARED,
+                        destination = dst,
+                        sourceFingerprint = sourceFingerprint,
+                        recoveryMarkerPath = journal.recoveryMarkerPath(dst),
+                    )
+                }
+                if (tryHardlinkThenRemove(srcF, dst, spec.generation, spec, sourceFingerprint) ||
+                    tryRenameSameVolume(srcF, dst, spec.generation, spec, sourceFingerprint)) {
+                    spec.journal?.record(
+                        milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.RENAMED,
+                        destination = dst,
+                        destinationFingerprint = dst.journalFingerprint(),
+                        bestEffort = true,
+                    )
+                } else {
+                    copyExclusiveThenRemove(srcF, dst, spec.generation, spec, sourceFingerprint)
+                }
+                val committed = spec.journal?.record(
+                    milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.COMMITTED,
                     destination = dst,
-                    destinationFingerprint = dst.journalFingerprint(),
                     bestEffort = true,
-                )
-            } else {
-                copyExclusiveThenRemove(srcF, dst, spec.generation, spec, sourceFingerprint)
+                ) ?: true
+                if (committed && spec.journal?.deferRecoveryMarkerCleanupUntilCommitFlush() != true) {
+                    cleanupRecoveryMarker(spec)
+                }
+                return dst.absolutePath
+            } finally {
+                destinationReservations.release(dst)
             }
-            val committed = spec.journal?.record(
-                milestone = com.mohammadjafari.sortview.core.model.TransferJournalMilestone.COMMITTED,
-                destination = dst,
-                bestEffort = true,
-            ) ?: true
-            if (committed) cleanupRecoveryMarker(spec)
-            return dst.absolutePath
-        } finally {
-            releaseDestination(dst)
+        } catch (error: Exception) {
+            if (error !is TransferCancelled) destinationValidation.invalidate(dstDir)
+            throw error
         }
-    }
-
-    /** Reserve a unique destination name for src in dstDir (desktop L1597). */
-    private fun reserveDestination(src: File, dstDir: File, spec: TransferSpec): File {
-        TransferDestinationDirectoryCreator.ensureWritable(
-            destination = dstDir,
-            message = msgInvalidDestination,
-            journal = spec.journal,
-        )
-        val wanted = File(dstDir, src.name)
-        return synchronized(reservationLock) {
-            val dst = Paths.uniqueDestination(wanted, reservedDestinations)
-            reservedDestinations.add(dst.absolutePath)
-            dst
-        }
-    }
-
-    private fun releaseDestination(dst: File) {
-        synchronized(reservationLock) { reservedDestinations.remove(dst.absolutePath) }
     }
 
     /** Try the no-copy hardlink path. */
@@ -186,6 +174,7 @@ internal class TransferFileMover(
             if (srcF.journalFingerprint() != expectedSourceFingerprint) {
                 throw TransferException("Source changed during transfer")
             }
+            if (isCancelled(generation)) throw TransferCancelled(msgCancelled)
             try {
                 Files.move(
                     srcF.toPath(), dst.toPath(),
@@ -206,7 +195,12 @@ internal class TransferFileMover(
                     throw first
                 }
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            if (error is TransferCancelled) {
+                if (placeholderKey != null && fileKey(dst) == placeholderKey) deleteOwnedFile(dst)
+                cleanupRecoveryMarker(spec)
+                throw error
+            }
             val movedSuccessfully = !Files.exists(srcF.toPath(), LinkOption.NOFOLLOW_LINKS) &&
                 Files.isRegularFile(dst.toPath(), LinkOption.NOFOLLOW_LINKS) &&
                 fileKey(dst) == movedFileKey && dst.journalFingerprint() == expectedSourceFingerprint
