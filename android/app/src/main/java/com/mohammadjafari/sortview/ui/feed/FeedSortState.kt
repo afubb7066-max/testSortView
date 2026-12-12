@@ -38,7 +38,6 @@ internal fun visibleFeedFiles(
         file.path in sourcePaths &&
             file.path !in hiddenPaths &&
             file.path !in pendingTransferPaths
-    }
 }
 
 /** Keeps optimistic hides through scans, then drops stale, failed, or completed paths. */
