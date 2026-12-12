@@ -54,6 +54,24 @@ object FeedRangeSelector {
         return FeedRangeSelectionResult.Selected(anchor.pathSnapshot.subList(first, last + 1).toList())
     }
 
+    /**
+     * Keeps a confirmed range from submitting a path which is already hidden or transferring.
+     * A null result means the feed changed for some other reason; an empty result is a safe no-op
+     * when every selected path is already being sent.
+     */
+    fun pathsToSend(
+        selectedPaths: List<String>,
+        currentPaths: List<String>,
+        hiddenPaths: Set<String>,
+        pendingTransferPaths: Set<String>,
+    ): List<String>? {
+        val selected = selectedPaths.distinct()
+        val visible = currentPaths.toHashSet()
+        val alreadySending = hiddenPaths + pendingTransferPaths
+        if (selected.any { it !in visible && it !in alreadySending }) return null
+        return selected.filter { it in visible && it !in alreadySending }
+    }
+
     private fun slice(paths: List<String>, first: Int, last: Int): List<String> {
         if (first !in paths.indices || last !in paths.indices || first > last) return emptyList()
         return paths.subList(first, last + 1).toList()

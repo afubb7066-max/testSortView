@@ -35,9 +35,11 @@ import com.mohammadjafari.sortview.ui.feed.FeedUiMode
 import com.mohammadjafari.sortview.ui.feed.integritySendAction
 import com.mohammadjafari.sortview.ui.feed.beginAnchor
 import com.mohammadjafari.sortview.ui.feed.FeedPagerEffects
-import com.mohammadjafari.sortview.ui.feed.FeedRangeBatchVisibilityEffect
+import com.mohammadjafari.sortview.ui.feed.FeedBatchVisibilityEffect
 import com.mohammadjafari.sortview.ui.feed.FeedRangeSelector
+import com.mohammadjafari.sortview.ui.feed.feedBatchPathsToReveal
 import com.mohammadjafari.sortview.ui.feed.modeAfterTransientUi
+import com.mohammadjafari.sortview.ui.feed.retainFeedHiddenPaths
 import com.mohammadjafari.sortview.ui.feed.rememberFeedPlayerState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedRangeUiState
 import com.mohammadjafari.sortview.ui.feed.rememberFeedScreenOverlayState
@@ -47,6 +49,7 @@ import com.mohammadjafari.sortview.ui.feed.rememberFeedToolsUiState
 import com.mohammadjafari.sortview.ui.feed.playsAsFeedMediaVideo
 import com.mohammadjafari.sortview.ui.feed.shouldResetFeedUiMode
 import com.mohammadjafari.sortview.ui.feed.showForPaths
+import com.mohammadjafari.sortview.ui.feed.visibleFeedFiles
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -68,15 +71,24 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     val rangeUi = rememberFeedRangeUiState()
     val overlay = rememberFeedScreenOverlayState()
     var hidden by remember { mutableStateOf(setOf<String>()) }
-    LaunchedEffect(st.thumbGeneration) { hidden = emptySet() }
-    LaunchedEffect(st.errorPaths) {
-        val returned = hidden intersect st.errorPaths
-        if (returned.isNotEmpty()) hidden = hidden - returned
+    LaunchedEffect(st.files, st.pendingTransferPaths, st.errorPaths, st.scanning, hidden) {
+        val sourcePaths = st.files.mapTo(HashSet()) { it.path }
+        hidden = retainFeedHiddenPaths(
+            hiddenPaths = hidden,
+            sourcePaths = sourcePaths,
+            pendingTransferPaths = st.pendingTransferPaths,
+            errorPaths = st.errorPaths,
+            scanning = st.scanning,
+        )
     }
     val feedQualityFilter = rememberFeedQualityFilterState(vm, st.files, hidden, prefs.typeFilter, feedTools.showReviewed, st.reviewedPaths, st.checkedReviewedPaths, session?.activeFilter, session?.volumeId, st.scanning, st.thumbGeneration)
-    var feedFiles by remember { mutableStateOf(emptyList<SortFile>()) }
+    val visibleSourcePaths = remember(st.files) { st.files.mapTo(HashSet()) { it.path } }
+    var sortedFeedFiles by remember { mutableStateOf(emptyList<SortFile>()) }
+    val feedFiles = remember(sortedFeedFiles, visibleSourcePaths, hidden, st.pendingTransferPaths) {
+        visibleFeedFiles(sortedFeedFiles, visibleSourcePaths, hidden, st.pendingTransferPaths)
+    }
     val pagerState = rememberPagerState(pageCount = { feedFiles.size })
-    val feedSort = rememberFeedSortState(vm, feedQualityFilter.filteredFiles, feedFiles, session, pagerState, st.thumbGeneration) { feedFiles = it }
+    val feedSort = rememberFeedSortState(vm, feedQualityFilter.filteredFiles, feedFiles, session, pagerState, st.thumbGeneration) { sortedFeedFiles = it }
     val feedPaths = remember(feedFiles) { feedFiles.map { it.path } }
     var zoomed by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -146,6 +158,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         currentFile = { feedFiles.getOrNull(pagerState.currentPage) },
         currentFeedPaths = { feedPaths },
         hiddenPaths = { hidden },
+        activeTransferPaths = { st.pendingTransferPaths },
         setHiddenPaths = { hidden = it },
         isSending = { sending },
         setSending = { sending = it },
@@ -158,9 +171,9 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
         else actionHandlers.openWithSystem(file.path, file.ext)
     }
 
-    FeedRangeBatchVisibilityEffect(vm, rangeUi.pendingBatchIds) { report ->
-        rangeUi.pendingBatchIds = rangeUi.pendingBatchIds - report.batchId
-        hidden = hidden - report.files.map { it.path }.toSet()
+    FeedBatchVisibilityEffect(vm) { report, pendingPaths ->
+        val revealPaths = feedBatchPathsToReveal(report, pendingPaths)
+        if (revealPaths.isNotEmpty()) hidden = hidden - revealPaths
     }
     LaunchedEffect(seekHint) { if (seekHint != null) { delay(500); seekHint = null } }
     InvalidDestinationSnackbarEffect(st.status, snackbar, includeCategoryValidation = true)
@@ -215,7 +228,7 @@ fun FeedScreen(vm: SortViewModel, onBack: () -> Unit, onOpenCorrupt: () -> Unit 
     }
     val sendIntegrityFinding = integritySendAction(
         vm, scope, snackbar, { sending }, { sending = it },
-        { path -> playerState.releasePath(path); hidden = hidden + path },
+        { path -> hidden = hidden + path; playerState.releasePath(path) },
         vm::removeAutoQuickScanFindings, { paths -> hidden = hidden - paths },
         context.getString(R.string.feed_integrity_send_failed),
     )

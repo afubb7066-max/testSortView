@@ -323,6 +323,10 @@ class FeedBatchSendTest {
                 listOf(FeedBatchFileStatus.SKIPPED, FeedBatchFileStatus.CHECKING_SPACE),
                 queuedSecond.files.map { it.status },
             )
+            assertEquals(
+                "File is already in a feed batch",
+                queuedSecond.files.single { it.path == first.path }.message,
+            )
             assertEquals(setOf(first.path, second.path), fixture.state.value.pendingTransferPaths)
             assertEquals(1, fixture.transfer.requests.size)
 

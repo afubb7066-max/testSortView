@@ -1,16 +1,19 @@
 package com.mohammadjafari.sortview.ui.feed
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import com.mohammadjafari.sortview.core.controller.FeedBatchFileStatus
 import com.mohammadjafari.sortview.core.controller.FeedBatchSendReport
 import com.mohammadjafari.sortview.ui.SortViewModel
 import kotlinx.coroutines.flow.collect
-import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 @Stable
 internal class FeedRangeUiState {
@@ -18,7 +21,6 @@ internal class FeedRangeUiState {
     var initialPaths by mutableStateOf<List<String>?>(null)
     var anchor by mutableStateOf<FeedRangeAnchor?>(null)
     var feedChangedNotice by mutableStateOf(false)
-    var pendingBatchIds by mutableStateOf<Set<Long>>(emptySet())
 }
 
 @Composable
@@ -40,25 +42,44 @@ internal fun FeedRangeUiState.beginAnchor(paths: List<String>, currentIndex: Int
     feedChangedNotice = false
 }
 
-/** Reveals files whose batch send ended unsuccessfully, while successful files leave the source list. */
+/**
+ * Reveals terminal non-moves from every feed batch. If a report contains a path still being
+ * transferred by another batch, wait for that transfer to settle before changing its visibility.
+ */
 @Composable
-internal fun FeedRangeBatchVisibilityEffect(
+internal fun FeedBatchVisibilityEffect(
     vm: SortViewModel,
-    pendingBatchIds: Set<Long>,
-    onBatchComplete: (FeedBatchSendReport) -> Unit,
+    onBatchComplete: (FeedBatchSendReport, Set<String>) -> Unit,
 ) {
     val latestOnBatchComplete by rememberUpdatedState(onBatchComplete)
-    val handledBatchIds = remember(vm) { mutableSetOf<Long>() }
-    LaunchedEffect(vm, pendingBatchIds) {
+    val handledBatchIds = remember(vm) {
+        vm.feedBatchReports.value.asSequence()
+            .filter { it.isComplete }
+            .mapTo(mutableSetOf()) { it.batchId }
+    }
+    LaunchedEffect(vm) {
         vm.feedBatchReports.collect { reports ->
             reports.forEach { report ->
-                if (report.batchId in pendingBatchIds && report.isComplete && handledBatchIds.add(report.batchId)) {
-                    latestOnBatchComplete(report)
+                if (report.isComplete && handledBatchIds.add(report.batchId)) {
+                    launch {
+                        vm.state.first { state ->
+                            report.files.none { it.path in state.pendingTransferPaths }
+                        }
+                        latestOnBatchComplete(report, vm.state.value.pendingTransferPaths)
+                    }
                 }
             }
         }
     }
 }
+
+/** Paths which can safely reappear after the batch and any overlapping transfer have settled. */
+internal fun feedBatchPathsToReveal(
+    report: FeedBatchSendReport,
+    pendingTransferPaths: Set<String>,
+): Set<String> = report.files.asSequence()
+    .filter { it.status != FeedBatchFileStatus.MOVED && it.path !in pendingTransferPaths }
+    .mapTo(LinkedHashSet()) { it.path }
 
 /** Picks the next surviving page after a contiguous range, or the previous page at the end. */
 internal fun nextFeedPathAfterRange(feedPaths: List<String>, rangePaths: List<String>): String? {

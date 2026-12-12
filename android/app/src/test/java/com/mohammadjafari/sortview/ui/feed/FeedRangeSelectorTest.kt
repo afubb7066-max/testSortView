@@ -69,6 +69,44 @@ class FeedRangeSelectorTest {
     }
 
     @Test
+    fun `range send omits paths already hidden or in a transfer`() {
+        assertEquals(
+            listOf(paths[2]),
+            FeedRangeSelector.pathsToSend(
+                selectedPaths = paths.take(3) + paths[2],
+                currentPaths = paths.drop(1),
+                hiddenPaths = setOf(paths[0]),
+                pendingTransferPaths = setOf(paths[1]),
+            ),
+        )
+    }
+
+    @Test
+    fun `range containing only in flight paths is a no op`() {
+        assertEquals(
+            emptyList<String>(),
+            FeedRangeSelector.pathsToSend(
+                selectedPaths = paths.take(2),
+                currentPaths = emptyList(),
+                hiddenPaths = setOf(paths[0]),
+                pendingTransferPaths = setOf(paths[1]),
+            ),
+        )
+    }
+
+    @Test
+    fun `range with unrelated feed changes is cancelled`() {
+        assertNull(
+            FeedRangeSelector.pathsToSend(
+                selectedPaths = paths.take(2),
+                currentPaths = paths.drop(1),
+                hiddenPaths = emptySet(),
+                pendingTransferPaths = emptySet(),
+            ),
+        )
+    }
+
+    @Test
     fun `invalid indexes produce no range or a cancellation`() {
         val anchor = requireNotNull(FeedRangeSelector.beginAnchor(paths, anchorIndex = 0))
 
